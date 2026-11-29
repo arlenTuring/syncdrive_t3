@@ -5,6 +5,7 @@ import { edgeHasTravelTime, edgeSeconds, findTopologyPath } from './findTopology
 import { occupancyGapSeconds, traversalOvertakes } from './junctionShift';
 import type { GeneratedScheduleBlock, GeneratedScheduleTimeline } from './schedule-engine/types';
 import { minuteToSecond } from './schedule-engine/types';
+import { isStandbyLikeTaskType } from '../../time-templates/types/editor';
 
 /**
  * 路徑佔用：整條行駛路徑的時間可行性
@@ -31,7 +32,11 @@ import { minuteToSecond } from './schedule-engine/types';
  * 站位碰撞與班距求解處理，這裡補的是移動卡穿過正線的那一塊。
  */
 
-export type TrajectoryKind = 'passenger' | 'move';
+/**
+ * passenger＝載客班次；move＝移動卡；stay＝停在正線月台不動（月台待命、機動、站上待命的暫停）。
+ * stay 只跟移動卡比：載客班次之間、載客與月台待命之間由站位碰撞處理。
+ */
+export type TrajectoryKind = 'passenger' | 'move' | 'stay';
 
 export type TrajectoryVisit = {
   nodeId: string;
@@ -383,7 +388,7 @@ export function collectTrajectories(
         ? passengerTrajectory(block, timeline.row, selectedRoutes, topology)
         : block.taskType === 'dispatch'
           ? moveTrajectory(block, timeline.row, topology, undefined, aliases)
-          : null;
+          : stationStayTrajectory(block, timeline.row, index);
       if (!trajectory || trajectory.visits.length === 0) {
         // 停進設施格（整備、待命）：車離開正線了，前一段的停留到此為止
         if (block.taskType !== 'dispatch') previous = null;
@@ -406,6 +411,33 @@ export function collectTrajectories(
     }
   }
   return out;
+}
+
+/**
+ * 停在正線月台不動的卡（月台待命、機動、轉場留在月台）：整段時間佔著那個月台。
+ *
+ * 2026-11-29 實測：PMS04 在 NWU 待命 02:05～03:00、接著暫停到 03:15:30；PMS03 的出場移動
+ * H5 → T3U → NWU 折返 → T3D 排在 03:05 經過 NWU。站位碰撞只比載客班次與待命，移動卡的路徑
+ * 佔用又只看載客與移動卡，兩邊都沒看到這台停著的車，模擬器只能在 T05 出口外一直等。
+ * 待命後面接的暫停由下方「同一處接著下一段」延長，跟載客折返同一套。
+ */
+function stationStayTrajectory(
+  block: GeneratedScheduleBlock,
+  timelineRow: number,
+  index: TopologyIndex,
+): VehicleTrajectory | null {
+  const parked = isStandbyLikeTaskType(block.taskType) || (block.taskType === 'idle' && block.source === 'transition');
+  const stationId = block.yardFacilityStationId?.trim();
+  if (!parked || !stationId) return null;
+  const nodeId = index.nodeIdByStationId.get(stationId) ?? block.yardFacilityNodeId?.trim();
+  if (!nodeId || !index.labelById.has(nodeId)) return null;
+  const visits = toResources([{
+    nodeId,
+    nodeLabel: index.labelById.get(nodeId) ?? block.yardFacilityLabel ?? stationId,
+    arriveSecond: minuteToSecond(block.plannedStartMinute),
+    departSecond: minuteToSecond(block.plannedEndMinute),
+  }], index);
+  return { blockId: block.id, timelineRow, kind: 'stay', label: block.label ?? block.id, visits };
 }
 
 /** 把 b 的時刻平移整數天，讓它跟 a 在日循環上最接近（跨午夜的卡片時刻會超過 1440 分） */

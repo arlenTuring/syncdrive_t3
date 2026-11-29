@@ -557,6 +557,11 @@ export function insertMaintenanceTransferCards(args: {
   // 入廠、出廠、轉場三段共用同一份設施佔用表——同一台設施同一時刻只能停
   // 一台車，不分是被哪一種卡佔的。
   const bookings: MoveCardFacilityBooking[] = [];
+  /**
+   * 停在正線月台上的整備（待命、機動）：在轉折點預約表裡的那一筆。車整段停在月台上，
+   * 別列車的移動卡不能從車身穿過；地點換了就換掉這一筆（見 assignYardFacility）。
+   */
+  const dockingStayBookings = new Map<string, JunctionBooking>();
 
   const daySeconds = minuteToSecond(SCHEDULE_DAY_MINUTES);
 
@@ -694,6 +699,34 @@ export function insertMaintenanceTransferCards(args: {
    * 這個節點在 [startSecond, endSecond) 這段時間可以讓這台車壓住嗎。
    * 設施格不佔正線站位，永遠可用；停靠節點才要問載客班次。
    */
+  /**
+   * 月台停一整段時，別列車預定（或預估）要經過、停靠這個月台的時段都不能壓到：
+   * 移動卡的轉折點預約、已定案整備可預估的進出（predictedYardMoves）、別的月台停留。
+   * 載客班次的停靠由下面的站位窗口管，這裡只多看移動。
+   */
+  function dockingClearOfMoves(nodeId: string, timelineRow: number, startSecond: number, endSecond: number): boolean {
+    if (collisionBufferSeconds <= 0 || !topology) return true;
+    const gap = junctionGapSeconds(nodeId, true);
+    const hit = (stayPickOccupancyIndex().get(nodeId) ?? []).find((item) =>
+      item.row !== timelineRow
+      && item.kind !== 'passenger'
+      && occupanciesClash(startSecond, endSecond, item.from, item.until, gap, daySeconds, gap));
+    if (hit) {
+      noteBlocker({
+        kind: 'mainline-berth',
+        nodeId,
+        blockingRow: hit.row,
+        blockingBlockId: undefined,
+        occupiedFrom: hit.from,
+        occupiedTo: hit.until,
+        wantedFrom: startSecond,
+        wantedTo: endSecond,
+        requiredGapSeconds: gap,
+      });
+    }
+    return !hit;
+  }
+
   function dockingBerthIsFree(
     nodeId: string,
     timelineRow: number,
@@ -702,6 +735,7 @@ export function insertMaintenanceTransferCards(args: {
   ): boolean {
     const node = nodeById.get(nodeId);
     if (node?.kind !== 'docking') return true;
+    if (!dockingClearOfMoves(nodeId, timelineRow, startSecond, endSecond)) return false;
     const stationId = node.stationId?.trim();
     if (!stationId) return true;
     const hit = mainlineBerthWindows(stationId).find(
@@ -811,6 +845,26 @@ export function insertMaintenanceTransferCards(args: {
     return startSecond;
   }
 
+  /**
+   * 月台上的停留登記成轉折點預約（2026-11-29 PMS04 在 NWU 待命 02:05～03:15:30，PMS03 03:05 出場
+   * 要經過 NWU 掉頭；排出場卡時看不到月台上停著車，模擬器只能在出口外等）。
+   * 移動卡排時刻、挑待命地點時預估別列車的進出（stayPickOccupancyIndex）都讀同一張預約表。
+   */
+  function bookDockingStay(block: GeneratedScheduleBlock, nodeId: string | null, startSecond: number, endSecond: number) {
+    const previous = dockingStayBookings.get(block.id);
+    if (previous) {
+      const list = junctionBookings.get(previous.nodeId);
+      const at = list?.indexOf(previous) ?? -1;
+      if (list && at >= 0) list.splice(at, 1);
+      dockingStayBookings.delete(block.id);
+    }
+    if (!nodeId || endSecond <= startSecond) return;
+    const booking: JunctionBooking = { nodeId, instant: startSecond, until: endSecond, timelineRow: block.timelineRow };
+    addJunctionBooking(booking);
+    dockingStayBookings.set(block.id, booking);
+    resetStayPickOccupancy();
+  }
+
   function assignYardFacility(
     block: GeneratedScheduleBlock,
     nodeId: string,
@@ -828,6 +882,7 @@ export function insertMaintenanceTransferCards(args: {
     // 從車進格（提早到的等待也算）鎖到車真正開走，不是整備的起訖——前後那段車都在格子裡
     const startSecond = vehicleArrivesFacilityAtSecond(block, nodeId);
     const endSecond = vehicleLeavesFacilityAtSecond(block);
+    bookDockingStay(block, node?.kind === 'docking' ? nodeId : null, startSecond, endSecond);
     const existing = yardBookingByBlockId.get(block.id);
     if (existing) {
       existing.facilityNodeId = nodeId;
@@ -945,7 +1000,13 @@ export function insertMaintenanceTransferCards(args: {
     for (const timeline of timelines) {
       for (const block of timeline.blocks) {
         if (block.id === standbyBlock.id) continue;
-        if (isStandbyLikeTaskType(block.taskType)) continue;
+        /*
+         * 機動也算「指定位置的任務」：它只能停整備任務第 7 步指定的那幾格，一停就是大半天；
+         * 一般待命哪裡都能等。2026-11-29 重排：運用 5 的夜間待命先拿走 H1，運用 11 的機動
+         * 只能停 H1，機動前後的充電轉場全部排不出。一般待命要讓還沒著落的機動。
+         */
+        const yieldsToManeuver = block.taskType === 'maneuver' && standbyBlock.taskType !== 'maneuver';
+        if (isStandbyLikeTaskType(block.taskType) && !yieldsToManeuver) continue;
         if (!YARD_TASK_TYPES.has(block.taskType)) continue;
         // 已經有地方停的不必替它保留——它的佔用本來就在 bookings 裡擋著了
         if (yardBlockFacility.has(block.id)) continue;
@@ -1317,6 +1378,10 @@ export function insertMaintenanceTransferCards(args: {
   }
 
   const junctionBookings = new Map<string, JunctionBooking[]>();
+  /** 選位用的佔用索引（見 stayPickOccupancyIndex）；宣告在前面，月台停留登記時會清掉重建 */
+  let stayPickOccupancy: Map<string, Array<{ from: number; until: number; row: number; kind: 'passenger' | 'other' }>> | null = null;
+  /** 載客班次登記的那些預約（月台停留另由站位窗口管，dockingClearOfMoves 不重複看） */
+  const passengerBookings = new Set<JunctionBooking>();
   function addJunctionBooking(booking: JunctionBooking) {
     const list = junctionBookings.get(booking.nodeId);
     if (list) list.push(booking);
@@ -1334,21 +1399,27 @@ export function insertMaintenanceTransferCards(args: {
     for (const trajectory of collectTrajectories(timelines, selectedRoutes, topology)) {
       // 這裡會重新產生的入廠／出廠／轉場卡不算（舊的會被換掉）；其他策略已經插好的移動卡（讓站等）照樣是預約
       if (trajectory.kind !== 'passenger' && /^(yardentry|yardexit|yardtransit)-/.test(trajectory.blockId)) continue;
+      // 月台上的待命是這裡要決定（或沿用）的地點，由 assignYardFacility 登記，舊位置不留預約
+      if (trajectory.kind === 'stay') continue;
       trajectory.visits.forEach((visit, index) => {
-        addJunctionBooking({
+        const stop: JunctionBooking = {
           nodeId: visit.nodeId,
           instant: visit.arriveSecond,
           until: visit.departSecond,
           timelineRow: trajectory.timelineRow,
-        });
+        };
+        addJunctionBooking(stop);
+        if (trajectory.kind === 'passenger') passengerBookings.add(stop);
         const next = trajectory.visits[index + 1];
         if (next && next.nodeId !== visit.nodeId) {
-          addJunctionBooking({
+          const leg: JunctionBooking = {
             nodeId: segmentKey(visit.nodeId, next.nodeId),
             instant: visit.departSecond,
             until: next.arriveSecond,
             timelineRow: trajectory.timelineRow,
-          });
+          };
+          addJunctionBooking(leg);
+          if (trajectory.kind === 'passenger') passengerBookings.add(leg);
         }
       });
     }
@@ -1563,12 +1634,16 @@ export function insertMaintenanceTransferCards(args: {
       if (!YARD_TASK_TYPES.has(block.taskType)) continue;
       const nodeId = block.yardFacilityNodeId;
       if (!nodeId || yardBlockFacility.has(block.id)) continue;
-      if (block.yardFacilityStationId || block.yardFacilityPinned) {
+      // 呼叫端明確要求這一段不要停這裡（例：移動卡非經過這個月台不可，見 generate.ts
+      // 「移動卡要穿過停在月台上的待命車」）：月台上的待命也要重挑；使用者指定的不動
+      const avoidedHere = !block.yardFacilityPinned && avoidedSpotsFor(block.id).has(nodeId);
+      if (!avoidedHere && (block.yardFacilityStationId || block.yardFacilityPinned)) {
         // 指定不重挑的（yardFacilityPinned）：呼叫端已經照這個位置安排了前後的班次
         assignYardFacility(block, nodeId, block.yardFacilityLabel ?? nodeId);
-      } else if (!decideOnly) {
+      } else if (!decideOnly || avoidedHere) {
         block.yardFacilityNodeId = undefined;
         block.yardFacilityLabel = undefined;
+        if (avoidedHere) block.yardFacilityStationId = undefined;
       }
     }
   }
@@ -1681,17 +1756,19 @@ export function insertMaintenanceTransferCards(args: {
    * 選位發生在任何移動卡排定之前，這時的預約就是載客班次走過、停過的每一個點
    * （加上呼叫端保留的轉折點），跟最終驗證看的是同一份軌跡。
    */
-  let stayPickOccupancy: Map<string, Array<{ from: number; until: number; row: number }>> | null = null;
   function stayPickOccupancyIndex() {
     if (stayPickOccupancy) return stayPickOccupancy;
     stayPickOccupancy = new Map();
-    const add = (nodeId: string, from: number, until: number, row: number) => {
+    const add = (nodeId: string, from: number, until: number, row: number, kind: 'passenger' | 'other' = 'other') => {
       const list = stayPickOccupancy!.get(nodeId) ?? [];
-      list.push({ from, until, row });
+      list.push({ from, until, row, kind });
       stayPickOccupancy!.set(nodeId, list);
     };
     for (const bookings of junctionBookings.values()) {
-      for (const booking of bookings) add(booking.nodeId, booking.instant, booking.until ?? booking.instant, booking.timelineRow);
+      for (const booking of bookings) {
+        add(booking.nodeId, booking.instant, booking.until ?? booking.instant, booking.timelineRow,
+          passengerBookings.has(booking) ? 'passenger' : 'other');
+      }
     }
     for (const move of predictedYardMoves()) {
       for (const point of pathPointsOf(move.path, move.departSecond, { includeStart: false, includeEnd: true })) {

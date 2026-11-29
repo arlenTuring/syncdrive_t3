@@ -107,7 +107,7 @@ import {
   holdTripAtStationInCopy,
   terminalHoldOfTrip,
 } from './resolveResidualConflicts';
-import { stampMoveViaNodeIds } from '../pathOccupancy';
+import { collectTrajectories, findPathConflicts, movePassBufferSeconds, stampMoveViaNodeIds } from '../pathOccupancy';
 import { collectPlanViolations, compareViolations, violationFromIssue, type PlanViolation } from './evaluatePlan';
 import { snapUpToClockAlignSeconds } from './physics';
 import {
@@ -2536,6 +2536,71 @@ function generateShiftScheduleOnce(
       for (const change of pending) {
         if (tryRestore(new Set([change.yardBlockId])) === 'out-of-budget') break;
       }
+    }
+  }
+
+  /**
+   * 移動卡要穿過停在月台上的待命車
+   * ==============================
+   *
+   * 待命（含機動）可以停在正線月台上，地點在搜尋前就定案；出入場、轉場卡是之後才排的。
+   * 待命一停就是幾十分鐘到一小時，後來的移動卡如果非經過那個月台不可（例：出場到下行月台
+   * 要先到北站上行月台掉頭），錯開幾分鐘的路徑修復救不了。2026-11-29 實測：PMS04 在 NWU
+   * 待命 02:05～03:15:30，PMS03 03:05 出場經過 NWU，模擬器在 T05 出口外等了十幾分鐘。
+   *
+   * 這裡在搜尋選定版面之後，看移動卡整條路徑是不是撞上月台上的待命；是的話請那段待命
+   * 不要停那個月台（只在允許清單內換），整段後處理重跑一次。必要轉場沒有變多、安全問題
+   * 沒有變多、而且撞上待命的移動變少才採用。不扣搜尋預算：這是對已選定版面的一次修正。
+   */
+  {
+    const topology = engineInput.pointTopology;
+    const bufferSeconds = movePassBufferSeconds(evaluationContext.collisionProtectionSeconds);
+    const stayBlockersOf = (lines: GeneratedSchedulePlan['timelines']): YardSpotAvoid[] => {
+      if (!topology || bufferSeconds <= 0) return [];
+      const out = new Map<string, YardSpotAvoid>();
+      for (const conflict of findPathConflicts(collectTrajectories(lines, routesForBerth, topology), bufferSeconds)) {
+        for (const side of [conflict.mine, conflict.other]) {
+          if (side.kind !== 'stay') continue;
+          const block = lines.find((timeline) => timeline.row === side.timelineRow)
+            ?.blocks.find((item) => item.id === side.blockId);
+          const nodeId = block?.yardFacilityNodeId;
+          if (!block || !nodeId || block.yardFacilityPinned) continue;
+          out.set(`${block.id}@${nodeId}`, { blockId: block.id, nodeId });
+        }
+      }
+      return [...out.values()];
+    };
+    for (let round = 0; round < 3; round += 1) {
+      const blockers = stayBlockersOf(state.post.timelines);
+      if (blockers.length === 0) break;
+      const known = new Set((state.avoidYardSpots ?? []).map((item) => `${item.blockId}@${item.nodeId}`));
+      const fresh = blockers.filter((item) => !known.has(`${item.blockId}@${item.nodeId}`));
+      if (fresh.length === 0) break;
+      const avoid = [...(state.avoidYardSpots ?? []), ...fresh];
+      const result = runPostLoop(state.pre, state.reservations, avoid);
+      const comparison = compareViolations(state.post.violations, result.violations);
+      const after = stayBlockersOf(result.timelines);
+      engineTrace('stay-blocker-relocation', {
+        round, avoid: fresh, requiredBefore: state.post.required, requiredAfter: result.required,
+        staysBefore: blockers.length, staysAfter: after.length, safeToAdopt: comparison.safeToAdopt,
+      });
+      if (result.required > state.post.required || !comparison.safeToAdopt || after.length >= blockers.length) break;
+      const labelOf = (nodeId: string) =>
+        engineInput.pointTopology?.nodes.find((node) => node.id === nodeId)?.label ?? nodeId;
+      state = {
+        ...state,
+        avoidYardSpots: avoid,
+        post: result,
+        notes: [...state.notes, {
+          code: 'MAINTENANCE_FACILITY_YIELDED',
+          severity: 'warning',
+          kind: 'policy',
+          message:
+            `移動卡要經過的月台上停著待命車，請 ${fresh.map((item) => `運用 ${rowOfBlock(state.pre, item.blockId) ?? '?'} 的整備不要停「${labelOf(item.nodeId)}」`).join('、')}，`
+            + '改停允許清單上的其他位置（進場、停留、出場一起重算）。',
+          detail: { avoid: fresh },
+        }],
+      };
     }
   }
 

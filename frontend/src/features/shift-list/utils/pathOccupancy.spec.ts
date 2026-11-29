@@ -188,6 +188,59 @@ describe('moveTrajectory', () => {
     const result = moveTrajectory(transfer, 1, topology, undefined, facilityAliases(timelines));
     assert.deepEqual(result?.visits.map((visit) => visit.nodeId), ['156', 'gate', '132']);
   });
+
+  it('月台待命接暫停：整段佔著月台，出場移動不能從車身穿過（2026-11-29 PMS04 NWU × OT030301）', () => {
+    // 第 4 運用在 T3上行待命 10～20 分、接暫停到 25 分、從月台發車載客；第 3 運用 15 分出場經過 T3上行
+    const standby = {
+      id: 'standby', timelineRow: 4, taskType: 'standby', source: 'template_bar', label: '待命',
+      plannedStartMinute: 10, plannedEndMinute: 20,
+      yardFacilityLabel: 'T3上行', yardFacilityNodeId: '156', yardFacilityStationId: 't3_u',
+    } as unknown as GeneratedScheduleBlock;
+    const hold = {
+      id: 'hold', timelineRow: 4, taskType: 'idle', source: 'hold', label: '暫停',
+      plannedStartMinute: 20, plannedEndMinute: 25,
+      yardFacilityLabel: 'T3上行', yardFacilityNodeId: '156', yardFacilityStationId: 't3_u',
+    } as unknown as GeneratedScheduleBlock;
+    const leave = {
+      id: 'leave', timelineRow: 4, taskType: 'dispatch', label: '月台出發', plannedStartMinute: 25, plannedEndMinute: 25.5,
+      yardMoveViaLabels: ['T3上行', '整備調度入口點'],
+    } as unknown as GeneratedScheduleBlock;
+    const exit = {
+      id: 'exit', timelineRow: 3, taskType: 'dispatch', source: 'yard_exit_move', label: '出場移動 · H1 → T3上行',
+      plannedStartMinute: 22, plannedEndMinute: 23, yardMoveViaLabels: ['H1', '整備調度入口點', 'T3上行'],
+      yardExitFacilityNodeId: '132',
+    } as unknown as GeneratedScheduleBlock;
+    const timelines = [
+      { row: 3, blocks: [exit] },
+      { row: 4, blocks: [standby, hold, leave] },
+    ] as unknown as GeneratedScheduleTimeline[];
+    const all = collectTrajectories(timelines, [], topology);
+    const stay = all.find((item) => item.blockId === 'standby');
+    assert.equal(stay?.kind, 'stay');
+    assert.equal(stay?.visits[0]!.nodeId, '156');
+    assert.equal(stay?.visits[0]!.arriveSecond, 600);
+    assert.equal(stay?.visits[0]!.departSecond, 1500, '暫停延長到發車');
+    const exitTrajectory = all.find((item) => item.blockId === 'exit')!;
+    const conflicts = conflictsBetween(exitTrajectory, stay!, BUFFER);
+    assert.equal(conflicts[0]?.kind, 'node');
+    assert.equal(conflicts[0]?.nodeId, '156');
+  });
+
+  it('整備格裡的待命不是月台，不產生停留佔用', () => {
+    const yard = {
+      id: 'yard', timelineRow: 1, taskType: 'standby', label: '待命', plannedStartMinute: 0, plannedEndMinute: 10,
+      yardFacilityLabel: 'H1', yardFacilityNodeId: '132',
+    } as unknown as GeneratedScheduleBlock;
+    const timelines = [{ row: 1, blocks: [yard] }] as unknown as GeneratedScheduleTimeline[];
+    assert.equal(collectTrajectories(timelines, [], topology).length, 0);
+  });
+
+  it('月台待命跟載客班次不在這裡比（交給站位碰撞）', () => {
+    const stay = trajectory('stay', 1, 'passenger', [['156', 0, 600]]);
+    stay.kind = 'stay';
+    const pax = trajectory('pax', 2, 'passenger', [['156', 100, 140]]);
+    assert.equal(conflictsBetween(pax, stay, BUFFER).length, 0);
+  });
 });
 
 describe('0 秒相連的兩個停車位', () => {

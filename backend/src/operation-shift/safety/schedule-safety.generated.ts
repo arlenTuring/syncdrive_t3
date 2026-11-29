@@ -1970,7 +1970,7 @@ function collectTrajectories(timelines, selectedRoutes, topology) {
     let previous = null;
     for (const block of ordered) {
       if (block.plannedEndMinute - block.plannedStartMinute <= 1e-9) continue;
-      const trajectory = block.taskType === "passenger" ? passengerTrajectory(block, timeline.row, selectedRoutes, topology) : block.taskType === "dispatch" ? moveTrajectory(block, timeline.row, topology, void 0, aliases) : null;
+      const trajectory = block.taskType === "passenger" ? passengerTrajectory(block, timeline.row, selectedRoutes, topology) : block.taskType === "dispatch" ? moveTrajectory(block, timeline.row, topology, void 0, aliases) : stationStayTrajectory(block, timeline.row, index);
       if (!trajectory || trajectory.visits.length === 0) {
         if (block.taskType !== "dispatch") previous = null;
         continue;
@@ -1986,6 +1986,20 @@ function collectTrajectories(timelines, selectedRoutes, topology) {
     }
   }
   return out;
+}
+function stationStayTrajectory(block, timelineRow, index) {
+  const parked = isStandbyLikeTaskType(block.taskType) || block.taskType === "idle" && block.source === "transition";
+  const stationId = block.yardFacilityStationId?.trim();
+  if (!parked || !stationId) return null;
+  const nodeId = index.nodeIdByStationId.get(stationId) ?? block.yardFacilityNodeId?.trim();
+  if (!nodeId || !index.labelById.has(nodeId)) return null;
+  const visits = toResources([{
+    nodeId,
+    nodeLabel: index.labelById.get(nodeId) ?? block.yardFacilityLabel ?? stationId,
+    arriveSecond: minuteToSecond(block.plannedStartMinute),
+    departSecond: minuteToSecond(block.plannedEndMinute)
+  }], index);
+  return { blockId: block.id, timelineRow, kind: "stay", label: block.label ?? block.id, visits };
 }
 function alignDay(aSecond, bSecond) {
   const days = Math.round((aSecond - bSecond) / DAY_SECONDS3);

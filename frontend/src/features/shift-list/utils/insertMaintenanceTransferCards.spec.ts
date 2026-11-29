@@ -1931,3 +1931,38 @@ describe('場區格位交接要等前一台開出入口點（2026-11-21 午夜�
     assert.equal(charge.plannedEndMinute, 810, '充電結束不動');
   });
 });
+
+describe('一般待命讓位給機動（2026-11-29 運用 5 待命拿走 H1，運用 11 機動無處可停）', () => {
+  const block = (id: string, row: number, taskType: string, start: number, end: number) => ({
+    id, timelineRow: row, taskType, label: taskType, anchorStartMinute: start, plannedStartMinute: start,
+    plannedEndMinute: end, travelSeconds: 0, dwellSeconds: 0, source: 'template_bar',
+  });
+  const topology = {
+    ...emptyPointTopology(),
+    nodes: [
+      { id: 'H1', kind: 'facility', label: 'H1', x: 0, y: 0, color: '#222' },
+      { id: 'H2', kind: 'facility', label: 'H2', x: 0, y: 0, color: '#222' },
+      { id: 'G', kind: 'waypoint', label: 'G', x: 0, y: 0, color: '#111' },
+    ],
+    edges: ['H1', 'H2'].flatMap((slot) => [edge(slot, 'G', 30), edge('G', slot, 30)]),
+  } as PointTopology;
+
+  it('待命 H1／H2 都能停、機動只能停 H1：待命去 H2，機動拿到 H1', () => {
+    const timelines = [
+      { row: 1, blocks: [block('s1', 1, 'standby', 8 * 60, 12 * 60)] },
+      { row: 2, blocks: [block('f2', 2, 'maneuver', 8 * 60, 12 * 60)] },
+    ] as never as GeneratedSchedulePlan['timelines'];
+    insertMaintenanceTransferCards({
+      timelines, topology,
+      maintenanceBody: {
+        mobile: { stepEnabled: true, equipmentRows: [{ id: 'a', mapCode: 'H1' }, { id: 'b', mapCode: 'H2' }] },
+        maneuver: { stepEnabled: true, equipmentRows: [{ id: 'c', mapCode: 'H1' }] },
+      },
+      selectedRoutes: [], minimumRecoveryTimeSeconds: 0, collisionProtectionSeconds: 30,
+      sectionCodes: { ...SECTION_CODES, maneuver: 'F' }, decideOnly: true,
+    });
+    const at = (id: string) => timelines.flatMap((t) => t.blocks).find((b) => b.id === id)!.yardFacilityLabel;
+    assert.equal(at('f2'), 'H1');
+    assert.equal(at('s1'), 'H2');
+  });
+});
