@@ -1,5 +1,5 @@
 import { SiteDateTimeInput } from '../../../components/SiteDateTimeInput';
-import { Calendar, Loader2 } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -23,6 +23,7 @@ import {
   type ShiftScheduleCreateDraft,
 } from '../../shift-list/types/create';
 import type { OperationShiftListItem } from '../../shift-list/types';
+import { ADJUST_SECTION_CARD } from '../types';
 import { ScheduleAdjustDiffStep } from './ScheduleAdjustDiffStep';
 import {
   readPendingScheduleAdjust,
@@ -285,10 +286,11 @@ export function ScheduleAdjustApplyDialog({
   };
 
   return (
-    <Dialog padded={false} title={t('shiftDeployment.adjust.title')} onClose={onClose} widthClassName="w-full max-w-6xl" heightClassName="max-h-[92vh]">
+    // 尺寸照設計稿（Figma 班表部署管理「班表調整申請」Dialog_Container 1200×900）；視窗太小時保留四邊 24（Dialog 規格）
+    <Dialog padded={false} title={t('shiftDeployment.adjust.title')} onClose={onClose} widthClassName="w-full max-w-300" heightClassName="h-225 max-h-[calc(100dvh-48px)]">
         {step === 1 ? (
           <>
-            <div className="relative z-20 grid shrink-0 grid-cols-3 gap-4 px-6 pb-4">
+            <div className="relative z-20 grid shrink-0 grid-cols-3 gap-4 px-5 pt-3">
               <label className="min-w-0">
                 <span className={FIELD_LABEL}>
                   <span className="mr-0.5 text-status-error">*</span>
@@ -301,7 +303,6 @@ export function ScheduleAdjustApplyDialog({
                     onChange={(e) => setExecDate(e.target.value)}
                     className={`${INPUT} ${EMPTY_PICKER}`}
                   />
-                  <Calendar className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-text-quaternary" />
                 </div>
               </label>
               <div className="min-w-0">
@@ -340,11 +341,9 @@ export function ScheduleAdjustApplyDialog({
               </div>
             </div>
 
-            <div className="flex min-h-0 flex-1 flex-col px-6 pb-3">
-              <p className="mb-2 shrink-0 text-body-s text-text-secondary">
-                {t('shiftDeployment.adjust.browse')}
-              </p>
-              <div className="min-h-0 flex-1 overflow-auto rounded-xl border border-border-quaternary bg-surface-sub-background p-4">
+            {/* 設計稿：欄位列下方直接是預覽板（主題色淡底、左右 24），沒有另外的標題 */}
+            <div className="flex min-h-0 flex-1 flex-col px-5 pt-3 pb-3">
+              <div className="min-h-0 flex-1 overflow-auto rounded-xl bg-surface-theme-light px-6 py-3">
                 {previewLoading ? (
                   <div className="flex min-h-[280px] items-center justify-center gap-2 text-text-quaternary">
                     <Loader2 className="size-5 animate-spin" />
@@ -355,7 +354,7 @@ export function ScheduleAdjustApplyDialog({
                     {previewError}
                   </div>
                 ) : draft ? (
-                  <StepShiftSchedulePreview draft={draft} resultView previewBoardOnly />
+                  <StepShiftSchedulePreview draft={draft} resultView previewBoardOnly boardAppearance="dialog" />
                 ) : (
                   <PanelNoData className="min-h-[280px]" />
                 )}
@@ -363,38 +362,36 @@ export function ScheduleAdjustApplyDialog({
             </div>
           </>
         ) : (
-          <div className="min-h-0 flex-1 overflow-auto">
-            <ScheduleAdjustDiffStep
-              execDate={execDate}
-              execTime={execTime}
-              scheduleName={selectedName}
-              currentPlan={currentDraft?.scheduleOutput?.plan ?? null}
-              nextPlan={draft?.scheduleOutput?.plan ?? null}
-              loading={currentLoading}
-              error={currentError}
-              missingCurrent={missingCurrent}
-            />
-            {showSupervisorApproval ? (
-              <section className="px-6 pb-4">
-                <div className="rounded-xl border border-border-quaternary bg-surface-popup p-4">
-                  <h3 className="mb-3 text-body-m-bold text-text-primary">
-                    {t('shiftDeployment.adjust.approvalSection')}
-                  </h3>
-                  <input
-                    value={approvalText}
-                    onChange={(e) => setApprovalText(e.target.value)}
-                    placeholder={t('shiftDeployment.adjust.approvalPlaceholder', {
-                      phrase: approvalPhrase,
-                    })}
-                    className={fieldClass({ size: 'md', fullWidth: true })}
-                  />
-                </div>
+          <ScheduleAdjustDiffStep
+            execDate={execDate}
+            execTime={execTime}
+            scheduleName={selectedName}
+            currentPlan={currentDraft?.scheduleOutput?.plan ?? null}
+            nextPlan={draft?.scheduleOutput?.plan ?? null}
+            loading={currentLoading}
+            error={currentError}
+            missingCurrent={missingCurrent}
+            confirmSection={showSupervisorApproval ? (
+              <section className={`shrink-0 ${ADJUST_SECTION_CARD}`}>
+                <h3 className="mb-4 text-body-m-bold text-text-primary">
+                  {t('shiftDeployment.adjust.approvalSection')}
+                </h3>
+                <input
+                  value={approvalText}
+                  onChange={(e) => setApprovalText(e.target.value)}
+                  placeholder={t('shiftDeployment.adjust.approvalPlaceholder', {
+                    phrase: approvalPhrase,
+                  })}
+                  className={fieldClass({ size: 'md', fullWidth: true })}
+                />
               </section>
             ) : null}
-          </div>
+          />
         )}
 
-        <footer className="flex shrink-0 flex-col gap-2 px-6 py-4">
+        {/* 操作列照 Dialog 規格（上 12、下 20、左右 20，頂部分隔線） */}
+        <footer className="t3-dialog-actions">
+          <div className="flex w-full flex-col gap-2">
           {actionError ? (
             <p className="text-body-s text-status-error-emphasis">{actionError}</p>
           ) : null}
@@ -441,6 +438,7 @@ export function ScheduleAdjustApplyDialog({
               </div>
             </>
           )}
+          </div>
           </div>
         </footer>
       </Dialog>

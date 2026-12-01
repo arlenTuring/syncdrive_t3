@@ -1,7 +1,7 @@
 import { buildOrderId, type PlannedDispatch } from '../dispatch/dispatch.plan';
 import type { OrderState, ShuntLeg } from './rotation.recovery';
 import type { ItemRow, RuntimePatch } from './rotation.store';
-import { VehicleRotationService } from './vehicle-rotation.service';
+import { VehicleRotationService, waitLegFor } from './vehicle-rotation.service';
 
 /**
  * 服務層整合測試：監看流程照真實順序跑（決定 → 寫庫 → 取消 → 下單 → 結案），
@@ -726,5 +726,37 @@ describe('報告重排跟確認不能互相吃掉（2026-11-28 21:37）', () => 
     release();
     await Promise.all([first, second]);
     expect(order).toEqual(['start1', 'end1', 'start2', 'end2']);
+  });
+});
+
+describe('接替車到位後等接手：發暫停單（2026-11-29 PMS09 在 M2 沒單 10 分鐘，T11 紅燈卡 331 秒）', () => {
+  const M = 60_000;
+  const inLeg = {
+    kind: 'movement', tripCode: 'RT1129R4A', orderId: 'RT1129R4A-x', vehicleCode: 'PMS09', timelineRow: 9,
+    departAt: 0, arriveAt: M,
+    origin: { id: '142', name: 'M3', kind: 'facility', arriveAt: null, departAt: 0 },
+    destination: { id: '146', name: 'M2', kind: 'facility', arriveAt: M, departAt: null },
+  } as unknown as PlannedDispatch;
+  const order = (endOfDay: boolean, nextAt: number) => ({
+    incoming: 'PMS09', outgoing: 'PMS04',
+    window: { endOfDay, next: { depart_at: endOfDay ? nextAt - 5 * M : nextAt, arrive_at: nextAt } },
+  }) as never;
+
+  it('收班後：從到位停到原本那台車進格的時刻，停在格位上', () => {
+    const leg = waitLegFor(order(true, 11 * M), inLeg, [], '2026-11-29')!;
+    expect(leg).toMatchObject({
+      kind: 'maintenance', vehicleCode: 'PMS09', departAt: M, arriveAt: 11 * M, role: 'stay', phase: 'hold',
+      transitionPurpose: 'hold', maintenance: { yardSlotId: 'M2', taskType: 'idle' },
+    });
+    expect(leg.tripCode).toBe('RT1129R4W');
+  });
+
+  it('已經有改派的場內任務接著做：暫停只到那張開始', () => {
+    const stay = { departAt: 4 * M } as ShuntLeg;
+    expect(waitLegFor(order(true, 11 * M), inLeg, [stay], '2026-11-29')!.arriveAt).toBe(4 * M);
+  });
+
+  it('到位就接手、沒有空檔：不發', () => {
+    expect(waitLegFor(order(false, M), inLeg, [], '2026-11-29')).toBeNull();
   });
 });

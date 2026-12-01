@@ -1,5 +1,5 @@
 import { ListFilter, Loader2, Plus, Trash2 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StatusTag } from '../../../components/StatusTag';
 import { PanelNoData } from '../../time-templates/components/PanelNoData';
@@ -11,6 +11,7 @@ import {
 } from '../diffScheduleTasks';
 import type { GeneratedSchedulePlan } from '../../shift-list/utils/schedule-engine/types';
 import type { ScheduleEngineTaskType } from '../../time-templates/types/editor';
+import { ADJUST_SECTION_CARD } from '../types';
 
 type ScheduleAdjustDiffStepProps = {
   execDate: string;
@@ -21,6 +22,8 @@ type ScheduleAdjustDiffStepProps = {
   loading?: boolean;
   error?: string | null;
   missingCurrent?: boolean;
+  /** 影響摘要下方固定的確認區（主管確認輸入框）；表格在影響摘要卡內捲動，這區不跟著捲 */
+  confirmSection?: ReactNode;
 };
 
 function ColumnFilter({
@@ -100,6 +103,7 @@ export function ScheduleAdjustDiffStep({
   loading = false,
   error = null,
   missingCurrent = false,
+  confirmSection = null,
 }: ScheduleAdjustDiffStepProps) {
   const { t } = useTranslation();
   const [kindFilter, setKindFilter] = useState<'all' | ScheduleDiffKind>('all');
@@ -171,25 +175,26 @@ export function ScheduleAdjustDiffStep({
   }, [kindFilter, newTimeFilter, originalTimeFilter, rows, taskFilter]);
 
   return (
-    <div className="flex flex-col px-6 pb-3">
-      <section className="pb-5">
-        <h3 className="mb-3 text-body-m-bold text-text-primary">
+    // 設計稿（班表調整申請・檢視影響摘要）：申請內容／影響摘要／輸入確認各是一張分區卡，標籤在左、值在右
+    <div className="flex min-h-0 flex-1 flex-col gap-3 px-5 py-3">
+      <section className={`shrink-0 ${ADJUST_SECTION_CARD}`}>
+        <h3 className="mb-4 text-body-m-bold text-text-primary">
           {t('shiftDeployment.diff.applicationContent')}
         </h3>
-        <div className="grid grid-cols-2 gap-8 text-body-s">
-          <div>
-            <p className="mb-1 text-body-xs text-text-quaternary">{t('shiftDeployment.diff.executionTime')}</p>
-            <p className="text-text-primary">{formatExecutionDisplay(execDate, execTime)}</p>
+        <dl className="flex flex-col gap-2 text-body-s">
+          <div className="flex gap-4">
+            <dt className="w-24 shrink-0 text-text-tertiary">{t('shiftDeployment.diff.executionTime')}</dt>
+            <dd className="text-text-primary">{formatExecutionDisplay(execDate, execTime)}</dd>
           </div>
-          <div>
-            <p className="mb-1 text-body-xs text-text-quaternary">{t('shiftDeployment.diff.schedule')}</p>
-            <p className="text-text-primary">{scheduleName || '—'}</p>
+          <div className="flex gap-4">
+            <dt className="w-24 shrink-0 text-text-tertiary">{t('shiftDeployment.diff.schedule')}</dt>
+            <dd className="text-text-primary">{scheduleName || '—'}</dd>
           </div>
-        </div>
+        </dl>
       </section>
 
-      <section className="flex flex-col">
-        <h3 className="mb-3 text-body-m-bold text-text-primary">
+      <section className={`flex min-h-0 flex-1 flex-col ${ADJUST_SECTION_CARD}`}>
+        <h3 className="mb-4 text-body-m-bold text-text-primary">
           {t('shiftDeployment.diff.impactSummary')}
         </h3>
         {missingCurrent ? (
@@ -197,7 +202,7 @@ export function ScheduleAdjustDiffStep({
             {t('shiftDeployment.diff.missingCurrent')}
           </p>
         ) : null}
-        <div className="overflow-visible rounded-xl border border-border-quaternary bg-surface-sub-background">
+        <div className="min-h-0 flex-1 overflow-auto">
           {loading ? (
             <div className="flex min-h-[280px] items-center justify-center gap-2 text-text-quaternary">
               <Loader2 className="size-5 animate-spin" />
@@ -209,8 +214,8 @@ export function ScheduleAdjustDiffStep({
             </div>
           ) : (
             <table className="t3-table w-full min-w-[860px] border-collapse text-body-s">
-              <thead>
-                <tr className="border-b border-border-quaternary bg-surface-popup text-left text-text-tertiary">
+              <thead className="sticky top-0 z-10">
+                <tr className="text-left">
                   <ColumnFilter
                     label={t('shiftDeployment.diff.newDepart')}
                     value={newTimeFilter}
@@ -266,6 +271,7 @@ export function ScheduleAdjustDiffStep({
           )}
         </div>
       </section>
+      {confirmSection}
     </div>
   );
 }

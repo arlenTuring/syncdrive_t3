@@ -69,6 +69,8 @@ type StepShiftSchedulePreviewProps = {
   resultView?: boolean;
   /** 僅顯示第七步班次／運能預覽板（供班表調整申請等嵌入） */
   previewBoardOnly?: boolean;
+  /** 嵌入預覽板的班表格外觀；'dialog'＝班表調整申請對話框的設計稿尺寸 */
+  boardAppearance?: 'default' | 'dialog';
 };
 
 function formatSeconds(seconds: number | null | undefined): string {
@@ -498,6 +500,7 @@ export function StepShiftSchedulePreview({
   onNavigateToStep,
   resultView = false,
   previewBoardOnly = false,
+  boardAppearance = 'default',
 }: StepShiftSchedulePreviewProps) {
   const { t } = useTranslation();
   const output = draft.scheduleOutput;
@@ -505,6 +508,8 @@ export function StepShiftSchedulePreview({
   const [gridZoom, setGridZoom] = useState(1);
   /** 建立班表精靈（不是清單的結果頁、也不是嵌入的預覽板） */
   const wizard = !resultView && !previewBoardOnly;
+  /** 班表格與圖例用精靈外觀（精靈本身，或指定精靈外觀的預覽板） */
+  const gridWizard = wizard || boardAppearance === 'dialog';
   const [routeDetailsOpen, setRouteDetailsOpen] = useState(false);
   const [intervals, setIntervals] = useState<TimeSlotInterval[]>([]);
   const [attributes, setAttributes] = useState<TimeSlotAttribute[]>([]);
@@ -889,12 +894,12 @@ export function StepShiftSchedulePreview({
                 <Tabs idBase="schedule-preview" label="班表檢視" className="shrink-0 border-b border-border-quaternary" value={activeTab} onChange={setActiveTab} items={[{ id: 'schedule', label: t('shiftList.schedulePreview.tripPreview') }, { id: 'capacity', label: t('shiftList.schedulePreview.capacityTrend') }]} />
 
                 <div className="flex min-w-0 flex-1 items-center gap-2 pb-2">
-                  <div className={`flex min-w-0 flex-1 items-center gap-2 ${wizard ? 'flex-wrap justify-end' : 'overflow-x-auto'}`}>
+                  <div className={`flex min-w-0 flex-1 items-center gap-2 ${gridWizard ? 'flex-wrap justify-end' : 'overflow-x-auto'}`}>
                     {periodLegends.map((item) => (
                       <AttributeLegendBadgeChip
                         key={item.attributeId}
                         item={item}
-                        className={wizard ? 'inline-flex min-h-[30px] max-w-full items-center whitespace-nowrap rounded-md border px-3 py-1 text-body-s' : undefined}
+                        className={gridWizard ? 'inline-flex min-h-[30px] max-w-full items-center whitespace-nowrap rounded-md border px-3 py-1 text-body-s' : undefined}
                       />
                     ))}
                   </div>
@@ -928,7 +933,7 @@ export function StepShiftSchedulePreview({
                     sectionCodes={draft.maintenanceTask.skipped ? null : draft.maintenanceTask.sectionCodeBySection}
                     transitionCodes={draft.routeGroups.transitionCardCodes ?? null}
                     zoom={gridZoom}
-                    appearance={wizard ? 'wizard' : 'default'}
+                    appearance={wizard ? 'wizard' : boardAppearance}
                   />
                 ) : (
                   <PanelNoData message={t('shiftList.schedulePreview.missingTrips')} className="min-h-[240px]" />

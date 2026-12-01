@@ -512,8 +512,10 @@ export function findSwapWindows(args: {
       );
       const ignore = new Set(drop.map((task) => task.order_id));
       if (shuntConflict({ tasks, ignoreRows, ignore, hops: moveIn.hops, departAt: at, holdUntil: deadline })) continue;
-      // 被換車回接手車原本的格位：接手車到位就走（收班後），白天等下一班發車後
-      const outAt = endOfDay ? arriveAt : Math.max(arriveAt, next.depart_at);
+      // 被換車回接手車原本的格位：接手車到位就走（收班後），白天等下一班發車後。
+      // 手上那段場內停留（充電、待命）沒有取消，要做完才走得了：2026-11-29 PMS04 在 E2 充電到 00:00，
+      // 回場單排 23:57 出發，實際 00:00 才動，晚 165 秒，走的路也沒照實際時刻檢查過
+      const outAt = Math.max(endOfDay ? arriveAt : Math.max(arriveAt, next.depart_at), dwell ? taskEnd(dwell) : 0);
       if (shuntConflict({ tasks, ignoreRows, ignore, hops: moveOut.hops, departAt: outAt })) continue;
       takeoverDepartAt = at;
       dropped = drop;

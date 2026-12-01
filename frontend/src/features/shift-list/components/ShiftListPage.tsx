@@ -23,7 +23,6 @@ import {
   CREATION_MODE_TAG_STYLE,
   USAGE_STATUS_OPTIONS,
   USAGE_TAG_STYLE,
-  PUBLISH_CHECK_TAG_STYLE,
   type CreationModeKey,
   type OperationShiftListItem,
   type UsageStatusKey,
@@ -166,7 +165,11 @@ export function ShiftListPage({
   };
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col text-text-primary">
+    /*
+     * 版面照設計稿（Figma T3 System「班表管理-班表清單管理」）：內容卡片內距 12、各區塊間距 12；
+     * 篩選列自成一塊（內距 12、圓角 Large）；表格左右內距 12，與分頁間距 12。
+     */
+    <div className="flex min-h-0 flex-1 flex-col gap-3 px-3 pb-3 text-text-primary">
       {!embedded ? (
         <header className="px-6 py-4">
           {/* Header 規格 Sub Header：圖示 24、text-primary，標題 18/24/500，間距 8 */}
@@ -177,7 +180,7 @@ export function ShiftListPage({
         </header>
       ) : null}
 
-      <div className="flex flex-wrap items-center gap-3 px-6 py-4">
+      <div className="flex flex-wrap items-center gap-3 rounded-xl p-3">
         <div className="relative w-60 shrink-0">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-text-quaternary" />
           <input
@@ -209,7 +212,7 @@ export function ShiftListPage({
         {canCreate ? <Button className="ml-auto w-fit shrink-0" leadingIcon={<Plus />} onPress={() => onCreateClick?.()}>{t('shiftList.create')}</Button> : null}
       </div>
 
-      <div className="min-h-0 flex-1 overflow-auto px-6 py-2">
+      <div className="min-h-0 flex-1 overflow-auto px-3">
         {error && (
           <div className="mb-3 rounded-lg border border-border-danger-light bg-status-error-light px-4 py-3 text-body-s text-status-error-emphasis">
             {error}
@@ -223,7 +226,6 @@ export function ShiftListPage({
               <th className="py-3 pr-4 font-medium">{t('shiftList.columns.timeTemplate')}</th>
               <th className="py-3 pr-4 font-medium">{t('shiftList.columns.creationMode')}</th>
               <th className="py-3 pr-4 font-medium">{t('shiftList.columns.usageStatus')}</th>
-              <th className="py-3 pr-4 font-medium">{t('shiftList.columns.publishCheck')}</th>
               <th className="py-3 pr-4 font-medium">{t('shiftList.columns.version')}</th>
               <th className="w-10 py-3" />
             </tr>
@@ -231,14 +233,14 @@ export function ShiftListPage({
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={8} className="py-16 text-center text-text-quaternary">
+                <td colSpan={7} className="py-16 text-center text-text-quaternary">
                   <Loader2 className="mx-auto mb-2 size-6 animate-spin" />
                   {t('common.loading')}
                 </td>
               </tr>
             ) : items.length === 0 ? (
               <tr>
-                <td colSpan={8} className="py-16 text-center text-text-quaternary">
+                <td colSpan={7} className="py-16 text-center text-text-quaternary">
                   {t('shiftList.empty')}
                 </td>
               </tr>
@@ -265,14 +267,6 @@ export function ShiftListPage({
                     <StatusTag
                       label={t(`common.usageStatus.${row.usage_status}`)}
                       style={USAGE_TAG_STYLE[row.usage_status]}
-                    />
-                  </td>
-                  <td className="py-3 pr-4">
-                    <StatusTag
-                      label={t(
-                        `shiftList.publishCheck.${row.publish_check_state ?? 'unchecked'}`,
-                      )}
-                      style={PUBLISH_CHECK_TAG_STYLE[row.publish_check_state ?? 'unchecked']}
                     />
                   </td>
                   <td className="py-3 pr-4 font-mono text-text-tertiary">{row.version}</td>
@@ -361,7 +355,7 @@ export function ShiftListPage({
         </table>
       </div>
 
-      <footer className="flex items-center justify-center px-6 py-4">
+      <footer className="flex shrink-0 items-center justify-center">
         <Pagination page={page} total={total} pageSize={PAGE_SIZE} onChange={setPage} />
       </footer>
     </div>

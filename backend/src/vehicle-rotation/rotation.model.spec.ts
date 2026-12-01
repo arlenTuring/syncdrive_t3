@@ -203,6 +203,25 @@ describe('換手窗口與調車單', () => {
     expect(window.takeoverDepartAt + window.moveInMs).toBe(23 * HOUR + 9 * MIN)
   })
 
+  it('被換車手上的充電還沒做完，回場要等充電結束才出發（2026-11-29 PMS04 E2 充電到 00:00）', () => {
+    const night = [
+      ...plan,
+      task({ trip_code: 'IN2', kind: 'movement', depart_at: 10 * HOUR + 20 * MIN, arrive_at: 10 * HOUR + 21 * MIN, origin: 'NW', destination: 'E2' }),
+      task({ trip_code: 'E2C', kind: 'maintenance', depart_at: 10 * HOUR + 21 * MIN, arrive_at: 24 * HOUR, origin: 'E2', destination: 'E2', maintenance: { maintenance_task_type: 'charging' } }),
+      task({ trip_code: 'OT2', kind: 'movement', depart_at: 24 * HOUR, arrive_at: 24 * HOUR + MIN, origin: 'E2', destination: 'CHG' }),
+      task({ trip_code: 'IN3', kind: 'movement', depart_at: 24 * HOUR + MIN, arrive_at: 24 * HOUR + 6 * MIN, origin: 'CHG', destination: 'M2' }),
+    ]
+    // 接手車只能在 23:55 以前出發：到位時被換車還在充電
+    const windows = findSwapWindows({
+      tasks: night, row: 1, takeoverRow: 10, dayStart, notBefore: now, allowDepart: (at) => at <= 23 * HOUR + 55 * MIN,
+    })
+    const window = windows.find((item) => item.endOfDay && item.id === 'IN3')!
+    expect(window.takeoverDepartAt + window.moveInMs).toBeLessThan(24 * HOUR)
+    expect(window.outAt).toBeGreaterThanOrEqual(24 * HOUR)
+    const order = buildShuntOrder({ tasks: night, outgoing: car({}), incoming: spare({}), window })
+    expect(order.changes.find((change) => change.key === 'add-outgoing')!.at).toBeGreaterThanOrEqual(24 * HOUR)
+  })
+
   it('收班後的窗口排最前面，當天班次都不受影響', () => {
     const night = [
       ...plan,

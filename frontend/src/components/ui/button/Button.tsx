@@ -27,6 +27,11 @@ export type ButtonProps = NativeButton & {
   trailingIcon?: ReactNode;
   /** 撐滿父層寬度（排版用） */
   block?: boolean;
+  /**
+   * compact＝高 26（上下內距 4）。規格只有 34 一種；這是設計稿在密集卡片裡的覆寫
+   * （Figma T3 System「班表部署管理」載具控制卡：Button 實例 padding 4／14、圓角 Small）。
+   */
+  size?: 'medium' | 'compact';
   /** 啟用時觸發一次（等同 onClick；停用時不會觸發） */
   onPress?: (event: MouseEvent<HTMLButtonElement>) => void;
 };
@@ -36,7 +41,7 @@ function Slot({ className, children }: { className: string; children: ReactNode 
 }
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
-  { hierarchy = 'superior', variant = 'filled', label, children, leadingIcon, trailingIcon, block = false, onPress, onClick, className, type = 'button', ...rest },
+  { hierarchy = 'superior', variant = 'filled', label, children, leadingIcon, trailingIcon, block = false, size = 'medium', onPress, onClick, className, type = 'button', ...rest },
   ref,
 ) {
   const attrs = buttonAttributes(hierarchy, variant);
@@ -46,6 +51,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       type={type}
       data-hierarchy={attrs['data-hierarchy']}
       data-style={attrs['data-style']}
+      data-size={size === 'compact' ? 'compact' : undefined}
       className={cn(attrs.className, block && 'w-full', className)}
       onClick={(event) => {
         onClick?.(event);

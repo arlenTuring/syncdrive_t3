@@ -1,37 +1,20 @@
 import {
   Activity,
-  AlertTriangle,
   CalendarDays,
   ChevronDown,
   ChevronUp,
-  ClipboardList,
-  DoorOpen,
-  FileText,
   LayoutDashboard,
-  List,
-  ListChecks,
   Map,
   PanelLeftClose,
   PanelLeftOpen,
   Pencil,
-  Pentagon,
   Plus,
   Route,
-  History,
-  Repeat,
-  Send,
   Settings,
-  ShieldCheck,
   Trash2,
-  UserRoundCog,
-  Wrench,
   Volume2,
   BellRing,
   ScrollText,
-  Video,
-  KeyRound,
-  LogIn,
-  Film,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -65,36 +48,6 @@ type ScheduleModuleSidebarProps = {
   onRenameModuleDashboard?: (pageId: string, label: string) => void;
   onRemoveModuleDashboard?: (pageId: string) => void;
   permissions?: string[];
-};
-
-const SUB_ICONS: Partial<Record<ShellView, typeof ClipboardList>> = {
-  "event-list": BellRing,
-  "video-monitor": Video,
-  "video-resources": Film,
-  "log-system": ScrollText,
-  "log-permissions": KeyRound,
-  "log-operations": ClipboardList,
-  "log-authentication": LogIn,
-  "shift-deployment": Activity,
-  "degraded-operation": AlertTriangle,
-  "dispatch-scheduling": Send,
-  "vehicle-rotation": Repeat,
-  "scheduled-orders": ListChecks,
-  "psd-control": DoorOpen,
-  "virtual-fence": Pentagon,
-  map: Map,
-  "shift-records": ClipboardList,
-  "time-templates": FileText,
-  "shift-list": List,
-  "maintenance-tasks": Wrench,
-  "vehicle-realtime": Route,
-  "vehicle-registry": Route,
-  "vehicle-run-history": History,
-  "media-content": Volume2,
-  "media-groups": Volume2,
-  "media-schedule": Volume2,
-  "account-management": UserRoundCog,
-  "role-management": ShieldCheck,
 };
 
 function groupIcon(groupId: string) {
@@ -345,7 +298,7 @@ export function ScheduleModuleSidebar({
           const rowInteractive = group.enabled || hasDashPages || adminMode;
 
           return (
-            <div key={group.id} className="flex flex-col gap-2">
+            <div key={group.id} className="flex flex-col">
               <div className={`flex w-full items-center ${collapsed ? "justify-center" : "gap-1"}`}>
                 <button
                   type="button"
@@ -414,10 +367,9 @@ export function ScheduleModuleSidebar({
               </div>
 
               {!collapsed && canExpand && isOpen && (
-                <div className="flex flex-col gap-2">
+                <div className="flex flex-col">
                   {group.enabled && visibleItems.length
                     ? visibleItems.map((item) => {
-                        const Icon = SUB_ICONS[item.id] ?? ClipboardList;
                         const active = activeView === item.id;
                         const itemLabel = t(item.label);
                         return (
@@ -434,7 +386,6 @@ export function ScheduleModuleSidebar({
                               !item.enabled ? t("shell.comingSoon") : itemLabel
                             }
                           >
-                            <span className="t3-nav__icon"><Icon /></span>
                             <span className="t3-nav__label">{itemLabel}</span>
                           </button>
                         );
@@ -497,7 +448,6 @@ export function ScheduleModuleSidebar({
                                 : page.label
                             }
                           >
-                            <span className="t3-nav__icon"><LayoutDashboard /></span>
                             <span className="t3-nav__label">{page.label}</span>
                           </button>
                         )}
@@ -522,7 +472,8 @@ export function ScheduleModuleSidebar({
         </div>
       </nav>
 
-      <div className="shrink-0 border-t border-border-quaternary px-4 pt-3">
+      {/* 規格：選單列表、分隔線、底部之間各 8px（項目彼此之間沒有間距） */}
+      <div className="mt-2 shrink-0 border-t border-border-quaternary px-4 pt-2">
         <ShellClock compact={collapsed} />
       </div>
     </aside>

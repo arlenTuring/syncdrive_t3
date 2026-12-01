@@ -573,17 +573,11 @@ const enUS: DeepStringify<typeof zhTW> = {
       timeTemplate: "Time template",
       creationMode: "Creation mode",
       usageStatus: "Usage",
-      publishCheck: "Check status",
       version: "Version",
     },
     creationMode: {
       parametric: "Parametric",
       manual: "Manual",
-    },
-    publishCheck: {
-      unchecked: "Not checked",
-      blocked: "Publishing blocked",
-      ready: "Ready to publish",
     },
     createWizard: {
       title: "Create shift",

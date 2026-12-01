@@ -49,10 +49,10 @@ const PAGE_SIZE = 20;
  */
 const SHIFT_LIST_TAGS = new Set(['table:operation_orders', 'domain:mainline_shifts', 'domain:maintenance_shifts']);
 
+/** 日期、時間排同一行（設計稿 T3 System 班次運行紀錄：「2027-05-01 06:00:00」單行） */
 function DateTimeCell({ value }: { value: string | null }) {
   if (!value) return <>—</>;
-  const [date, time] = value.split(' ');
-  return <><span className="block">{date}</span><span className="block">{time}</span></>;
+  return <span className="whitespace-nowrap">{value}</span>;
 }
 
 export function ShiftRecordsListPage({
@@ -194,7 +194,11 @@ export function ShiftRecordsListPage({
   };
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col text-text-primary">
+    /*
+     * 版面照設計稿（Figma T3 System「班表管理-班次運行紀錄-Tab正線班次」）：內容卡片內距 12、
+     * 各區塊間距 12；頁籤區高 40；篩選列自成一塊（內距 12、圓角 Large）；表格左右內距 12。
+     */
+    <div className="flex min-h-0 flex-1 flex-col gap-3 px-3 pb-3 text-text-primary">
       {!embedded ? (
         <header className="px-6 py-4">
           {/* Header 規格 Sub Header：圖示 24、text-primary，標題 18/24/500，間距 8 */}
@@ -205,7 +209,7 @@ export function ShiftRecordsListPage({
         </header>
       ) : null}
 
-      <div className="px-6">
+      <div className="flex h-10 shrink-0 items-center">
         <Tabs
           idBase="shift-records"
           label="班次類別"
@@ -222,7 +226,7 @@ export function ShiftRecordsListPage({
       </div>
 
       <div {...tabPanelProps('shift-records', tab)} className="contents">
-      <div className="flex flex-wrap items-center gap-3 px-6 py-4">
+      <div className="flex flex-wrap items-center gap-3 rounded-xl p-3">
         <div className="relative w-60 shrink-0">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-text-quaternary" />
           <input
@@ -267,7 +271,7 @@ export function ShiftRecordsListPage({
             </option>
           ))}
         </SiteSelect>
-        <div className="min-w-[280px] max-w-[400px] flex-1">
+        <div className="min-w-[240px] max-w-[400px] flex-1">
           <DateTimeRangePicker value={dateRange} onChange={setDateRange} />
         </div>
         <IconButton hierarchy="subordinate" variant="tonal" onPress={applySearch} disabled={!canSearch} title={t('common.search')} label={t('common.search')} icon={<Search />} />
@@ -275,7 +279,7 @@ export function ShiftRecordsListPage({
         <Button hierarchy="subordinate" variant="outlined" className="ml-auto shrink-0" leadingIcon={exporting ? <Loader2 className="animate-spin" /> : <Download />} onPress={() => void handleDownload()} disabled={exporting}>{t('common.download')}</Button>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-auto px-6 py-2">
+      <div className="min-h-0 flex-1 overflow-auto px-3">
         {error && (
           <div className="mb-3 rounded-lg border border-border-danger-light bg-status-error-light px-4 py-3 text-body-s text-status-error-emphasis">
             {error}
@@ -329,8 +333,8 @@ export function ShiftRecordsListPage({
                   </td>
                   <td className="py-3 pr-4 text-text-secondary">{row.route_label}</td>
                   <td className="py-3 pr-4 text-text-secondary">{row.vehicle_code}</td>
-                  <td className="py-3 pr-4 font-mono leading-5 text-text-tertiary"><DateTimeCell value={row.depart_time} /></td>
-                  <td className="py-3 pr-4 font-mono leading-5 text-text-tertiary"><DateTimeCell value={row.end_time} /></td>
+                  <td className="py-3 pr-4 font-mono text-text-tertiary"><DateTimeCell value={row.depart_time} /></td>
+                  <td className="py-3 pr-4 font-mono text-text-tertiary"><DateTimeCell value={row.end_time} /></td>
                   <td className="py-3">
                     <IconButton size="small" hierarchy="subordinate" variant="standard" onPress={() => onOpenDetail(row.order_id)} title={t('shiftRecords.drivingCapability')} label={t('shiftRecords.drivingCapability')} icon={<MoreHorizontal />} />
                   </td>
@@ -341,7 +345,7 @@ export function ShiftRecordsListPage({
         </table>
       </div>
 
-      <footer className="flex items-center justify-center px-6 py-4">
+      <footer className="flex shrink-0 items-center justify-center">
         <Pagination page={page} total={total} pageSize={PAGE_SIZE} onChange={setPage} />
       </footer>
       </div>

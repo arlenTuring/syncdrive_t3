@@ -42,6 +42,11 @@
     gap: 4px;
     border-radius: 0;
   }
+  /* compact：設計稿密集卡片的覆寫（不在 Text Button 規格內），高 26 */
+  .t3-button[data-size="compact"]:not([data-style="text"]) {
+    padding: 4px 14px;
+    border-radius: 6px;
+  }
   .t3-button__icon {
     display: inline-grid;
     flex: none;

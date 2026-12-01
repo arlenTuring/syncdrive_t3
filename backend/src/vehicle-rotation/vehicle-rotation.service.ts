@@ -214,7 +214,7 @@ function sameDaySpareTasks(
  */
 function stayLegsFor(order: ShuntOrder, inLeg: PlannedDispatch, planned: readonly PlannedDispatch[], day: string): ShuntLeg[] {
   const cancelled = new Set(order.window.cancelled.map((task) => task.order_id));
-  return planned
+  const stays: ShuntLeg[] = planned
     .filter(
       (task) =>
         cancelled.has(task.orderId) &&
@@ -237,6 +237,55 @@ function stayLegsFor(order: ShuntOrder, inLeg: PlannedDispatch, planned: readonl
         planDepartAt: task.departAt,
       };
     });
+  const wait = waitLegFor(order, inLeg, stays, day);
+  return wait ? [wait, ...stays] : stays;
+}
+
+/**
+ * 接替車到位之後、接手的第一張單開始之前，車停在那裡等：也要有一張暫停單。
+ *
+ * 2026-11-29 PMS09 23:56:10 到 M2，接手的第一張單 00:06:10 才開始，中間 10 分鐘手上沒有單。M2 格位
+ * 壓在 T3 整備路口的閉塞區間上，沒有單的車被當成佔著區間，T11 一直紅燈，PMS07、PMS06、PMS01、
+ * PMS04 排在後面等了 331 秒。每張卡都要是訂單：等的這段也發成暫停單，從到位起到接手開始。
+ */
+export function waitLegFor(order: ShuntOrder, inLeg: PlannedDispatch, stays: readonly ShuntLeg[], day: string): ShuntLeg | null {
+  const window = order.window;
+  const takeoverAt = window.endOfDay ? window.next.arrive_at ?? window.next.depart_at : window.next.depart_at;
+  const until = Math.min(takeoverAt, ...stays.map((leg) => leg.departAt));
+  const departAt = inLeg.arriveAt;
+  if (!(until - departAt >= 10_000) || !inLeg.destination) return null;
+  const point = { ...inLeg.destination };
+  const atStation = point.kind === 'station';
+  const tripCode = `${inLeg.tripCode.replace(/A$/, '')}W`;
+  return {
+    kind: 'maintenance',
+    maintenance: atStation
+      ? null
+      : { yardSlotId: point.name.toUpperCase(), typeLabel: '暫停', typeBg: '#422006', typeColor: '#FD9A00', taskType: 'idle', charging: null },
+    orderId: buildOrderId(tripCode, departAt),
+    tripCode,
+    planBlockId: null,
+    vehicleCode: order.incoming,
+    timelineRow: inLeg.timelineRow,
+    taskType: atStation ? 'idle' : 'maintenance',
+    cardLabel: `暫停 ${point.name}`,
+    routeCode: null,
+    routeName: `暫停 ${point.name}`,
+    transitionPurpose: 'hold',
+    servicePurpose: null,
+    transitionFacility: point.name,
+    ...(atStation ? { stationHold: true } : {}),
+    departAt,
+    arriveAt: until,
+    origin: { ...point, arriveAt: null, departAt },
+    destination: { ...point, arriveAt: until, departAt: null },
+    stations: [],
+    role: 'stay',
+    phase: 'hold',
+    attempt: 1,
+    planDay: day,
+    planDepartAt: departAt,
+  };
 }
 
 /**

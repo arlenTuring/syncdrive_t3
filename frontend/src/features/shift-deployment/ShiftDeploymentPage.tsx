@@ -92,7 +92,8 @@ function ShiftDeploymentContent() {
           <Button variant="text" className="ml-3" onPress={() => setHint(null)}>{t('common.close')}</Button>
         </div>
       ) : null}
-      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-auto p-4">
+      {/* 版面照設計稿（Figma T3 System「營運管理模組-班表部署管理」）：卡片內距 12、區塊間距 12 */}
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto px-3 pb-3">
         <SummaryCards
           mode={data.mode}
           stats={data.stats}

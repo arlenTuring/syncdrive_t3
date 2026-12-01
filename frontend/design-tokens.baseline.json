@@ -652,7 +652,6 @@
     "button": 1
   },
   "features/shift-deployment/components/VehicleControlSection.tsx": {
-    "palette": 1,
     "button": 1
   },
   "features/shift-deployment/diffScheduleTasks.ts": {
@@ -701,7 +700,7 @@
     "hex": 13,
     "arbitrary": 22,
     "rgb": 2,
-    "palette": 4,
+    "palette": 3,
     "button": 7
   },
   "features/shift-list/components/StepShiftActionSettings.tsx": {
@@ -787,8 +786,7 @@
   "features/time-templates/components/StepOverallPreview.tsx": {
     "hex": 5,
     "arbitrary": 5,
-    "rgb": 2,
-    "palette": 1
+    "rgb": 2
   },
   "features/time-templates/components/StepTaskScheduling.tsx": {
     "arbitrary": 8,

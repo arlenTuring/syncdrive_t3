@@ -21,7 +21,8 @@ import { useAuth } from '../../access-control/AuthContext';
 
 const PERIOD_DOTS = ['#A78BFA', '#22C55E', '#F97316'] as const;
 
-const CARD = 'flex min-h-[210px] flex-col rounded-xl border border-border-quaternary bg-surface-popup p-3.5';
+// 高度照設計稿（Figma 班表部署管理 Component/Card 列高 223）
+const CARD = 'flex min-h-[223px] flex-col rounded-xl border border-border-quaternary bg-surface-popup p-3.5';
 
 export function SummaryCards({
   mode,
@@ -46,7 +47,7 @@ export function SummaryCards({
   return (
     // 設計稿四張卡寬度不同（目前模式 278、數據統計 388、執行班表 718、重大事件 374），照這個比例分；
     // 側欄展開時內容變窄，前、二、四張保留最低寬度（字不被擠斷），縮的是最寬的執行班表
-    <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(12rem,278fr)_minmax(19rem,388fr)_minmax(0,718fr)_minmax(17rem,374fr)]">
+    <div className="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(12rem,278fr)_minmax(19rem,388fr)_minmax(0,718fr)_minmax(17rem,374fr)]">
       <section className={CARD}>
         <h2 className="text-body-m-bold text-text-primary">
           {t('shiftDeployment.summary.currentMode')}

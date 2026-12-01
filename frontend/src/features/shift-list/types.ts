@@ -20,21 +20,6 @@ export type OperationShiftListItem = {
 
 export type PublishCheckStateKey = 'unchecked' | 'blocked' | 'ready';
 
-/** 檢查狀態標籤樣式：禁止部署用紅、可部署用綠、未檢查用灰 */
-export const PUBLISH_CHECK_TAG_STYLE: Record<PublishCheckStateKey, StatusTagStyle> = {
-  unchecked: {
-    container: 'bg-surface-secondary',
-    dot: 'bg-status-inactive',
-  },
-  blocked: {
-    container: 'bg-status-error-light',
-    dot: 'bg-status-error',
-  },
-  ready: {
-    container: 'bg-status-success-light',
-    dot: 'bg-status-success',
-  },
-};
 
 export const PUBLISH_CHECK_LABEL: Record<PublishCheckStateKey, string> = {
   unchecked: '未檢查',

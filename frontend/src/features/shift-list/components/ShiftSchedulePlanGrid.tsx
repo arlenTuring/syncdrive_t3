@@ -117,6 +117,8 @@ type GridRowLayout = {
   templateHeight: number;
   cardTop: number;
   cardHeight: number;
+  /** 精靈外觀的軌道底板上下各內縮多少（列與列之間的暗縫＝兩倍） */
+  laneInset: number;
 };
 const DEFAULT_ROW_LAYOUT: GridRowLayout = {
   rowHeight: ROW_HEIGHT_PX,
@@ -124,6 +126,7 @@ const DEFAULT_ROW_LAYOUT: GridRowLayout = {
   templateHeight: TEMPLATE_TASK_BAR_HEIGHT,
   cardTop: REAL_TASK_BAR_TOP,
   cardHeight: REAL_TASK_BAR_HEIGHT,
+  laneInset: 0,
 };
 /** 精靈外觀：時段條比這寬就不置中（置中的字會跑到畫面外） */
 const WIZARD_CENTER_LABEL_MAX_PX = 720;
@@ -138,7 +141,22 @@ const WIZARD_ROW_LAYOUT: GridRowLayout = {
   templateHeight: 30,
   cardTop: WIZARD_LANE_INSET + 36,
   cardHeight: 56,
+  laneInset: WIZARD_LANE_INSET,
 };
+/**
+ * 班表調整申請對話框（設計稿「時間模板」元件）：每列軌道高 128、列距 12，
+ * 時段條約 36、班次卡約 80，10 分鐘 200px。
+ */
+const DIALOG_LANE_INSET = 6;
+const DIALOG_ROW_LAYOUT: GridRowLayout = {
+  rowHeight: 140,
+  templateTop: DIALOG_LANE_INSET + 4,
+  templateHeight: 36,
+  cardTop: DIALOG_LANE_INSET + 44,
+  cardHeight: 80,
+  laneInset: DIALOG_LANE_INSET,
+};
+const DIALOG_SLOT_WIDTH_PX = 200;
 /**
  * 精靈外觀的時間刻度：10 分鐘固定 360px（設計稿約 40 分鐘一個畫面）。
  * 自動格寬會照最短的卡（30 秒的入廠／出廠卡）撐開，10 分鐘變成 800 多 px，
@@ -899,8 +917,8 @@ function ScheduleIntervalBackground({
           />
           {/* 軌道底板：把時段條與班次卡框成一列 */}
           <div
-            className="pointer-events-none absolute left-0 border-y border-white/[0.05] bg-surface-secondary"
-            style={{ width: totalWidth, top: WIZARD_LANE_INSET, height: layout.rowHeight - WIZARD_LANE_INSET * 2 }}
+            className="pointer-events-none absolute left-0 border-y border-border-quaternary bg-surface-secondary"
+            style={{ width: totalWidth, top: layout.laneInset, height: layout.rowHeight - layout.laneInset * 2 }}
             aria-hidden
           />
           {/* 斜線只畫在班次卡那一排的空檔 */}
@@ -1875,8 +1893,11 @@ export type ShiftSchedulePlanGridProps = {
   onDuplicateBlock?: (blockId: string) => void;
   /** 時間刻度縮放倍率（工具列 −／＋）；1＝自動格寬 */
   zoom?: number;
-  /** 建立班表精靈第 6 步的外觀（深紫藍表頭、較高的時段條與班次卡、底部只留短提示） */
-  appearance?: 'default' | 'wizard';
+  /**
+   * 建立班表精靈第 6 步的外觀（深紫藍表頭、較高的時段條與班次卡、底部只留短提示）；
+   * 'dialog'＝同樣外觀，尺寸照班表調整申請對話框的設計稿
+   */
+  appearance?: 'default' | 'wizard' | 'dialog';
 };
 
 export function ShiftSchedulePlanGrid({
@@ -1905,11 +1926,11 @@ export function ShiftSchedulePlanGrid({
   appearance = 'default',
 }: ShiftSchedulePlanGridProps) {
   const { t } = useTranslation();
-  const wizard = appearance === 'wizard';
-  const layout = wizard ? WIZARD_ROW_LAYOUT : DEFAULT_ROW_LAYOUT;
+  const wizard = appearance !== 'default';
+  const layout = appearance === 'dialog' ? DIALOG_ROW_LAYOUT : wizard ? WIZARD_ROW_LAYOUT : DEFAULT_ROW_LAYOUT;
   const slotWidthPx = useMemo(
     // 下限 8px：縮到最小時整天仍要畫得出格線，不能塌成 0
-    () => Math.max(8, Math.round((appearance === 'wizard' ? WIZARD_SLOT_WIDTH_PX : computeAutoSlotWidthPx(plan)) * clampGridZoom(zoom))),
+    () => Math.max(8, Math.round((appearance === 'dialog' ? DIALOG_SLOT_WIDTH_PX : appearance === 'wizard' ? WIZARD_SLOT_WIDTH_PX : computeAutoSlotWidthPx(plan)) * clampGridZoom(zoom))),
     [appearance, plan, zoom],
   );
   const activeIntervalRanges = useMemo(

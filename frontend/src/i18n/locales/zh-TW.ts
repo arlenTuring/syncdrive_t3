@@ -565,17 +565,11 @@ const zhTW = {
       timeTemplate: "時間模板",
       creationMode: "建立方式",
       usageStatus: "使用狀態",
-      publishCheck: "檢查狀態",
       version: "版本編號",
     },
     creationMode: {
       parametric: "參數生成",
       manual: "手動製作",
-    },
-    publishCheck: {
-      unchecked: "未檢查",
-      blocked: "禁止部署",
-      ready: "可部署",
     },
     createWizard: {
       title: "建立班表",

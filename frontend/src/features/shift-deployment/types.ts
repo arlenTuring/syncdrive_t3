@@ -67,3 +67,6 @@ export type ShiftRow = {
    */
   orderStatus: string;
 };
+
+/** 班表調整申請第 2 步的分區卡（申請內容、影響摘要、輸入確認共用；設計稿為對話框內分區底色） */
+export const ADJUST_SECTION_CARD = 'rounded-xl bg-surface-sub-popup p-5';

@@ -668,8 +668,9 @@ export function DrivingCapabilityModal({ orderId, onClose }: DrivingCapabilityMo
   }, [onClose]);
 
   return (
-    <Dialog padded={false} title={t('shiftRecords.capabilityModal.title')} onClose={onClose} widthClassName="w-full max-w-[1100px]" heightClassName="max-h-[92vh]">
-        <div className="shrink-0 px-6 pb-1">
+    // 尺寸照設計稿（Figma 班表部署管理「運行紀錄」Dialog_Container 1200×900）；視窗太小時保留四邊 24（Dialog 規格）
+    <Dialog padded={false} title={t('shiftRecords.capabilityModal.title')} onClose={onClose} widthClassName="w-full max-w-300" heightClassName="h-225 max-h-[calc(100dvh-48px)]">
+        <div className="shrink-0 px-5 pt-3 pb-1">
           {model ? (
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
               <div className="flex min-w-0 flex-wrap items-center gap-2.5 text-body-s text-text-primary">
@@ -696,7 +697,7 @@ export function DrivingCapabilityModal({ orderId, onClose }: DrivingCapabilityMo
           ) : null}
         </div>
 
-        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden px-6 pt-3 pb-5">
+        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden px-5 pt-3 pb-5">
           {loading ? (
             <div className="flex flex-1 items-center justify-center gap-2 py-16 text-text-quaternary">
               <Loader2 className="size-5 animate-spin" />
@@ -714,7 +715,8 @@ export function DrivingCapabilityModal({ orderId, onClose }: DrivingCapabilityMo
             <>
               <SegmentedControl
                 label={t('shiftRecords.capabilityModal.title')}
-                className="w-fit bg-surface-secondary"
+                // 設計稿：切換列撐滿整寬，三個選項等寬
+                className="w-full bg-surface-secondary *:flex-1"
                 value={filter}
                 onChange={setFilter}
                 options={CHANNEL_FILTERS.map((value) => ({ id: value, label: filterLabels[value] }))}

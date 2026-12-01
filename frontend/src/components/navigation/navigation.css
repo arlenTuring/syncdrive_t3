@@ -27,7 +27,8 @@
   /* 規格「Scrollbar 與 Menu 寬度」：外層左右 16px；捲動容器向右延伸 16px 用掉右側留白放捲軸，
      選單寬固定（展開 248、收合 48），捲軸出現與否都不改變項目寬度與位置 */
   .t3-nav__menu { display: flex; flex-direction: column; flex: 1; min-height: 0; padding: 0 16px; }
-  .t3-nav__scroll { display: flex; flex: 1; flex-direction: column; gap: 8px; min-height: 0; width: calc(100% + 16px); align-self: flex-start; overflow-x: hidden; overflow-y: auto; scrollbar-width: thin; }
+  /* 項目一個接一個（每列 48px、彼此沒有間距）；規格的 8px 是選單列表、分隔線、底部三塊之間 */
+  .t3-nav__scroll { display: flex; flex: 1; flex-direction: column; gap: 0; min-height: 0; width: calc(100% + 16px); align-self: flex-start; overflow-x: hidden; overflow-y: auto; scrollbar-width: thin; }
   .t3-nav__scroll > * { width: 248px; flex: none; }
   .t3-nav[data-collapsed="true"] .t3-nav__scroll > * { width: 48px; }
   .t3-nav__item {

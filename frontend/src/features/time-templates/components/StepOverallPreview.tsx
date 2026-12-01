@@ -258,7 +258,7 @@ function WizardTimeline({
                     <div
                       key={row}
                       // 每一列自己的底色，列與列之間露出外框底色，看得出邊界
-                      className="relative border-y border-white/[0.05] bg-surface-secondary"
+                      className="relative border-y border-border-quaternary bg-surface-secondary"
                       style={{ height: WIZARD_ROW_HEIGHT_PX, marginTop: WIZARD_ROW_GAP_PX }}
                     >
                       {Array.from({ length: SCHEDULE_VISIBLE_SLOTS }, (_, col) => {

@@ -25,7 +25,8 @@ export function DeploymentShiftTable({
 
   return (
     <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-border-quaternary bg-surface-popup">
-      <div className="flex shrink-0 items-end justify-between gap-3 border-b border-border-quaternary px-4 pt-3">
+      {/* 工具列照設計稿（Figma 班表部署管理「班次表」）：高 46、左右內距 12；頁籤維持 Tabs 規格 84×32 */}
+      <div className="flex h-11.5 shrink-0 items-end justify-between gap-3 border-b border-border-quaternary px-3">
         <Tabs
           idBase="deployment-shift"
           label="班次類別"
@@ -36,7 +37,7 @@ export function DeploymentShiftTable({
             { id: 'maintenance', label: t('shiftDeployment.table.tabMaintenance') },
           ]}
         />
-        <div className="pb-2 text-body-xs text-text-tertiary">
+        <div className="self-center text-body-xs text-text-tertiary">
           {t('shiftDeployment.table.currentSchedule')}{' '}
           <span className="text-text-primary">{scheduleName}</span>
         </div>

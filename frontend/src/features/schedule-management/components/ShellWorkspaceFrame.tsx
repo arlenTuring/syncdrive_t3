@@ -22,11 +22,11 @@ export function ShellWorkspaceFrame({
   onOpenSystemFoundation,
 }: ShellWorkspaceFrameProps) {
   return (
-    <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-surface-sub-background p-3">
-      {/* 設計稿：外圍是黑底（surface-sub-background），內容卡片是 surface-background，頂欄與內容之間不畫分隔線 */}
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-surface-sub-background p-4">
+      {/* 設計稿（Figma T3 System）：內容卡片離四邊 16、內距 12、頁首與下方區塊間距 12。外圍是黑底（surface-sub-background），內容卡片是 surface-background，頂欄與內容之間不畫分隔線 */}
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-3xl bg-surface-background">
         {/* Header 規格 Web-Header：高 40、標題 18/24/500、左側 Icon 24、標題與 Icon 都是 text-primary */}
-        <header className="shrink-0 px-3 pb-2 pt-3">
+        <header className="shrink-0 px-3 pb-3 pt-3">
           <Header
             type="web"
             as="h1"
