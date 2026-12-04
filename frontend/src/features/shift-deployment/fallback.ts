@@ -31,6 +31,7 @@ export const FALLBACK_SCHEDULE: ExecutingScheduleData = {
   reviewerName: '—',
   periods: [],
   pending: false,
+  request: null,
 };
 
 /** 沒有重大事件時是 null（畫面只顯示「無重大事件」） */

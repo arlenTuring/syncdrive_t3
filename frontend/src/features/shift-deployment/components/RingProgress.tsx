@@ -3,24 +3,28 @@ type RingProgressProps = {
   caption: string;
 };
 
+/**
+ * 達成進度圓環（設計稿 .ring）：110×110、半徑 48、線寬 8；
+ * 底圈灰 35%、進度主題藍；中間「達成進度／數字／%」三行。
+ */
 export function RingProgress({ value, caption }: RingProgressProps) {
-  const size = 200;
-  const stroke = 12;
-  const radius = (size - stroke) / 2 - 4;
+  const size = 110;
+  const stroke = 8;
+  const radius = 48;
   const circumference = 2 * Math.PI * radius;
   const pct = Math.min(1, Math.max(0, value / 100));
-  const dashOffset = circumference * (1 - pct);
   const display = Number.isInteger(value) ? String(value) : value.toFixed(1);
 
   return (
-    <div className="relative mx-auto h-[112px] w-[112px]">
-      <svg viewBox={`0 0 ${size} ${size}`} className="h-full w-full -rotate-90">
+    <div className="relative size-[110px] shrink-0">
+      <svg viewBox={`0 0 ${size} ${size}`} className="size-full -rotate-90" aria-hidden>
         <circle
           cx={size / 2}
           cy={size / 2}
           r={radius}
           fill="none"
-          stroke="rgba(255,255,255,0.08)"
+          stroke="var(--color-gray-400)"
+          strokeOpacity={0.35}
           strokeWidth={stroke}
         />
         <circle
@@ -28,16 +32,16 @@ export function RingProgress({ value, caption }: RingProgressProps) {
           cy={size / 2}
           r={radius}
           fill="none"
-          stroke="#3B82F6"
+          stroke="var(--link-theme-filled)"
           strokeWidth={stroke}
           strokeLinecap="round"
-          strokeDasharray={circumference}
-          strokeDashoffset={dashOffset}
+          strokeDasharray={`${circumference * pct} ${circumference}`}
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-        <span className="text-caption-2 text-text-tertiary">{caption}</span>
-        <span className="text-headline-5 text-text-primary">{display}%</span>
+        <span className="text-body-s-bold text-text-secondary">{caption}</span>
+        <span className="text-headline-3 text-text-primary">{display}</span>
+        <span className="text-body-xs text-text-tertiary">%</span>
       </div>
     </div>
   );

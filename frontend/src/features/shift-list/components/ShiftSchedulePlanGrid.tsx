@@ -148,14 +148,17 @@ const WIZARD_ROW_LAYOUT: GridRowLayout = {
  * 時段條約 36、班次卡約 80，10 分鐘 200px。
  */
 const DIALOG_LANE_INSET = 6;
+/** 設計稿 TaskBar：軌道 128＝任務標頭 34＋班次軌 94（卡片距標頭 8、高 78） */
 const DIALOG_ROW_LAYOUT: GridRowLayout = {
   rowHeight: 140,
-  templateTop: DIALOG_LANE_INSET + 4,
-  templateHeight: 36,
-  cardTop: DIALOG_LANE_INSET + 44,
-  cardHeight: 80,
+  templateTop: DIALOG_LANE_INSET,
+  templateHeight: 34,
+  cardTop: DIALOG_LANE_INSET + 34 + 8,
+  cardHeight: 78,
   laneInset: DIALOG_LANE_INSET,
 };
+/** 對話框外觀的時間刻度列高；捲動區外的運用編號欄要空出同樣高度 */
+const DIALOG_AXIS_HEIGHT_PX = 40;
 const DIALOG_SLOT_WIDTH_PX = 200;
 /**
  * 精靈外觀的時間刻度：10 分鐘固定 360px（設計稿約 40 分鐘一個畫面）。
@@ -777,11 +780,14 @@ function TemplateTaskBar({
   slotWidthPx,
   layout = DEFAULT_ROW_LAYOUT,
   wizard = false,
+  dialog = false,
 }: {
   task: ScheduleTask;
   slotWidthPx: number;
   layout?: GridRowLayout;
   wizard?: boolean;
+  /** 班表調整申請對話框：設計稿的任務標頭（淡底、左右細框、置中「任務｜時段」） */
+  dialog?: boolean;
 }) {
   const endMinute = task.startMinute + task.durationMinutes;
   const segments = splitIntoDayCycleSegments(task.startMinute, endMinute);
@@ -800,7 +806,9 @@ function TemplateTaskBar({
           <div
             key={`${task.id}-${index}`}
             className={`pointer-events-none absolute z-[2] flex items-center justify-start overflow-clip px-2 ${
-              wizard ? 'rounded-t-md border-r border-[#26262b] bg-[#323238]' : 'rounded-[4px] border border-border-quaternary bg-surface-secondary'
+              dialog
+                ? 'rounded-t border-x border-border-quaternary bg-surface-secondary'
+                : wizard ? 'rounded-t-md border-r border-[#26262b] bg-[#323238]' : 'rounded-[4px] border border-border-quaternary bg-surface-secondary'
             }`}
             style={{
               left: leftPx,
@@ -814,11 +822,12 @@ function TemplateTaskBar({
             {index === 0 && wizard ? (
               // 短的條置中（設計稿）；長的條置中會跑到畫面外，改成貼在可見範圍左邊
               <span
-                className={`${widthPx <= WIZARD_CENTER_LABEL_MAX_PX ? 'mx-auto' : 'sticky left-[64px]'} max-w-full truncate text-body-s text-text-primary`}
+                // 對話框（設計稿 .gh>span）：置中，並貼住可視範圍左右各 12，長條的字不會跑到畫面外
+                className={`${dialog ? 'sticky left-3 right-3 mx-auto px-3' : widthPx <= WIZARD_CENTER_LABEL_MAX_PX ? 'mx-auto' : 'sticky left-[64px]'} max-w-full truncate text-body-s text-text-primary`}
               >
                 {task.label}
-                <span className="mx-2 text-text-quaternary">｜</span>
-                <span className="tabular-nums">{timeLabel}</span>
+                <span className={dialog ? 'mx-1' : 'mx-2 text-text-quaternary'}>｜</span>
+                <span className={`tabular-nums ${dialog ? 'text-body-s-bold' : ''}`}>{timeLabel}</span>
               </span>
             ) : index === 0 ? (
               <span
@@ -890,8 +899,11 @@ function ScheduleIntervalBackground({
   slotWidthPx,
   interactive = false,
   wizard = false,
+  dialog = false,
   layout = DEFAULT_ROW_LAYOUT,
 }: {
+  /** 班表調整申請對話框：軌道底板照設計稿（更淡、無上下框） */
+  dialog?: boolean;
   intervals: TimeSlotInterval[];
   attributes: TimeSlotAttribute[];
   slotWidthPx: number;
@@ -917,7 +929,7 @@ function ScheduleIntervalBackground({
           />
           {/* 軌道底板：把時段條與班次卡框成一列 */}
           <div
-            className="pointer-events-none absolute left-0 border-y border-border-quaternary bg-surface-secondary"
+            className={`pointer-events-none absolute left-0 ${dialog ? 'rounded bg-zinc-300/6' : 'border-y border-border-quaternary bg-surface-secondary'}`}
             style={{ width: totalWidth, top: layout.laneInset, height: layout.rowHeight - layout.laneInset * 2 }}
             aria-hidden
           />
@@ -1163,9 +1175,15 @@ function ShiftScheduleBlockBar({
   pinnedDetail = false,
   layout = DEFAULT_ROW_LAYOUT,
   wizard = false,
+  dialog = false,
+  rowLabelWidth = ROW_LABEL_WIDTH,
 }: {
   layout?: GridRowLayout;
   wizard?: boolean;
+  /** 班表調整申請對話框：設計稿的班次卡（主色 24% 底、左 4px 色條、內距 12） */
+  dialog?: boolean;
+  /** 捲動區內左側常駐列號欄寬；列號放在捲動區外時是 0 */
+  rowLabelWidth?: number;
   /** 從報表定位過來：明細（ⓘ 懸浮卡）釘住打開，捲動時跟著卡片走 */
   pinnedDetail?: boolean;
   block: GeneratedScheduleBlock;
@@ -1548,7 +1566,7 @@ function ShiftScheduleBlockBar({
     <div
       key={`${block.id}-day-${segIndex}`}
       id={isPrimarySegment && primaryCopy ? `block-card-${block.id}` : undefined}
-      className={`absolute isolate flex flex-col justify-center overflow-hidden ${wizard ? 'rounded-md px-1.5' : 'rounded-[4px] px-1'} ${
+      className={`absolute isolate flex flex-col justify-center overflow-hidden ${dialog ? 'rounded pl-3 pr-1 backdrop-blur-sm' : wizard ? 'rounded-md px-1.5' : 'rounded-[4px] px-1'} ${
         isIdleLike ? `schedule-task-inactive-overlay ${hoverOnly ? '' : 'pointer-events-none'}` : ''
       } ${
         selected ? 'ring-2 ring-link-theme-filled ring-offset-1 ring-offset-zinc-950' : ''
@@ -1562,7 +1580,11 @@ function ShiftScheduleBlockBar({
         width: widthPx,
         height: layout.cardHeight,
         top: layout.cardTop,
-        backgroundColor: colors.bg,
+        // 對話框（設計稿）：主色 24% 疊在軌道上；暫停／等待卡維持原本的灰底斜線
+        backgroundColor:
+          dialog && !isIdleLike && !isMoveCard
+            ? `color-mix(in srgb, ${colors.bar} 24%, transparent)`
+            : colors.bg,
         // 0 秒卡疊在整備卡的邊界上，要壓在上面才看得到
         zIndex: highlighted
           ? 50
@@ -1726,12 +1748,12 @@ function ShiftScheduleBlockBar({
         cardLeftPx={trackOffsetPx + leftPx}
         cardWidthPx={widthPx}
         insetPx={leadingInsetPx}
-        rowLabelWidth={ROW_LABEL_WIDTH}
-        className="relative z-[6] w-fit min-w-0 max-w-full self-start px-1 will-change-transform"
+        rowLabelWidth={rowLabelWidth}
+        className={`relative z-[6] w-fit min-w-0 max-w-full self-start will-change-transform ${dialog ? 'flex flex-col gap-0.5' : 'px-1'}`}
       >
         <div
-          className={`flex items-center gap-1 truncate ${wizard ? 'text-body-s-bold leading-[18px]' : 'text-body-xs'}`}
-          style={{ color: hasError ? '#FCA5A5' : hasWarning ? '#FDE68A' : colors.text }}
+          className={`flex items-center gap-1 truncate ${dialog ? 'text-body-s-bold text-text-primary' : wizard ? 'text-body-s-bold leading-[18px]' : 'text-body-xs'}`}
+          style={hasError ? { color: '#FCA5A5' } : hasWarning ? { color: '#FDE68A' } : dialog ? undefined : { color: colors.text }}
         >
           {hasError || hasWarning ? (
             <button
@@ -1756,7 +1778,7 @@ function ShiftScheduleBlockBar({
           <span className="truncate">{code}</span>
         </div>
         {block.routeName ? (
-          <div className={`flex min-w-0 items-center gap-0.5 truncate text-zinc-200/90 ${wizard ? 'text-body-xs-bold leading-[17px]' : 'text-body-xs'}`}>
+          <div className={`flex min-w-0 items-center truncate ${dialog ? 'gap-1 text-body-xs text-text-secondary' : `gap-0.5 text-zinc-200/90 ${wizard ? 'text-body-xs-bold leading-[17px]' : 'text-body-xs'}`}`}>
             <span className="truncate">{block.routeName}</span>
             {algorithmSummary.addedSlackSeconds > 0 ? (
               <span
@@ -1769,23 +1791,23 @@ function ShiftScheduleBlockBar({
             {showStationInfo ? (
               <button
                 type="button"
-                className="pointer-events-auto relative z-[8] inline-flex shrink-0 items-center justify-center rounded-sm p-0.5 text-text-secondary opacity-80 hover:bg-link-standard-hover hover:opacity-100"
+                className={`pointer-events-auto relative z-[8] inline-flex shrink-0 items-center justify-center rounded-sm ${dialog ? 'text-text-tertiary hover:text-text-primary' : 'p-0.5 text-text-secondary opacity-80 hover:bg-link-standard-hover hover:opacity-100'}`}
                 aria-label={t('shiftList.planGrid.algoParamsAria', { route: block.routeName })}
                 onClick={(event) => event.stopPropagation()}
                 onPointerDown={(event) => event.stopPropagation()}
                 onPointerEnter={onStationInfoEnter}
                 onPointerLeave={() => setStationHoverPos(null)}
               >
-                <Info className="size-2.5" aria-hidden />
+                <Info className={dialog ? 'size-3' : 'size-2.5'} aria-hidden />
               </button>
             ) : (
-            <Info className="size-2.5 shrink-0 opacity-70" aria-hidden />
+            <Info className={`${dialog ? 'size-3' : 'size-2.5'} shrink-0 opacity-70`} aria-hidden />
             )}
           </div>
         ) : (
           <div
-            className={`flex min-w-0 items-center gap-0.5 truncate opacity-90 ${wizard ? 'text-body-xs-bold leading-[17px]' : 'text-body-xs'}`}
-            style={{ color: block.yardFacilityUnavailable ? '#FCA5A5' : colors.text }}
+            className={`flex min-w-0 items-center truncate ${dialog ? 'gap-1 text-body-xs' : `gap-0.5 opacity-90 ${wizard ? 'text-body-xs-bold leading-[17px]' : 'text-body-xs'}`}`}
+            style={block.yardFacilityUnavailable ? { color: '#FCA5A5' } : dialog ? undefined : { color: colors.text }}
           >
             <span className="truncate">
             {block.label}
@@ -1796,19 +1818,19 @@ function ShiftScheduleBlockBar({
             {isYardTask ? (
               <button
                 type="button"
-                className="pointer-events-auto relative z-[8] inline-flex shrink-0 items-center justify-center rounded-sm p-0.5 text-text-secondary opacity-80 hover:bg-link-standard-hover hover:opacity-100"
+                className={`pointer-events-auto relative z-[8] inline-flex shrink-0 items-center justify-center rounded-sm ${dialog ? 'text-text-tertiary hover:text-text-primary' : 'p-0.5 text-text-secondary opacity-80 hover:bg-link-standard-hover hover:opacity-100'}`}
                 aria-label={t('shiftList.planGrid.facilityDurationAria', { code, label: block.label })}
                 onClick={(event) => event.stopPropagation()}
                 onPointerDown={(event) => event.stopPropagation()}
                 onPointerEnter={onYardInfoEnter}
                 onPointerLeave={() => setYardHoverPos(null)}
               >
-                <Info className="size-2.5" aria-hidden />
+                <Info className={dialog ? 'size-3' : 'size-2.5'} aria-hidden />
               </button>
             ) : null}
           </div>
         )}
-        <div className={`whitespace-nowrap tabular-nums text-text-secondary ${wizard ? 'text-body-xs-bold' : 'text-caption-2'}`}>
+        <div className={`whitespace-nowrap tabular-nums text-text-secondary ${dialog ? 'text-body-xs' : wizard ? 'text-body-xs-bold' : 'text-caption-2'}`}>
           {timeLabel}
         </div>
       </ScrollPinnedCardLabel>
@@ -1927,6 +1949,13 @@ export function ShiftSchedulePlanGrid({
 }: ShiftSchedulePlanGridProps) {
   const { t } = useTranslation();
   const wizard = appearance !== 'default';
+  /**
+   * 班表調整申請對話框：運用編號放在捲動區外，橫向捲軸不會從編號欄下方開始（設計稿）；
+   * 時間軸照樣左右無限循環
+   */
+  const dialog = appearance === 'dialog';
+  const labelWidth = dialog ? 0 : ROW_LABEL_WIDTH;
+  const rowLabelsRef = useRef<HTMLDivElement>(null);
   const layout = appearance === 'dialog' ? DIALOG_ROW_LAYOUT : wizard ? WIZARD_ROW_LAYOUT : DEFAULT_ROW_LAYOUT;
   const slotWidthPx = useMemo(
     // 下限 8px：縮到最小時整天仍要畫得出格線，不能塌成 0
@@ -2028,25 +2057,51 @@ export function ShiftSchedulePlanGrid({
     useDayCycleGridScroll<HTMLDivElement>({
       slotWidthPx,
       slotMinutes: GRID_SLOT_MINUTES,
-      rowLabelWidth: ROW_LABEL_WIDTH,
+      rowLabelWidth: labelWidth,
     });
 
   return (
     <div className={`flex min-h-0 flex-1 flex-col overflow-hidden ${wizard ? 'gap-3' : 'rounded-xl border border-border-quaternary bg-black-30'}`}>
+      <div className={dialog ? 'flex min-h-0 flex-1 overflow-hidden rounded-lg bg-surface-popup' : 'contents'}>
+      {dialog ? (
+        // 運用編號欄在捲動區外，跟著捲動區上下捲（設計稿 .gside）；
+        // 底部多留一段，捲到底時才對得上被橫向捲軸佔掉的高度
+        <div ref={rowLabelsRef} className="w-14 shrink-0 overflow-hidden" aria-hidden>
+          <div className="border-b border-border-quaternary" style={{ height: DIALOG_AXIS_HEIGHT_PX }} />
+          {rows.map((row) => (
+            <div
+              key={row}
+              className="flex items-center justify-center text-body-s tabular-nums text-text-secondary"
+              style={{ height: layout.rowHeight }}
+            >
+              {String(row).padStart(2, '0')}
+            </div>
+          ))}
+          <div className="h-4" />
+        </div>
+      ) : null}
       {/* 精靈外觀：捲動區是一塊深色、圓角的畫布（設計稿） */}
       <div
         ref={scrollRef}
-        className={`min-h-0 flex-1 overflow-auto ${wizard ? 'rounded-lg bg-surface-popup' : ''}`}
+        className={`min-h-0 flex-1 overflow-auto ${dialog ? 'min-w-0' : wizard ? 'rounded-lg bg-surface-popup' : ''}`}
         style={wizard ? { scrollbarColor: '#52525b transparent' } : undefined}
         data-schedule-grid-scroll="true"
+        onScroll={dialog ? (event) => {
+          if (rowLabelsRef.current) rowLabelsRef.current.scrollTop = event.currentTarget.scrollTop;
+        } : undefined}
       >
         <div
           className="min-w-max"
-          style={{ width: totalTrackWidthPx + ROW_LABEL_WIDTH }}
+          style={{ width: totalTrackWidthPx + labelWidth }}
         >
           <div className={`sticky top-0 z-10 ${wizard ? '' : 'bg-surface-sub-background backdrop-blur-sm'}`}>
-            <div className={`flex ${wizard ? '' : 'border-b border-border-quaternary'}`}>
+            <div
+              className={`flex ${dialog ? 'border-b border-border-quaternary' : wizard ? '' : 'border-b border-border-quaternary'}`}
+              style={dialog ? { height: DIALOG_AXIS_HEIGHT_PX } : undefined}
+            >
+              {dialog ? null : (
               <div className={`sticky left-0 z-20 w-12 shrink-0 ${wizard ? 'border-b border-border-quaternary bg-surface-popup' : 'border-r border-border-quaternary bg-surface-sub-background'}`} />
+              )}
               {dayCopies.map((copyIndex) => (
                 <div
                   key={copyIndex}
@@ -2111,9 +2166,11 @@ export function ShiftSchedulePlanGrid({
             };
             return (
               <div key={row} className={`relative flex ${wizard ? '' : 'border-b border-border-quaternary'}`}>
+                {dialog ? null : (
                 <div className={`sticky left-0 z-10 flex w-12 shrink-0 items-center justify-center ${wizard ? 'bg-surface-popup text-body-s tabular-nums text-text-secondary' : 'border-r border-border-quaternary bg-surface-sub-background text-body-xs text-text-quaternary'}`}>
                   {String(row).padStart(2, '0')}
                 </div>
+                )}
                 {dayCopies.map((copyIndex) => {
                   // 這一份拷貝在虛擬數線上的起點；跟 viewWindow 同一套座標
                   const visibleEntries = rowEntries.filter((entry) =>
@@ -2139,6 +2196,7 @@ export function ShiftSchedulePlanGrid({
                       attributes={attributes}
                       slotWidthPx={slotWidthPx}
                       wizard={wizard}
+                      dialog={dialog}
                       layout={layout}
                     />
                   </div>
@@ -2149,6 +2207,7 @@ export function ShiftSchedulePlanGrid({
                           slotWidthPx={slotWidthPx}
                           layout={layout}
                           wizard={wizard}
+                          dialog={dialog}
                         />
                       ))}
                       {visibleEntries.map((entry) => (
@@ -2177,9 +2236,11 @@ export function ShiftSchedulePlanGrid({
                           primaryCopy={copyIndex === PRIMARY_DAY_COPY_INDEX}
                           copyIndex={copyIndex}
                           leadingInsetPx={entry.leadingInsetPx}
-                          trackOffsetPx={ROW_LABEL_WIDTH + copyIndex * dayWidthPx}
+                          trackOffsetPx={labelWidth + copyIndex * dayWidthPx}
                           layout={layout}
                           wizard={wizard}
+                          dialog={dialog}
+                          rowLabelWidth={labelWidth}
                     />
                   ))}
                   <div style={{ width: slotWidthPx, height: layout.rowHeight }} aria-hidden />
@@ -2191,8 +2252,10 @@ export function ShiftSchedulePlanGrid({
           })}
         </div>
       </div>
+      </div>
 
-      {wizard ? (
+      {/* 班表調整申請對話框的設計稿沒有底部提示列 */}
+      {dialog ? null : wizard ? (
         <p className="flex shrink-0 items-center justify-center gap-2 text-body-s text-text-secondary">
           <span
             className="inline-flex cursor-help"

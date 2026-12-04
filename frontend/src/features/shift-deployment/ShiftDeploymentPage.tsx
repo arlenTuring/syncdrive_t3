@@ -106,6 +106,7 @@ function ShiftDeploymentContent() {
         <div className="flex min-h-[320px] flex-1 flex-col">
           <DeploymentShiftTable
             scheduleName={data.schedule.scheduleName}
+            pendingName={data.schedule.request?.name ?? null}
             mainline={data.mainline}
             maintenance={data.maintenance}
             onAction={onAction}

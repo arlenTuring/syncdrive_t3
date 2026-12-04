@@ -33,6 +33,8 @@ export type ExecutingScheduleData = {
   reviewerName: string;
   periods: string[];
   pending: boolean;
+  /** 待核准的班表調整申請（設計稿：當前班表下方第二列，橘色直線＋「審核階段」） */
+  request: { name: string; statusLabel: string } | null;
 };
 
 export type MajorEventData = {

@@ -16,13 +16,14 @@ import type {
   ShiftDeploymentAction,
 } from '../types';
 import { RingProgress } from './RingProgress';
-import { Badge, Button } from '../../../components/ui';
+import { Button } from '../../../components/ui';
+import { DeployTag } from './DeployTag';
 import { useAuth } from '../../access-control/AuthContext';
 
-const PERIOD_DOTS = ['#A78BFA', '#22C55E', '#F97316'] as const;
-
-// 高度照設計稿（Figma 班表部署管理 Component/Card 列高 223）
-const CARD = 'flex min-h-[223px] flex-col rounded-xl border border-border-quaternary bg-surface-popup p-3.5';
+/** 設計稿 .card：淡藍底、圓角 12、內距 12／16、標題與內容間距 8；四張卡同高 230 */
+const CARD = 'flex h-[230px] min-w-0 flex-col gap-2 rounded-xl bg-surface-theme-light px-4 py-3';
+/** 設計稿 .chip：灰 20% 底、圓角 8、內距 4／8、粗體小字 */
+const CHIP = 'inline-flex shrink-0 items-center whitespace-nowrap rounded-lg bg-gray-400/20 px-2 py-1 text-body-s-bold text-text-primary';
 
 export function SummaryCards({
   mode,
@@ -43,144 +44,147 @@ export function SummaryCards({
 }) {
   const { t } = useTranslation();
   const canAdjust = useAuth().can('operations.shift-deployment.adjust');
+  const hasSchedule = Boolean(schedule.statusLabel) && schedule.scheduleName !== '—';
 
   return (
-    // 設計稿四張卡寬度不同（目前模式 278、數據統計 388、執行班表 718、重大事件 374），照這個比例分；
-    // 側欄展開時內容變窄，前、二、四張保留最低寬度（字不被擠斷），縮的是最寬的執行班表
-    <div className="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(12rem,278fr)_minmax(19rem,388fr)_minmax(0,718fr)_minmax(17rem,374fr)]">
+    // 設計稿四張卡寬度比例 188：300：320：260（數據統計、執行班表最窄 300）
+    <div className="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,188fr)_minmax(300px,300fr)_minmax(300px,320fr)_minmax(0,260fr)]">
       <section className={CARD}>
-        <h2 className="text-body-m-bold text-text-primary">
-          {t('shiftDeployment.summary.currentMode')}
-        </h2>
-        <div className="mt-3 flex flex-1 items-center justify-center rounded-xl bg-[#1B4332] px-4 py-8 text-center">
-          <div>
-            <div className="whitespace-nowrap text-headline-2 text-text-primary">{mode.modeLabel}</div>
-            <div className="mt-1 text-body-s text-white-80">{mode.modeLevel}</div>
-          </div>
+        <CardHead title={t('shiftDeployment.summary.currentMode')} />
+        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2.5 overflow-hidden rounded-xl bg-emerald-400/20 p-2.5 text-center text-text-primary ring-1 ring-inset ring-status-success-light">
+          <div className="w-full truncate text-headline-1">{mode.modeLabel}</div>
+          <div className="w-full truncate text-body-s-bold">{mode.modeLevel}</div>
         </div>
       </section>
 
       <section className={CARD}>
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-body-m-bold text-text-primary">
-            {t('shiftDeployment.summary.dataStats')}
-          </h2>
-          <span className="rounded-full bg-surface-secondary px-2.5 py-0.5 text-body-xs text-text-primary">
-            {t('shiftDeployment.summary.ontimeRate', { pct: stats.ontimePct })}
-          </span>
-        </div>
-        <div className="mt-3 flex min-h-0 flex-1 gap-3">
-          <div className="flex w-[46%] shrink-0 flex-col items-center">
+        <CardHead title={t('shiftDeployment.summary.dataStats')}>
+          <span className={CHIP}>{t('shiftDeployment.summary.ontimeRate', { pct: stats.ontimePct })}</span>
+        </CardHead>
+        <div className="flex min-h-0 flex-1 items-center">
+          <div className="flex flex-1 flex-col items-center gap-2 px-3">
             <RingProgress
               value={stats.achievementPct}
               caption={t('shiftDeployment.summary.achievement')}
             />
-            <div className="mt-2 flex w-full gap-1.5">
-              <span className="flex-1 rounded-full bg-surface-secondary py-1 text-center text-body-xs text-text-primary">
-                {t('shiftDeployment.summary.total', { count: stats.totalCount })}
-              </span>
-              <span className="flex-1 rounded-full bg-surface-secondary py-1 text-center text-body-xs text-text-primary">
-                {t('shiftDeployment.summary.completed', { count: stats.completedCount })}
-              </span>
+            <div className="flex items-center gap-3 whitespace-nowrap text-body-s-bold text-text-primary">
+              <span>{t('shiftDeployment.summary.total', { count: stats.totalCount })}</span>
+              <i className="h-3.5 w-px bg-border-quaternary" aria-hidden />
+              <span>{t('shiftDeployment.summary.completed', { count: stats.completedCount })}</span>
             </div>
           </div>
-          <div className="w-px bg-link-standard-hover" />
-          <div className="flex flex-1 flex-col justify-center gap-3 text-body-s">
-            <StatRow
-              icon={<Clock className="size-4 text-text-tertiary" />}
-              label={t('shiftDeployment.summary.delayed')}
-              value={stats.delayedCount}
-            />
-            <StatRow
-              icon={<AlertTriangle className="size-4 text-text-tertiary" />}
-              label={t('shiftDeployment.summary.abnormal')}
-              value={stats.abnormalCount}
-            />
-            <StatRow
-              icon={<CircleX className="size-4 text-text-tertiary" />}
-              label={t('shiftDeployment.summary.cancelled')}
-              value={stats.cancelledCount}
-            />
+          <div className="my-2.5 w-px self-stretch bg-border-quaternary" />
+          <div className="flex min-w-22.5 shrink-0 flex-col gap-2 whitespace-nowrap pl-2.5 text-body-s-bold text-text-secondary">
+            <StatRow icon={<Clock className="size-4" />} label={t('shiftDeployment.summary.delayed')} value={stats.delayedCount} />
+            <StatRow icon={<AlertTriangle className="size-4" />} label={t('shiftDeployment.summary.abnormal')} value={stats.abnormalCount} />
+            <StatRow icon={<CircleX className="size-4" />} label={t('shiftDeployment.summary.cancelled')} value={stats.cancelledCount} />
           </div>
         </div>
       </section>
 
       <section className={CARD}>
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-body-m-bold text-text-primary">
-            {t('shiftDeployment.summary.executingSchedule')}
-          </h2>
+        <CardHead title={t('shiftDeployment.summary.executingSchedule')}>
           {/* 權限表「班表部署 → 調整申請」 */}
-          {canAdjust ? <Button variant="outlined" onPress={() => onAction({ kind: 'schedule-adjust' })}>{t('shiftDeployment.summary.scheduleAdjust')}</Button> : null}
-        </div>
-        {/*
-          * 照設計稿：一個內框，左邊綠色直線＋班表資訊、右上狀態標籤；分隔線下是三個時段。
-          * 部署開關只留一顆按鈕，放在狀態標籤下面（按鈕文字本身就說明目前狀態）。
-          */}
-        <div className="mt-3 flex flex-1 flex-col rounded-xl bg-surface-primary p-3.5">
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex min-w-0 gap-3">
-              <span
-                className={`w-1 shrink-0 self-stretch rounded-full ${
-                  schedule.pending ? 'bg-status-warning' : 'bg-status-success'
-                }`}
-              />
-              <div className="min-w-0">
-                <p className="text-body-s text-text-tertiary">{schedule.scheduleMeta}</p>
-                <p className="mt-0.5 truncate text-headline-4 text-text-primary">{schedule.scheduleName}</p>
-                <p className="mt-1 flex items-center gap-1.5 text-body-m text-text-primary">
-                  <span className="text-text-tertiary">{t('shiftDeployment.summary.reviewer')}</span>
-                  <User className="size-4 shrink-0 text-text-primary" />
-                  {schedule.reviewerName}
-                </p>
+          {canAdjust ? (
+            <Button size="compact" variant="outlined" onPress={() => onAction({ kind: 'schedule-adjust' })}>
+              {t('shiftDeployment.summary.scheduleAdjust')}
+            </Button>
+          ) : null}
+        </CardHead>
+        <div className="flex min-h-0 flex-1 flex-col gap-2">
+          {hasSchedule ? (
+            <>
+              <div className="flex min-h-0 flex-1 items-center gap-2.5">
+                <ScheduleMain tone="success">
+                  {/* 設計稿：「當前班表」Body S＋狀態說明 Body XS */}
+                  <div className="flex items-center gap-1 whitespace-nowrap text-text-tertiary">
+                    <span className="text-body-s">{metaHead(schedule.scheduleMeta)}</span>
+                    <span className="text-body-xs">{metaTail(schedule.scheduleMeta)}</span>
+                  </div>
+                  <div className="truncate text-headline-4 text-text-primary">{schedule.scheduleName}</div>
+                  <div className="flex items-center gap-1 text-body-s text-text-tertiary">
+                    {t('shiftDeployment.summary.reviewer')}
+                    <User className="size-4 shrink-0 text-text-primary" />
+                    <span className="text-body-s-bold text-text-primary">{schedule.reviewerName}</span>
+                  </div>
+                </ScheduleMain>
+                <DeployTag tone="ok" dot>{schedule.statusLabel}</DeployTag>
               </div>
+              {schedule.request ? (
+                <div className="flex shrink-0 items-center gap-2.5">
+                  <ScheduleMain tone="warning">
+                    <div className="text-body-s text-text-tertiary">{t('shiftDeployment.summary.changeRequest')}</div>
+                    <div className="truncate text-body-m-bold text-text-secondary">{schedule.request.name}</div>
+                  </ScheduleMain>
+                  <DeployTag tone="review" dot>{schedule.request.statusLabel}</DeployTag>
+                </div>
+              ) : null}
+            </>
+          ) : (
+            <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-0.5 text-text-secondary">
+              <span className="py-2 text-headline-4">(¯▿¯)ง</span>
+              <span className="text-body-s-bold">{t('shiftDeployment.summary.noSchedule')}</span>
             </div>
-            <div className="flex shrink-0 flex-col items-end gap-2">
-              <Badge size="md" dot tone={schedule.pending ? 'warning' : 'success'}>
-                {schedule.statusLabel}
-              </Badge>
-              <DispatchToggle dispatchEnabled={dispatchEnabled} onAction={onAction} />
-            </div>
-          </div>
-          <div className="mt-3 space-y-1.5 border-t border-border-quaternary pt-3">
-            {schedule.periods.map((period, index) => (
-              <div key={period} className="flex items-center gap-2 text-body-m text-text-tertiary">
-                <span
-                  className="size-2 shrink-0 rounded-full"
-                  style={{ backgroundColor: PERIOD_DOTS[index] ?? '#71717A' }}
-                />
-                {period}
-              </div>
-            ))}
-          </div>
+          )}
+          <DispatchToggle dispatchEnabled={dispatchEnabled} onAction={onAction} />
         </div>
       </section>
 
       <section className={CARD}>
-        <h2 className="text-body-m-bold text-text-primary">
-          {t('shiftDeployment.summary.majorEvent')}
-        </h2>
-        {event ? <button
-          type="button"
-          onClick={() => onAction({ kind: 'event-open' })}
-          className="mt-3 flex items-start gap-3 rounded-xl border border-border-danger-light bg-status-error-light p-3 text-left transition hover:bg-status-error-light"
-        >
-          <AlertTriangle className="mt-0.5 size-6 shrink-0 text-status-error-emphasis" />
-          <div className="min-w-0 flex-1">
-            <div className="flex items-start justify-between gap-2">
-              <span className="font-semibold text-text-primary">{event.title}</span>
-              <span className="shrink-0 text-body-xs text-text-tertiary">{event.date}</span>
-            </div>
-            <div className="mt-1 flex items-start justify-between gap-2">
-              <span className="text-body-xs text-text-tertiary">{event.level}</span>
-              <span className="shrink-0 text-body-xs text-text-tertiary">{event.time}</span>
-            </div>
+        <CardHead title={t('shiftDeployment.summary.majorEvent')} />
+        <div className="flex min-h-0 flex-1 flex-col gap-2">
+          {event ? (
+            <button
+              type="button"
+              onClick={() => onAction({ kind: 'event-open' })}
+              className="flex shrink-0 items-center gap-2 overflow-hidden rounded-xl bg-surface-secondary p-2 text-left ring-1 ring-inset ring-border-danger-light transition hover:bg-link-standard-hover"
+            >
+              <AlertTriangle className="size-6 shrink-0 text-status-error-emphasis" />
+              <div className="flex min-w-0 flex-1 flex-col">
+                <div className="truncate text-body-m-bold text-text-primary">{event.title}</div>
+                <div className="truncate text-body-s text-text-tertiary">{event.level}</div>
+              </div>
+              <div className="flex shrink-0 flex-col items-end text-right text-body-xs text-text-tertiary">
+                <div>{event.date}</div>
+                <div>{event.time}</div>
+              </div>
+            </button>
+          ) : null}
+          <div className="grid min-h-0 flex-1 place-items-center truncate rounded-xl bg-surface-gray-light px-3 py-2 text-body-xs text-text-tertiary">
+            {event ? t('shiftDeployment.summary.noMoreEvents') : t('shiftDeployment.summary.noEventToday')}
           </div>
-        </button> : null}
-        <div className="mt-2 flex flex-1 items-center justify-center rounded-xl bg-surface-primary text-body-s text-text-quaternary">
-          {event ? t('shiftDeployment.summary.noMoreEvents') : '今天沒有重大事件'}
         </div>
       </section>
+    </div>
+  );
+}
+
+/** scheduleMeta 是「當前班表 使用中」：第一個詞是標題，其餘是說明 */
+function metaHead(meta: string): string {
+  return meta.split(' ')[0] ?? meta;
+}
+function metaTail(meta: string): string {
+  return meta.split(' ').slice(1).join(' ');
+}
+
+function CardHead({ title, children }: { title: string; children?: ReactNode }) {
+  return (
+    <div className="flex min-h-5 items-center gap-2">
+      <h2 className="min-w-0 flex-1 truncate text-body-m-bold text-text-primary">{title}</h2>
+      {children}
+    </div>
+  );
+}
+
+/** 設計稿 .sch-main：左 4px 狀態色直線、左內距 12 */
+function ScheduleMain({ tone, children }: { tone: 'success' | 'warning'; children: ReactNode }) {
+  return (
+    <div
+      className={`flex min-w-0 flex-1 flex-col justify-center gap-0.5 self-stretch border-l-4 pl-3 ${
+        tone === 'success' ? 'border-status-success' : 'border-status-warning-emphasis'
+      }`}
+    >
+      {children}
     </div>
   );
 }
@@ -193,7 +197,7 @@ export function SummaryCards({
  * 開完，只是不會再收到下一張——真的要清空車隊還是得等在跑的訂單自然結束，
  * 或另外用取消。
  *
- * 一顆按鈕切換：暫停中時「開始部署」是主要動作（藍色實心）；調度中時「暫停部署」是
+ * 一顆滿版按鈕（設計稿放在執行班表卡底部）切換：暫停中時「開始部署」是主要動作（藍色實心）；調度中時「暫停部署」是
  * 次要動作（灰色淡底）。狀態讀不到時不給按，免得按了不知道結果。
  */
 function DispatchToggle({
@@ -208,12 +212,12 @@ function DispatchToggle({
   if (!useAuth().can('operations.shift-deployment.deploy')) return null;
   return dispatchEnabled === true
     ? (
-      <Button hierarchy="subordinate" variant="tonal" leadingIcon={<Pause />} className="whitespace-nowrap" onPress={() => onAction({ kind: 'dispatch-pause' })}>
+      <Button block hierarchy="subordinate" variant="tonal" leadingIcon={<Pause />} className="shrink-0 whitespace-nowrap" onPress={() => onAction({ kind: 'dispatch-pause' })}>
         {t('shiftDeployment.dispatch.pause')}
       </Button>
     )
     : (
-      <Button hierarchy="superior" variant="filled" leadingIcon={<Play />} className="whitespace-nowrap" onPress={() => onAction({ kind: 'dispatch-start' })} disabled={dispatchEnabled === null}>
+      <Button block hierarchy="superior" variant="filled" leadingIcon={<Play />} className="shrink-0 whitespace-nowrap" onPress={() => onAction({ kind: 'dispatch-start' })} disabled={dispatchEnabled === null}>
         {t('shiftDeployment.dispatch.start')}
       </Button>
     );
@@ -228,13 +232,12 @@ function StatRow({
   label: string;
   value: number;
 }) {
+  // 設計稿 .kv：圖示＋標籤（次要字色），數字靠右、Headline 3
   return (
-    <div className="flex items-center justify-between gap-2">
-      <span className="flex items-center gap-2 text-text-tertiary">
-        {icon}
-        {label}
-      </span>
-      <span className="text-headline-4 text-text-primary">{value}</span>
+    <div className="flex items-center gap-1.5">
+      {icon}
+      {label}
+      <b className="ml-auto text-headline-3 text-text-primary">{value}</b>
     </div>
   );
 }

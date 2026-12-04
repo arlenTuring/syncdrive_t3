@@ -282,12 +282,11 @@ export function useDeploymentData() {
       await refreshPendingScheduleAdjust();
       const pending = readPendingScheduleAdjust();
       if (pending) {
+        // 當前班表照舊顯示；申請另外列在下面（設計稿「變更請求」列）
         nextSchedule = {
           ...nextSchedule,
-          scheduleMeta: `待核准 · 申請調整為 ${pending.shiftName || pending.shiftId}`,
-          statusLabel: '待核准',
-          reviewerName: pending.submittedBy || nextSchedule.reviewerName,
           pending: true,
+          request: { name: pending.shiftName || pending.shiftId, statusLabel: '審核階段' },
         };
       }
       if (!cancelled) setSchedule(nextSchedule);

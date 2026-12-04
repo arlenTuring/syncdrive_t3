@@ -290,7 +290,8 @@ export function ScheduleAdjustApplyDialog({
     <Dialog padded={false} title={t('shiftDeployment.adjust.title')} onClose={onClose} widthClassName="w-full max-w-300" heightClassName="h-225 max-h-[calc(100dvh-48px)]">
         {step === 1 ? (
           <>
-            <div className="relative z-20 grid shrink-0 grid-cols-3 gap-4 px-5 pt-3">
+            {/* 設計稿欄位列：日期、時間各 1/4，選擇班表 1/2，間距 12 */}
+            <div className="relative z-20 grid shrink-0 grid-cols-4 gap-3 px-5 pt-3">
               <label className="min-w-0">
                 <span className={FIELD_LABEL}>
                   <span className="mr-0.5 text-status-error">*</span>
@@ -320,7 +321,7 @@ export function ScheduleAdjustApplyDialog({
                   }}
                 />
               </div>
-              <div className="min-w-0">
+              <div className="col-span-2 min-w-0">
                 <span className={FIELD_LABEL}>
                   <span className="mr-0.5 text-status-error">*</span>
                   {t('shiftDeployment.adjust.selectSchedule')}
@@ -343,7 +344,7 @@ export function ScheduleAdjustApplyDialog({
 
             {/* 設計稿：欄位列下方直接是預覽板（主題色淡底、左右 24），沒有另外的標題 */}
             <div className="flex min-h-0 flex-1 flex-col px-5 pt-3 pb-3">
-              <div className="min-h-0 flex-1 overflow-auto rounded-xl bg-surface-theme-light px-6 py-3">
+              <div className="flex min-h-0 flex-1 flex-col overflow-auto rounded-xl bg-surface-theme-light px-6 py-3">
                 {previewLoading ? (
                   <div className="flex min-h-[280px] items-center justify-center gap-2 text-text-quaternary">
                     <Loader2 className="size-5 animate-spin" />
@@ -356,7 +357,11 @@ export function ScheduleAdjustApplyDialog({
                 ) : draft ? (
                   <StepShiftSchedulePreview draft={draft} resultView previewBoardOnly boardAppearance="dialog" />
                 ) : (
-                  <PanelNoData className="min-h-[280px]" />
+                  // 設計稿：還沒選班表時，左上「班表瀏覽」標題，No Data 置中
+                  <>
+                    <h3 className="shrink-0 text-body-m-bold text-text-primary">{t('shiftDeployment.adjust.browseTitle')}</h3>
+                    <PanelNoData className="min-h-[280px] flex-1" />
+                  </>
                 )}
               </div>
             </div>
@@ -404,7 +409,8 @@ export function ScheduleAdjustApplyDialog({
           <div className="flex items-center justify-between">
           {step === 1 ? (
             <>
-              <Button hierarchy="subordinate" variant="tonal" onPress={onClose}>{t('common.cancel')}</Button>
+              {/* 設計稿：取消是無底色的 standard 按鈕 */}
+              <Button hierarchy="subordinate" variant="standard" onPress={onClose}>{t('common.cancel')}</Button>
               <Button disabled={!canNext || busy} onPress={() => setStep(2)}>{t('shiftDeployment.adjust.nextWithTemplate')}</Button>
             </>
           ) : showSupervisorApproval ? (

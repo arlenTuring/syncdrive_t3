@@ -25,6 +25,23 @@
 .t3-table > tbody > tr[data-selected="true"] > td { background: var(--surface-theme-light); }
 .t3-table > tbody > tr[data-selected="true"]:hover > td { background: var(--surface-theme); }
 /* 同一格內文字與元件的間距 4px（格內是 flex 時） */
+/* 固定欄（sticky）：底色必須不透明才蓋得住捲過去的欄；列狀態色（--t3-row-tint）疊在頁底色上 */
+.t3-table > tbody > tr > td.t3-table__sticky { background: linear-gradient(var(--t3-row-tint, transparent), var(--t3-row-tint, transparent)), var(--surface-background); }
+.t3-table > tbody > tr:hover > td.t3-table__sticky { --t3-row-tint: var(--surface-gray-light); }
+/* 延誤列（班表部署 data-delay）：整列淡黃、首欄左邊 3px 黃線；完成列（data-done）字色變淡 */
+.t3-table > tbody > tr[data-delay] > td { --t3-row-tint: rgb(from var(--color-amber-400) r g b / 10%); background: linear-gradient(var(--t3-row-tint), var(--t3-row-tint)); }
+.t3-table > tbody > tr[data-delay]:hover > td { --t3-row-tint: rgb(from var(--color-amber-400) r g b / 16%); }
+.t3-table > tbody > tr[data-delay] > td:first-child { box-shadow: inset 3px 0 var(--color-yellow-400); }
+.t3-table > tbody > tr[data-done] > td { color: var(--text-tertiary); }
+/*
+ * 放在淡藍卡片上的表格（--on-card，設計稿班表部署 .trips）：表格本身透明，
+ * 表頭與固定欄的不透明底＝卡片底（surface-theme-light）疊在頁底色上，跟中間欄看起來一致。
+ */
+.t3-table.t3-table--on-card { background: transparent; }
+.t3-table.t3-table--on-card > thead > tr > th { background: linear-gradient(var(--surface-theme-light), var(--surface-theme-light)), var(--surface-background); }
+.t3-table.t3-table--on-card > tbody > tr > td.t3-table__sticky {
+  background: linear-gradient(var(--t3-row-tint, transparent), var(--t3-row-tint, transparent)), linear-gradient(var(--surface-theme-light), var(--surface-theme-light)), var(--surface-background);
+}
 .t3-table .t3-table__cell { display: flex; align-items: center; gap: 4px; }
 /* 中間欄位水平捲動：外層包 .t3-table-scroll；內容沒超出時不出捲軸 */
 .t3-table-scroll { overflow-x: auto; }

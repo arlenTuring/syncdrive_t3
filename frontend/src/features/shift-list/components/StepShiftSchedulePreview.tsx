@@ -510,6 +510,11 @@ export function StepShiftSchedulePreview({
   const wizard = !resultView && !previewBoardOnly;
   /** 班表格與圖例用精靈外觀（精靈本身，或指定精靈外觀的預覽板） */
   const gridWizard = wizard || boardAppearance === 'dialog';
+  /**
+   * 班表調整申請對話框：預覽板高度限制在對話框內，由班次預覽自己上下左右捲。
+   * 讓外層對話框去捲的話，橫向捲軸會在整張圖最底下（十一列之後），要先往下捲才看得到。
+   */
+  const boundedBoard = previewBoardOnly && boardAppearance === 'dialog';
   const [routeDetailsOpen, setRouteDetailsOpen] = useState(false);
   const [intervals, setIntervals] = useState<TimeSlotInterval[]>([]);
   const [attributes, setAttributes] = useState<TimeSlotAttribute[]>([]);
@@ -863,7 +868,7 @@ export function StepShiftSchedulePreview({
               className="min-h-[160px]"
             />
           ) : (
-            <div className="flex min-h-0 flex-col">
+            <div className={`flex min-h-0 flex-col ${boundedBoard ? 'flex-1' : ''}`}>
               {!output.feasibilityReport.ok && draft.creationMode !== 'manual' && (
                 <div className={wizard ? 'mb-4 space-y-2 rounded-lg bg-surface-primary px-4 py-3' : 'mb-3 space-y-2'}>
                   {wizard ? (
@@ -915,7 +920,7 @@ export function StepShiftSchedulePreview({
 
               <div {...tabPanelProps('schedule-preview', activeTab)} className="contents">
               {/* 保持掛載以免切換運能趨勢後橫移位置被重置 */}
-              <div className={activeTab === 'schedule' ? '' : 'hidden'}>
+              <div className={activeTab === 'schedule' ? (boundedBoard ? 'flex min-h-0 flex-1 flex-col' : '') : 'hidden'}>
                 {templateLoading ? (
                   <div className="flex min-h-[240px] items-center justify-center gap-2 text-text-quaternary">
                     <Loader2 className="size-5 animate-spin" />
