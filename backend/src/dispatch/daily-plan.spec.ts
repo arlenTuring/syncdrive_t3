@@ -1,5 +1,6 @@
 import {
   buildAdoption,
+  dailyPlanCounts,
   describeSwitch,
   noPlanSummary,
   summarizeDailyPlan,
@@ -154,5 +155,16 @@ describe('每日計畫', () => {
     const other = adopt(planned, second, 'v9', 'S2');
     expect(describeSwitch(second, other).kind).toBe('replaced');
     expect(other.history.map((item) => item.plan_digest)).toEqual(['v2', 'v1']);
+  });
+});
+
+describe('dailyPlanCounts', () => {
+  it('載客班被輪替取消、改由輪替單執行時仍算在每日計畫裡', () => {
+    const planned = [plannedItem('TN0100', 'passenger', 0), plannedItem('OT0130', 'movement', 30)];
+    const schedule = [
+      { trip_code: 'TN0100', task_type: 'passenger' },
+      { trip_code: 'TS0115', task_type: 'passenger' },
+    ];
+    expect(dailyPlanCounts(planned, schedule)).toEqual({ passenger: 2, movement: 1, maintenance: 0 });
   });
 });

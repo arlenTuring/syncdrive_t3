@@ -10,6 +10,7 @@ import {
 } from '../operation-shift/operation-shift-list.util';
 import { DispatchEngineService } from './dispatch-engine.service';
 import type { PlannedDispatch } from './dispatch.plan';
+import { dailyPlanCounts } from './daily-plan';
 import {
   assessSimulationReadiness,
   contentDigest,
@@ -168,6 +169,8 @@ export class SimulationPlanService {
         planned_by_task_type: byTaskType,
         skipped: plan.skipped.length,
       },
+      // 跟每日計畫採用紀錄同一套算法（載客含被輪替取消、改由輪替單執行的班次）：模擬器開跑前拿這個比對
+      kind_counts: dailyPlanCounts(plan.planned, plan.tripsInSchedule),
       simulatable: readiness.simulatable,
       blocking_reasons: readiness.blockingReasons,
       warnings: readiness.warnings,

@@ -58,7 +58,7 @@ import { systemAlert, systemConfirm } from '../../../lib/systemDialog'
 import { Button, IconButton, Pagination } from '../../../components/ui';
 
 type MapLibraryPageProps = {
-  onOpenMap: (libraryId: string) => void
+  onOpenMap: (libraryId: string, options?: { startEditing?: boolean }) => void
   onBackToHome?: () => void
 }
 
@@ -232,7 +232,8 @@ export function MapLibraryPage({ onOpenMap, onBackToHome }: MapLibraryPageProps)
       if (!synced.ok) {
         void systemAlert(t('mapLibrary.publishFailed', { error: t('mapLibrary.backendRequired') }))
       }
-      onOpenMap(entry.libraryId)
+      // 新建的空白地圖直接進編輯，才能放高精地圖
+      onOpenMap(entry.libraryId, { startEditing: true })
     },
     [onOpenMap, persistEntries, t],
   )

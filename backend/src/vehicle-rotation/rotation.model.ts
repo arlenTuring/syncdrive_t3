@@ -211,6 +211,33 @@ export type SwapWindow = {
   outAt?: number;
   /** 收班進場窗口：被換車下了最後一班在月台等接替車到位，接替車晚到不能拖 */
   entry?: boolean;
+  /** 停放對調：兩台車都停在格位時對調位置（見 parkSwapWindow） */
+  park?: ParkSwap;
+};
+
+/**
+ * 停放對調的三段調車。兩台車不能直接互換格位（要進的格子還被對方佔著），所以借一個空格位：
+ * 接替車先開到空格位，被換車開進接替車原本的格位休息，接替車再開進被換車原本的格位。
+ * 對調完成後兩台車各自的位置就是兩條運用預期的位置，之後照班表走。
+ */
+export type ParkSwap = {
+  /** 被換車停的格位（對調後接替車停這裡，接手被換車那條運用） */
+  slot: string;
+  /** 接替車原本停的格位（對調後被換車停這裡休息，接手接替運用） */
+  spareSlot: string;
+  /** 對調時接替車暫停的空格位 */
+  tempSlot: string;
+  legs: ParkLeg[];
+};
+
+export type ParkLeg = {
+  key: 'in' | 'out' | 'final';
+  from: string;
+  to: string;
+  departAt: number;
+  ms: number;
+  estimated: boolean;
+  hops: MoveHop[];
 };
 
 const SERVICE_LABEL: Record<string, string> = { charging: '充電', inspection: '行檢', servicing: '保養' };
@@ -418,6 +445,10 @@ export function findSwapWindows(args: {
   notBefore: number;
   /** 接手車可以出發的時刻（規則的換手時段）；不給就不限 */
   allowDepart?: (at: number) => boolean;
+  /** 停放對調找換手時刻的範圍（規則的換手時段）；不給就不找停放對調 */
+  parkRange?: [number, number];
+  /** 已經排給別組輪替的時段：停放對調要避開，往後找 */
+  busy?: ReadonlyArray<[number, number]>;
 }): SwapWindow[] {
   const { tasks, row, takeoverRow, dayStart, notBefore, allowDepart = () => true } = args;
   const own = sortByDepart(tasks.filter((task) => task.timeline_row === row));
@@ -548,8 +579,14 @@ export function findSwapWindows(args: {
 
   const entry = entryWindow({ tasks, own, takeoverRow, edges, notBefore, allowDepart, takeoverBusy, load, dayStart });
   if (entry) windows.push(entry);
+  if (args.parkRange) {
+    const park = parkSwapWindow({ tasks, row, takeoverRow, range: args.parkRange, notBefore, edges, load, dayStart, busy: args.busy });
+    if (park) windows.push(park);
+  }
 
   const rank = (item: SwapWindow) => {
+    // 停放對調最單純：兩台車都停著，不必遷就任何一趟原本的移動
+    if (item.park) return -1;
     if (item.skippedService.length) return 3;
     if (item.endOfDay) return 0;
     return item.slackMs >= COMFORT_SLACK_MS ? 1 : 2;
@@ -660,6 +697,157 @@ function entryWindow(args: {
   return null;
 }
 
+/** 真的會動的任務（載客、移動）；場內停留與 0 秒的原地占位不算 */
+const isRealMove = (task: PlanTask) => task.kind !== 'maintenance' && task.origin !== task.destination;
+
+/** 停放對調每一段之間至少隔多久（前一台車放掉格位、路口） */
+const PARK_LEG_GAP_MS = SHUNT_HEADWAY_MS;
+/** 停放對調找換手時刻的步進 */
+const PARK_STEP_MS = MINUTE_MS;
+/** 停放對調完成後，離被換車那條運用下一次出車至少要留多久 */
+const PARK_READY_MS = 5 * MINUTE_MS;
+
+/** 一列在某時刻的位置（傳進來的是那一列已排序的任務） */
+function positionIn(own: readonly PlanTask[], at: number): { location: string | null; moving: boolean } {
+  let last: PlanTask | null = null;
+  for (const task of own) {
+    if (task.depart_at > at) break;
+    last = task;
+  }
+  if (!last) return { location: own[0]?.origin ?? null, moving: false };
+  if (isRealMove(last) && taskEnd(last) > at) return { location: null, moving: true };
+  return { location: last.destination, moving: false };
+}
+
+/** 各格位被佔用的時段：某一列停在那裡（含移動的起點、終點），停放對調找空格位用 */
+function slotOccupancy(tasks: readonly PlanTask[]): Map<string, Array<[number, number]>> {
+  const byRow = new Map<number, PlanTask[]>();
+  for (const task of tasks) byRow.set(task.timeline_row, [...(byRow.get(task.timeline_row) ?? []), task]);
+  const occupied = new Map<string, Array<[number, number]>>();
+  const add = (slot: string, from: number, to: number) => {
+    if (!(to >= from)) return;
+    occupied.set(slot, [...(occupied.get(slot) ?? []), [from, to]]);
+  };
+  for (const list of byRow.values()) {
+    const own = sortByDepart(list);
+    if (own.length === 0) continue;
+    add(own[0].origin, Number.NEGATIVE_INFINITY, own[0].depart_at);
+    own.forEach((task, index) => {
+      add(task.origin, task.depart_at, isRealMove(task) ? task.depart_at : taskEnd(task));
+      add(task.destination, taskEnd(task), own[index + 1]?.depart_at ?? Number.POSITIVE_INFINITY);
+    });
+  }
+  return occupied;
+}
+
+/**
+ * 停放對調：在換手時段裡找一個時刻，被換車與接替車都停在場內格位，用三段調車對調位置。
+ *
+ * 1. 接替車：自己的格位 → 空格位
+ * 2. 被換車：自己的格位 → 接替車的格位（之後接手接替運用，休息）
+ * 3. 接替車：空格位 → 被換車的格位（之後接手被換車那條運用）
+ *
+ * 不綁被換車原本的任何一趟移動，所以收班後停在場內不動的車也換得到。條件只有：
+ * 兩台車在對調期間都停著、被換車那條運用下一次出車前對調已完成、接替運用當天之後沒有真的移動、
+ * 有一個空格位、三段路跟班表上別的車不搶路。
+ */
+export function parkSwapWindow(args: {
+  tasks: readonly PlanTask[];
+  row: number;
+  takeoverRow: number;
+  range: [number, number];
+  notBefore: number;
+  edges: Map<string, Map<string, number>>;
+  load: HourLoad[];
+  dayStart: number;
+  busy?: ReadonlyArray<[number, number]>;
+}): SwapWindow | null {
+  const { tasks, row, takeoverRow, range, notBefore, edges, load, dayStart, busy = [] } = args;
+  const own = sortByDepart(tasks.filter((task) => task.timeline_row === row));
+  const spare = sortByDepart(tasks.filter((task) => task.timeline_row === takeoverRow));
+  if (own.length === 0 || spare.length === 0) return null;
+  // 載客會停的點是車站，不能拿來停放或當空格位
+  const stations = new Set(tasks.filter((task) => task.kind === 'passenger').flatMap((task) => [task.origin, task.destination]));
+  const slots = [...new Set(tasks.filter((task) => task.kind === 'maintenance').map((task) => task.origin))].filter(
+    (name) => name && !stations.has(name),
+  );
+  const occupied = slotOccupancy(tasks);
+  const free = (slot: string, from: number, to: number) =>
+    (occupied.get(slot) ?? []).every(([s, e]) => e + SHUNT_HEADWAY_MS <= from || s - SHUNT_HEADWAY_MS >= to);
+  const ignoreRows = new Set([row, takeoverRow]);
+  const fallbackMs = 3 * MINUTE_MS;
+
+  for (let at = Math.max(range[0], notBefore); at <= range[1]; at += PARK_STEP_MS) {
+    const a = positionIn(own, at);
+    const b = positionIn(spare, at);
+    if (a.moving || b.moving || !a.location || !b.location) continue;
+    const slot = a.location;
+    const spareSlot = b.location;
+    if (slot === spareSlot || stations.has(slot) || stations.has(spareSlot)) continue;
+    // 接替運用當天之後還要出車：接替車開走之後那些移動沒人做
+    if (spare.some((task) => task.depart_at >= at && isRealMove(task))) continue;
+    const nextMove = own.find((task) => task.depart_at >= at && isRealMove(task)) ?? null;
+    const legOut = movePath(edges, slot, spareSlot, fallbackMs);
+    const candidates = slots
+      .filter((name) => name !== slot && name !== spareSlot)
+      .map((name) => ({
+        name,
+        legIn: movePath(edges, spareSlot, name, fallbackMs),
+        legFinal: movePath(edges, name, slot, fallbackMs),
+      }))
+      .sort((x, y) => x.legIn.ms + x.legFinal.ms - (y.legIn.ms + y.legFinal.ms) || x.name.localeCompare(y.name));
+    for (const { name: tempSlot, legIn, legFinal } of candidates) {
+      const inAt = at;
+      const outAt = inAt + legIn.ms + PARK_LEG_GAP_MS;
+      const finalAt = outAt + legOut.ms + PARK_LEG_GAP_MS;
+      const doneAt = finalAt + legFinal.ms;
+      if (nextMove && nextMove.depart_at < doneAt + PARK_READY_MS) break;
+      if (busy.some(([s, e]) => inAt < e && s < doneAt + ROTATION_RESOURCE_BUFFER_MS)) break;
+      if (!free(tempSlot, inAt, doneAt)) continue;
+      const cancelled = own.filter((task) => taskEnd(task) > at);
+      const ignore = new Set([...cancelled, ...spare.filter((task) => taskEnd(task) > at)].map((task) => task.order_id));
+      const clash =
+        shuntConflict({ tasks, ignoreRows, ignore, hops: legIn.hops, departAt: inAt }) ??
+        shuntConflict({ tasks, ignoreRows, ignore, hops: legOut.hops, departAt: outAt }) ??
+        shuntConflict({ tasks, ignoreRows, ignore, hops: legFinal.hops, departAt: finalAt });
+      if (clash) continue;
+      const holding = cancelled[0] ?? own.at(-1)!;
+      return {
+        id: holding.trip_code,
+        type: 'yard',
+        row,
+        location: slot,
+        zone: holding.kind === 'maintenance' ? zoneLabel(holding) : '場區',
+        readyAt: at,
+        next: holding,
+        endOfDay: true,
+        meetAt: slot,
+        skippedService: [],
+        cancelled,
+        hourDepartures: load[Math.floor((at - dayStart) / HOUR_MS)]?.departures ?? 0,
+        slackMs: nextMove ? nextMove.depart_at - doneAt : DAY_MS_MODEL,
+        moveInMs: legIn.ms,
+        moveInEstimated: legIn.estimated,
+        takeoverDepartAt: inAt,
+        outAt,
+        park: {
+          slot,
+          spareSlot,
+          tempSlot,
+          legs: [
+            { key: 'in', from: spareSlot, to: tempSlot, departAt: inAt, ms: legIn.ms, estimated: legIn.estimated, hops: legIn.hops },
+            { key: 'out', from: slot, to: spareSlot, departAt: outAt, ms: legOut.ms, estimated: legOut.estimated, hops: legOut.hops },
+            { key: 'final', from: tempSlot, to: slot, departAt: finalAt, ms: legFinal.ms, estimated: legFinal.estimated, hops: legFinal.hops },
+          ],
+        },
+      };
+    }
+  }
+  return null;
+}
+
+const DAY_MS_MODEL = 24 * HOUR_MS;
+
 export type ChangeKind = 'add' | 'cancel' | 'reassign';
 
 export type ShuntChange = {
@@ -698,6 +886,7 @@ export function buildShuntOrder(args: {
   window: SwapWindow;
 }): ShuntOrder {
   const { tasks, outgoing, incoming, window } = args;
+  if (window.park) return buildParkShuntOrder(args);
   const pickup = rowLocationAt(tasks, incoming.row, window.readyAt) ?? '原停放位置';
   const moveOut = movePath(travelEdges(tasks), window.location, pickup, 3 * MINUTE_MS);
   const arrivedAt = window.takeoverDepartAt + window.moveInMs;
@@ -767,6 +956,80 @@ export function buildShuntOrder(args: {
     (task) => task.depart_at >= contextFrom && task.depart_at <= contextTo && !touched.has(task.trip_code),
   );
 
+  const count = (kind: ChangeKind) => changes.filter((change) => change.kind === kind).length;
+  const existing = changes.filter((change) => change.tripCode != null).length;
+  return {
+    code: `調車-${outgoing.code}-${incoming.code}-${window.id}`,
+    outgoing: outgoing.code,
+    incoming: incoming.code,
+    window,
+    changes,
+    context,
+    counts: {
+      add: count('add'),
+      cancel: count('cancel'),
+      reassign: count('reassign'),
+      passenger: changes.filter((change) => change.kind === 'reassign' && change.taskKind === 'passenger').length,
+      unaffected: tasks.length - existing,
+    },
+  };
+}
+
+/**
+ * 停放對調的調車單：三段調車，被換車那條運用從對調開始的任務改由接替車做，
+ * 接替運用從被換車停進去之後的任務改由被換車做。班次時刻都不變。
+ */
+function buildParkShuntOrder(args: {
+  tasks: readonly PlanTask[];
+  outgoing: FleetCar;
+  incoming: FleetCar;
+  window: SwapWindow;
+}): ShuntOrder {
+  const { tasks, outgoing, incoming, window } = args;
+  const park = window.park!;
+  const [legIn, legOut, legFinal] = park.legs;
+  const add = (key: string, leg: ParkLeg, car: string): ShuntChange => ({
+    key,
+    at: leg.departAt,
+    kind: 'add',
+    taskKind: 'movement',
+    tripCode: null,
+    route: `${leg.from} → ${leg.to}`,
+    before: null,
+    after: car,
+    estimated: leg.estimated,
+    durationMs: leg.ms,
+  });
+  const changes: ShuntChange[] = [
+    add('add-incoming', legIn, incoming.code),
+    add('add-outgoing', legOut, outgoing.code),
+    add('add-final', legFinal, incoming.code),
+  ];
+  const outArrive = legOut.departAt + legOut.ms;
+  for (const task of tasks) {
+    const fromOutgoingRow = task.timeline_row === outgoing.row && taskEnd(task) > window.takeoverDepartAt;
+    const fromIncomingRow = task.timeline_row === incoming.row && taskEnd(task) > outArrive;
+    if (!fromOutgoingRow && !fromIncomingRow) continue;
+    changes.push({
+      key: `reassign-${task.trip_code}`,
+      at: task.depart_at,
+      kind: 'reassign',
+      taskKind: task.kind,
+      tripCode: task.trip_code,
+      route: routeOf(task),
+      before: fromOutgoingRow ? outgoing.code : incoming.code,
+      after: fromOutgoingRow ? incoming.code : outgoing.code,
+    });
+  }
+  changes.sort((a, b) => a.at - b.at);
+  const doneAt = legFinal.departAt + legFinal.ms;
+  const touched = new Set(changes.map((change) => change.tripCode));
+  const context = sortByDepart(tasks).filter(
+    (task) =>
+      task.depart_at >= window.takeoverDepartAt - 30 * MINUTE_MS &&
+      task.depart_at <= doneAt + 30 * MINUTE_MS &&
+      !touched.has(task.trip_code),
+  );
   const count = (kind: ChangeKind) => changes.filter((change) => change.kind === kind).length;
   const existing = changes.filter((change) => change.tripCode != null).length;
   return {
@@ -877,6 +1140,19 @@ export type DailyReport = {
   blocked: { code: string; reason: string }[];
 };
 
+/** 規則的換手時段換成這個營運日的時刻範圍（跨午夜就延到隔天） */
+export function ruleRange(rules: RotationRules, dayStart: number): [number, number] {
+  let from = dayStart + parseHm(rules.windowStart) * MINUTE_MS;
+  let to = dayStart + parseHm(rules.windowEnd) * MINUTE_MS;
+  if (to <= from) to += DAY_MS_MODEL;
+  // 期望時段是收班後的日尾；整段落在中午前（例如 00:30–03:00）就是跨過午夜的那一段
+  else if (parseHm(rules.windowEnd) <= 12 * 60) {
+    from += DAY_MS_MODEL;
+    to += DAY_MS_MODEL;
+  }
+  return [from, to];
+}
+
 /** 輪替之間至少隔這麼久，前一組的車放掉場區資源後下一組才進來 */
 export const ROTATION_RESOURCE_BUFFER_MS = 2 * MINUTE_MS;
 
@@ -886,6 +1162,10 @@ export const ROTATION_RESOURCE_BUFFER_MS = 2 * MINUTE_MS;
  */
 export function orderSpan(order: ShuntOrder): [number, number] {
   const { window } = order;
+  if (window.park) {
+    const last = window.park.legs.at(-1)!;
+    return [window.takeoverDepartAt, last.departAt + last.ms + ROTATION_RESOURCE_BUFFER_MS];
+  }
   const out = order.changes.find((change) => change.key === 'add-outgoing');
   const outEnd = out ? out.at + (out.durationMs ?? MINUTE_MS) : 0;
   return [
@@ -933,6 +1213,8 @@ export function buildDailyReport(args: {
         dayStart,
         notBefore,
         allowDepart: (at) => inTimeRange(at, rules.windowStart, rules.windowEnd),
+        parkRange: ruleRange(rules, dayStart),
+        busy: spans,
       }).filter(
         (window) =>
           window.endOfDay &&

@@ -3,6 +3,7 @@ import {
   buildShuntOrder,
   orderSpan,
   rowPositionAt,
+  ruleRange,
   ROTATION_RESOURCE_BUFFER_MS,
   DEFAULT_ROTATION_RULES,
   findSwapWindows,
@@ -116,6 +117,12 @@ describe('時間範圍', () => {
   it('不跨午夜', () => {
     expect(inTimeRange(at(10), '09:00', '11:00')).toBe(true)
     expect(inTimeRange(at(12), '09:00', '11:00')).toBe(false)
+  })
+  it('停放對調的搜尋範圍落在營運日尾', () => {
+    const day = (hm: string, end: string) => ruleRange({ ...rules, windowStart: hm, windowEnd: end }, 0)
+    expect(day('23:00', '02:00')).toEqual([23 * HOUR, 26 * HOUR])
+    expect(day('00:30', '03:00')).toEqual([24.5 * HOUR, 27 * HOUR])
+    expect(day('00:00', '23:59')).toEqual([0, 23 * HOUR + 59 * MIN])
   })
 })
 

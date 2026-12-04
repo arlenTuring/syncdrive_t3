@@ -102,6 +102,26 @@ export function dailyPlanSettingKey(day: string): string {
   return `operation.daily_plan.${day}`;
 }
 
+/**
+ * 每日計畫的班次數。載客取班表上的載客班次加上展開後的載客單（含展開時被略過、
+ * 或被車輛輪替取消改由輪替單執行的），不是可派單的數量；調車、整備取展開後的計畫。
+ * 採用紀錄與模擬器載入時比對的數字都用這一個，兩邊才會一致。
+ */
+export function dailyPlanCounts(
+  planned: ReadonlyArray<{ tripCode: string; kind: string }>,
+  scheduleTrips: ReadonlyArray<{ trip_code: string; task_type: string }>,
+): { passenger: number; movement: number; maintenance: number } {
+  const passengerCodes = new Set<string>();
+  for (const trip of scheduleTrips) {
+    if (trip.task_type === 'passenger' && trip.trip_code) passengerCodes.add(trip.trip_code);
+  }
+  for (const item of planned) {
+    if (item.kind === 'passenger') passengerCodes.add(item.tripCode);
+  }
+  const count = (kind: string) => planned.filter((item) => item.kind === kind).length;
+  return { passenger: passengerCodes.size, movement: count('movement'), maintenance: count('maintenance') };
+}
+
 /** 由調度展開的計畫建立採用紀錄。總班次取班表上的載客班次（含展開時被略過的），不是可派單的數量 */
 export function buildAdoption(args: {
   operatingDay: string;
@@ -172,7 +192,6 @@ export function buildAdoption(args: {
   }
   const tasks = [...tasksByCode.values()]
     .sort((a, b) => (a.start ?? Infinity) - (b.start ?? Infinity) || a.code.localeCompare(b.code));
-  const count = (kind: string) => args.planned.filter((item) => item.kind === kind).length;
   const previous = args.previous;
   const sameVersion = previous
     && previous.shift_id === args.shift.id
@@ -203,9 +222,7 @@ export function buildAdoption(args: {
     tasks,
     passenger_trips: passengerTrips,
     counts: {
-      passenger: passengerTrips.length,
-      movement: count('movement'),
-      maintenance: count('maintenance'),
+      ...dailyPlanCounts(args.planned, args.scheduleTrips),
       skipped: args.skipped,
     },
     // 同一版本重新採用（例如模擬器重播同一份）不改採用時間，歷史也不多一筆

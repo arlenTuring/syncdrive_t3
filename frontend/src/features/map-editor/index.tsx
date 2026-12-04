@@ -1687,8 +1687,11 @@ export default function MapEditorApp({
   const isPrimaryMap =
     primaryMapCheck?.primary === true && primaryMapCheck.libraryId === loadedMapMeta.libraryId
 
+  /** 新建的空白地圖開起來直接進編輯：空白圖在檢視模式什麼都不能做（放不了高精地圖） */
+  const pendingEditLibraryIdRef = useRef<string | null>(null)
+
   const openLibraryMap = useCallback(
-    async (libraryId: string) => {
+    async (libraryId: string, options?: { startEditing?: boolean }) => {
       /*
        * 開圖前先跟後端對一次。
        *
@@ -1710,6 +1713,7 @@ export default function MapEditorApp({
        */
       const parsed = entryToParsed(entry)
       applyLoadedMap(parsed, entry.libraryId)
+      pendingEditLibraryIdRef.current = options?.startEditing ? entry.libraryId : null
       setMapScreen('editor')
     },
     [applyLoadedMap],
@@ -1763,6 +1767,18 @@ export default function MapEditorApp({
     updateSelection,
     clearSelection,
   ])
+
+  // 等新圖載入完成（libraryId 換成新圖、畫面切到編輯器）再進編輯，基準才會是新圖的內容
+  useEffect(() => {
+    const pending = pendingEditLibraryIdRef.current
+    if (!pending || mapScreen !== 'editor' || loadedMapMeta.libraryId !== pending) return
+    // 排到這次繪製之後再切，避免在 effect 裡同步連鎖 setState
+    const timer = window.setTimeout(() => {
+      pendingEditLibraryIdRef.current = null
+      if (mapEditorMode !== 'edit') enterEditMode()
+    }, 0)
+    return () => window.clearTimeout(timer)
+  }, [mapScreen, loadedMapMeta.libraryId, mapEditorMode, enterEditMode])
 
   const requestLeaveEditMode = useCallback(() => {
     setLeaveEditNavigateToLibrary(false)

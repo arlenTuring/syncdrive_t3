@@ -84,11 +84,13 @@ const PLAN_CACHE_MS = 15_000;
 /** 一次檢查超過這麼久（實際時間）就記一筆，供效能定位 */
 const SLOW_TICK_MS = 1_000;
 const DAY_MS = 86_400_000;
+/** 產生報告時，換車動作最早排在多久之後（營運時間）：派遣要提前放單，接替車也要先結束手上的單 */
+const GENERATE_LEAD_MS = RELEASE_LEAD_MS + 60_000;
 
 const nextDay = (day: string) => operatingDayOf((operatingDayStart(day) ?? 0) + DAY_MS + 3_600_000);
 
 /** 調車訂單的班次代號：同一列同一天唯一（只是顯示用，監看一律用訂單編號對應） */
-export const shuntTripCode = (day: string, row: number, side: 'A' | 'B') =>
+export const shuntTripCode = (day: string, row: number, side: 'A' | 'B' | 'C') =>
   `RT${day.slice(5).replace('-', '')}R${row}${side}`;
 
 function toPlanTask(item: PlannedDispatch): PlanTask {
@@ -311,6 +313,62 @@ function restLegsFor(tasks: readonly PlannedDispatch[], order: ShuntOrder, back:
       planDay: day,
       planDepartAt: task.departAt,
     }));
+}
+
+/**
+ * 停放對調的三段調車（見 rotation.model 的 parkSwapWindow）：
+ * 接替車 → 空格位（在計畫裡，由派遣照時間發）、被換車 → 接替車的格位（接替車到空格位後由監看發）、
+ * 接替車 → 被換車的格位（被換車停進去後由監看發）。
+ */
+function parkShunts(day: string, order: ShuntOrder, planned: readonly PlannedDispatch[]): ShuntLeg[] {
+  const park = order.window.park!;
+  const row = order.window.row;
+  const incomingRow = planned.find((item) => item.vehicleCode === order.incoming)?.timelineRow ?? row;
+  const [legIn, legOut, legFinal] = park.legs;
+  const leg = (side: 'A' | 'B' | 'C', part: typeof legIn, vehicleCode: string, legRow: number, label: string) =>
+    shuntDispatch({
+      planned, tripCode: shuntTripCode(day, row, side), vehicleCode, row: legRow,
+      from: part.from, to: part.to, departAt: part.departAt, arriveAt: part.departAt + part.ms, label,
+    });
+  return [
+    { ...leg('A', legIn, order.incoming, incomingRow, '輪替對調'), role: 'in', phase: 'planned', attempt: 1 },
+    { ...leg('B', legOut, order.outgoing, row, '輪替回場'), role: 'out', phase: 'hold', attempt: 1 },
+    { ...leg('C', legFinal, order.incoming, row, '輪替接替'), role: 'final', phase: 'hold', attempt: 1 },
+  ];
+}
+
+/**
+ * 停放對調：被換車那條運用從對調開始的任務（停著的那一段、之後當天的移動與載客）全部改由接替車做。
+ * 接替車停進格位後才發；那時還沒結束的才發，正在進行的那段從到位起做到原本的結束時刻。
+ */
+function parkStayLegs(order: ShuntOrder, finalLeg: PlannedDispatch, planned: readonly PlannedDispatch[], day: string): ShuntLeg[] {
+  const cancelled = new Set(order.window.cancelled.map((task) => task.order_id));
+  return planned
+    .filter((task) => cancelled.has(task.orderId) && task.arriveAt > finalLeg.arriveAt)
+    .sort((a, b) => a.departAt - b.departAt)
+    .map((task) => {
+      const departAt = Math.max(task.departAt, finalLeg.arriveAt);
+      return {
+        ...task,
+        orderId: `${task.orderId}-ST`,
+        vehicleCode: order.incoming,
+        departAt,
+        origin: task.origin && { ...task.origin, departAt },
+        role: 'stay' as const,
+        phase: 'hold' as const,
+        attempt: 1,
+        planDay: day,
+        planDepartAt: task.departAt,
+      };
+    });
+}
+
+/** 被換車那條運用隔天開頭有沒有在對調完成前就要動的任務（生效日起整列換人，車還沒到位） */
+function nextDayRowConflict(nextPlanned: readonly PlannedDispatch[], row: number, finalLeg: PlannedDispatch): string | null {
+  const early = nextPlanned.find(
+    (item) => item.timelineRow === row && item.departAt < finalLeg.arriveAt && item.origin?.name !== item.destination?.name,
+  );
+  return early?.tripCode ?? null;
 }
 
 function retimed(leg: PlannedDispatch, departAt: number): Pick<PlannedDispatch, 'departAt' | 'arriveAt' | 'origin' | 'destination'> {
@@ -652,7 +710,8 @@ export class VehicleRotationService implements OnModuleInit, OnModuleDestroy {
       rules,
       now: at,
       dayStart: start,
-      notBefore: 0,
+      // 時段中途重產：換車動作不能排在已經過去的時間
+      notBefore: this.now() + GENERATE_LEAD_MS,
       keep,
     });
 
@@ -671,7 +730,16 @@ export class VehicleRotationService implements OnModuleInit, OnModuleDestroy {
           report.blocked.push({ code: order.outgoing, reason: `${spareTasks.blocking} 在回到格位之前就要開始，今天不換` });
           continue;
         }
-        shunts.push(...stayLegsFor(order, shunts[0], plan.planned, day));
+        if (order.window.park) {
+          const late = nextDayRowConflict(nextPlan?.planned ?? [], order.window.row, shunts[2]);
+          if (late) {
+            report.blocked.push({ code: order.outgoing, reason: `第 ${order.window.row} 運用隔天的 ${late} 在對調完成前就要開始，今天不換` });
+            continue;
+          }
+          shunts.push(...parkStayLegs(order, shunts[2], plan.planned, day));
+        } else {
+          shunts.push(...stayLegsFor(order, shunts[0], plan.planned, day));
+        }
         shunts.push(...restLegsFor(todaySpare.tasks, order, shunts[1], day));
         shunts.push(...restLegsFor(spareTasks.tasks, order, shunts[1], nextDay(day)));
         const confirmed = rules.mode === 'auto';
@@ -707,6 +775,7 @@ export class VehicleRotationService implements OnModuleInit, OnModuleDestroy {
   /** 訂單的兩趟調車，跟畫面上的調車單同一份時間 */
   private shuntsFor(day: string, order: ShuntOrder, planned: readonly PlannedDispatch[]): ShuntLeg[] {
     const row = order.window.row;
+    if (order.window.park) return parkShunts(day, order, planned);
     const change = (key: string) => order.changes.find((item) => item.key === key)!;
     const [inFrom, inTo] = change('add-incoming').route.split(' → ');
     const [outFrom, outTo] = change('add-outgoing').route.split(' → ');
@@ -841,7 +910,7 @@ export class VehicleRotationService implements OnModuleInit, OnModuleDestroy {
     if (await this.drive(run, states, now)) await this.store.save(item.id, { shunts: run.legs, history: run.history.splice(0) });
     // 4. 全部做完才結案
     // 接手的場內任務還沒下單成功就先不結案（結案後不再檢查，就再也不會補送）
-    const restPending = run.legs.some((leg) => leg.role === 'rest' && leg.phase === 'queued' && !leg.superseded);
+    const restPending = run.legs.some((leg) => (leg.role === 'rest' || leg.role === 'stay') && leg.phase === 'queued' && !leg.superseded);
     if (run.finish && !restPending) await this.finish(run.item, run.finish, run.legs);
   }
 
@@ -973,16 +1042,33 @@ export class VehicleRotationService implements OnModuleInit, OnModuleDestroy {
           leg.superseded = true;
         }
       }
-      if (!lastIn.gaveUp) this.releaseStay(run, now);
+      // 停放對調：接替車這時只到了暫停的空格位，等它開進被換車的格位（final）才接手
+      if (!lastIn.gaveUp && !window.park) this.releaseStay(run, now);
     }
     if (inDone && lastOut.phase === 'hold') {
       // 接替車到位、原格位空出來才發回場；接替車的重發單要先確認結案
+      const waitFor = ins.map(st).filter(isActive).map((state) => state!.orderId);
+      if (window.park) {
+        // 停放對調：被換車手上還掛著那條運用的單（停著的那段、之後的任務），都已改派給接替車，先結束才開得走
+        const own = new Set(run.legs.map((leg) => leg.orderId));
+        for (const order of await this.store.activeOrders([item.outgoing], 0)) {
+          if (own.has(order.orderId) || (order.planOrderId != null && own.has(order.planOrderId))) continue;
+          run.cancel(order.orderId);
+          waitFor.push(order.orderId);
+        }
+      }
       Object.assign(lastOut, retimed(lastOut, Math.max(now + ISSUE_LEAD_MS, lastOut.departAt)), {
         phase: 'queued',
         queuedAt: now,
-        waitFor: ins.map(st).filter(isActive).map((state) => state!.orderId),
+        waitFor,
       });
-      run.note('out', `${item.incoming} 已到位，發出 ${item.outgoing} 回場調車`, false);
+      run.note(
+        'out',
+        window.park
+          ? `${item.incoming} 已讓出 ${window.park.spareSlot}，發出 ${item.outgoing} 開往 ${window.park.spareSlot}`
+          : `${item.incoming} 已到位，發出 ${item.outgoing} 回場調車`,
+        false,
+      );
     } else if (lastOut.phase !== 'hold' && !outs.some((leg) => st(leg)?.status === 'END') && !lastOut.gaveUp) {
       if (lastOut.strandAt != null) {
         // 已放棄回場：車端確認停下（單都結案）才算原地待命，不能把還在動的車當成已放掉入口
@@ -1010,8 +1096,67 @@ export class VehicleRotationService implements OnModuleInit, OnModuleDestroy {
     const outSettled = outs.some((leg) => st(leg)?.status === 'END') || outs.some((leg) => leg.gaveUp);
     if (!outSettled || !inDone) return;
     this.releaseRest(run, outs.some((leg) => st(leg)?.status === 'END'), now);
+    if (window.park) {
+      const finals = run.role('final');
+      const finalDone = finals.some((leg) => st(leg)?.status === 'END') || finals.some((leg) => leg.gaveUp);
+      if (!finalDone) {
+        await this.advanceFinal(run, states, now);
+        return;
+      }
+      this.releaseStay(run, now);
+    }
     const takeover = await this.takeover(item);
     if (takeover.done) run.finish = takeover;
+  }
+
+  /**
+   * 停放對調第三段：被換車停進接替車原本的格位之後，接替車從空格位開進被換車原本的格位。
+   * 失敗就重發；重發也不行，等車端確認停下，接替車留在空格位，之後的任務從目前位置出發。
+   */
+  private async advanceFinal(run: Run, states: ReadonlyMap<string, OrderState>, now: number): Promise<void> {
+    const { item } = run;
+    const park = item.shunt_order.window.park!;
+    const st = (leg: ShuntLeg) => states.get(leg.orderId) ?? null;
+    const finals = run.role('final');
+    const lastFinal = finals.at(-1)!;
+    if (lastFinal.phase === 'hold') {
+      const outEnded = run.role('out').some((leg) => st(leg)?.status === 'END');
+      if (!outEnded) {
+        // 被換車沒離開原格位（回場放棄、原地待命）：接替車開不進去，留在空格位
+        lastFinal.gaveUp = true;
+        run.note('final-skip', `${item.outgoing} 沒有離開 ${park.slot}，${item.incoming} 留在 ${park.tempSlot}；之後的任務從目前位置出發`);
+        return;
+      }
+      Object.assign(lastFinal, retimed(lastFinal, Math.max(now + ISSUE_LEAD_MS, lastFinal.departAt)), {
+        phase: 'queued',
+        queuedAt: now,
+        waitFor: [],
+      });
+      run.note('final', `${item.outgoing} 已停進 ${park.spareSlot}，發出 ${item.incoming} 開進 ${park.slot}`, false);
+      return;
+    }
+    if (lastFinal.strandAt != null) {
+      if (finals.every((leg) => isClosed(st(leg)))) {
+        lastFinal.gaveUp = true;
+        run.note('final-strand', `${item.incoming} 開進 ${park.slot} 未完成，車端已確認停車；輪替已生效，之後的任務從目前位置出發`);
+      }
+      return;
+    }
+    if (lastFinal.phase === 'queued') return;
+    const busy = await this.store.busyVehicles([item.incoming], finals.map((leg) => leg.orderId));
+    const failure = legFailure(lastFinal, st(lastFinal), now, busy.has(item.incoming));
+    if (!failure) return;
+    if (finals.length < MAX_ATTEMPTS) {
+      this.queueRetry(run, states, 'final', now);
+      run.note('retry', `${item.incoming} 開進 ${park.slot}${failure}，系統重發第 ${finals.length} 次`);
+      return;
+    }
+    for (const leg of finals) {
+      const state = st(leg);
+      if (state && (isActive(state) || (state.status === 'FAULTED' && !state.cancelRequestedAt))) run.cancel(state.orderId, true);
+    }
+    lastFinal.strandAt = now;
+    run.note('final-strand-request', `${item.incoming} 開進 ${park.slot} 重發後仍${failure}，系統停止，等車端確認停車`);
   }
 
   /** 接替車到位：接手位置上的整備改發給它（stayLegsFor），已經過了結束時刻的就不發 */
@@ -1019,13 +1164,16 @@ export class VehicleRotationService implements OnModuleInit, OnModuleDestroy {
     for (const leg of run.role('stay')) {
       if (leg.phase !== 'hold' || leg.superseded) continue;
       const departAt = Math.max(now + ISSUE_LEAD_MS, leg.departAt);
-      if (departAt >= leg.arriveAt) {
+      // 0 秒的原地占位（換日點）沒有結束時間可言，還沒到就照發
+      const instant = leg.arriveAt === leg.departAt && leg.origin?.name === leg.destination?.name;
+      if (departAt >= leg.arriveAt && !(instant && leg.departAt > now)) {
         leg.superseded = true;
         run.note('stay-skip', `${leg.vehicleCode} 到位時 ${leg.tripCode} 已經過了結束時間，不接`, false);
         continue;
       }
       Object.assign(leg, {
         departAt,
+        ...(instant ? { arriveAt: departAt, destination: leg.destination && { ...leg.destination, arriveAt: departAt } } : {}),
         origin: leg.origin && { ...leg.origin, departAt },
         phase: 'queued',
         queuedAt: now,
@@ -1060,7 +1208,7 @@ export class VehicleRotationService implements OnModuleInit, OnModuleDestroy {
   }
 
   /** 排一張重發：舊單要先取消（故障的單也記取消，不能再復歸），確認結案後才下新單 */
-  private queueRetry(run: Run, states: ReadonlyMap<string, OrderState>, role: 'in' | 'out', now: number): void {
+  private queueRetry(run: Run, states: ReadonlyMap<string, OrderState>, role: 'in' | 'out' | 'final', now: number): void {
     const group = run.role(role);
     const last = group.at(-1)!;
     const waitFor: string[] = [];
@@ -1132,8 +1280,10 @@ export class VehicleRotationService implements OnModuleInit, OnModuleDestroy {
     }
     // 被換車原本被取消的任務：計畫裡還找得到的，到時間的由這裡補發（時間整段往後挪），更晚的照計畫由派遣發
     // 換手當天的計畫只有當天的任務；生效日備用列被取消的任務不在裡面，中止後照計畫恢復
+    // 停放對調中止時被換車還沒被動過：手上正在做的那段單還在，不補發，只補對調開始之後的
+    const parkFrom = item.shunt_order.window.park ? item.shunt_order.window.takeoverDepartAt : Number.NEGATIVE_INFINITY;
     const overdue = (dayPlan?.planned ?? [])
-      .filter((task) => run.cancelledOrderIds.includes(task.orderId) && task.departAt <= now + REISSUE_WINDOW_MS)
+      .filter((task) => run.cancelledOrderIds.includes(task.orderId) && task.departAt <= now + REISSUE_WINDOW_MS && task.departAt >= parkFrom)
       .sort((a, b) => a.departAt - b.departAt);
     const shift = overdue.length ? Math.max(0, now + ISSUE_LEAD_MS - overdue[0].departAt) : 0;
     for (const task of overdue) {
@@ -1477,9 +1627,13 @@ export class VehicleRotationService implements OnModuleInit, OnModuleDestroy {
     const outs = legs.filter((leg) => leg.role === 'out');
     // 接替車直接開始接班時也算到位（見 advanceConfirmed）
     const servedIn = (item.history ?? []).some((entry) => entry.kind === 'in-by-service');
-    const inEnded = ins.find((leg) => st(leg)?.status === 'END') ?? (servedIn ? ins.at(-1) : undefined);
+    // 停放對調：到位看第三段（接替車開進被換車的格位），出發看第一段
+    const finals = legs.filter((leg) => leg.role === 'final');
+    const arriveLegs = window.park && finals.length ? finals : ins;
+    const inEnded = arriveLegs.find((leg) => st(leg)?.status === 'END') ?? (servedIn ? arriveLegs.at(-1) : undefined);
     const inStarted = ins.find((leg) => st(leg)?.startedAt != null);
     const inLast = ins.at(-1)!;
+    const arriveLast = arriveLegs.at(-1)!;
     const outEnded = outs.find((leg) => st(leg)?.status === 'END');
     const outStarted = outs.find((leg) => st(leg)?.startedAt != null);
     const outLast = outs.at(-1)!;
@@ -1505,7 +1659,7 @@ export class VehicleRotationService implements OnModuleInit, OnModuleDestroy {
       },
       {
         key: 'arrive', label: '抵達接續地點', detail: `${incoming} 到達 ${window.meetAt}`,
-        ...time(st(inEnded)?.endedAt, inLast.arriveAt), status: arrive,
+        ...time(st(inEnded)?.endedAt, arriveLast.arriveAt), status: arrive,
       },
       {
         key: 'takeover', label: '承接班次',
