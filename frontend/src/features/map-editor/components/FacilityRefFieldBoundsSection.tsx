@@ -115,11 +115,11 @@ export function FacilityRefFieldBoundsSection({
   ]
 
   return (
-    <section className="space-y-2.5 rounded-lg border border-status-success-light bg-status-success-light p-3">
+    <section className="space-y-2.5 rounded-lg border border-status-success-light bg-zinc-950/45 p-3">
       <h3 className="text-caption-2 uppercase text-status-success">
         場域範圍（公尺）
       </h3>
-      <p className="text-caption-2 text-text-quaternary">
+      <p className="text-caption-2 text-text-tertiary">
         {isTaper
           ? readOnly
             ? '斜接用 A／B／C／D 四個角點表示（每個點橫向、縱向各一個數）。圖上選取時會標出對應角。座標為場域公尺（原點左下）。'
@@ -149,7 +149,7 @@ export function FacilityRefFieldBoundsSection({
               return (
                 <div
                   key={label}
-                  className="rounded-md border border-status-success-light bg-status-success-light p-2"
+                  className="rounded-md border border-border-quaternary bg-surface-secondary p-2"
                 >
                   <p className="mb-1.5 text-caption-2 text-status-success">
                     角 {label}
@@ -161,7 +161,7 @@ export function FacilityRefFieldBoundsSection({
                         { axis: 'yM' as const, axisLabel: '縱向 (m)', id: `taper-c${index}-y` },
                       ] as const
                     ).map(({ axis, axisLabel, id }) => (
-                      <label key={axis} htmlFor={id} className="block text-caption-2 text-text-quaternary">
+                      <label key={axis} htmlFor={id} className="block text-caption-2 text-text-tertiary">
                         {axisLabel}
                         <input
                           id={id}
@@ -195,7 +195,7 @@ export function FacilityRefFieldBoundsSection({
       ) : (
         <>
           {span ? (
-            <p className="rounded-md border border-status-success-light bg-status-success-light px-2 py-1.5 font-mono text-body-xs text-status-success">
+            <p className="rounded-md border border-border-quaternary bg-surface-secondary px-2 py-1.5 font-mono text-body-xs text-text-primary">
               涵蓋範圍：橫向 {span.w.toFixed(2)} m × 縱向 {span.h.toFixed(2)} m
             </p>
           ) : null}
@@ -212,7 +212,7 @@ export function FacilityRefFieldBoundsSection({
           ) : null}
           <div className="grid grid-cols-2 gap-2">
             {boundFields.map(({ key, label, id }) => (
-              <label key={key} htmlFor={id} className="block text-caption-2 text-text-quaternary">
+              <label key={key} htmlFor={id} className="block text-caption-2 text-text-tertiary">
                 {label}
                 <input
                   id={id}

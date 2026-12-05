@@ -13,6 +13,9 @@
   "components/SiteSelect.tsx": {
     "button": 2
   },
+  "components/StickyColumnScrollbar.tsx": {
+    "palette": 4
+  },
   "features/access-control/AccountDialogs.tsx": {
     "button": 1
   },
@@ -394,6 +397,9 @@
     "palette": 15,
     "button": 6
   },
+  "features/map-editor/components/FacilityRefFieldBoundsSection.tsx": {
+    "palette": 1
+  },
   "features/map-editor/components/FillColorRulesSection.tsx": {
     "hex": 1
   },
@@ -629,15 +635,14 @@
     "button": 3
   },
   "features/shift-deployment/components/DeploymentShiftTable.tsx": {
-    "rgb": 2
+    "palette": 2
+  },
+  "features/shift-deployment/components/DeployTag.tsx": {
+    "palette": 8
   },
   "features/shift-deployment/components/ExecutionTimeField.tsx": {
     "arbitrary": 2,
     "button": 2
-  },
-  "features/shift-deployment/components/RingProgress.tsx": {
-    "hex": 1,
-    "rgb": 1
   },
   "features/shift-deployment/components/ScheduleAdjustDiffStep.tsx": {
     "palette": 1,
@@ -647,11 +652,11 @@
     "hex": 5
   },
   "features/shift-deployment/components/SummaryCards.tsx": {
-    "hex": 5,
-    "arbitrary": 1,
+    "palette": 2,
     "button": 1
   },
   "features/shift-deployment/components/VehicleControlSection.tsx": {
+    "palette": 1,
     "button": 1
   },
   "features/shift-deployment/diffScheduleTasks.ts": {
@@ -700,7 +705,7 @@
     "hex": 13,
     "arbitrary": 22,
     "rgb": 2,
-    "palette": 3,
+    "palette": 4,
     "button": 7
   },
   "features/shift-list/components/StepShiftActionSettings.tsx": {
