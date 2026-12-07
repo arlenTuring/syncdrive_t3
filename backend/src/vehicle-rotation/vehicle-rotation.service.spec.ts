@@ -1,7 +1,7 @@
 import { buildOrderId, type PlannedDispatch } from '../dispatch/dispatch.plan';
 import type { OrderState, ShuntLeg } from './rotation.recovery';
 import type { ItemRow, RuntimePatch } from './rotation.store';
-import { VehicleRotationService, waitLegFor } from './vehicle-rotation.service';
+import { handoverCards, holdLeg, rowAtDayEnd, rowsAtDayEnd, VehicleRotationService } from './vehicle-rotation.service';
 
 /**
  * 服務層整合測試：監看流程照真實順序跑（決定 → 寫庫 → 取消 → 下單 → 結案），
@@ -81,7 +81,7 @@ class FakeStore {
   async activeOrders(vehicles: readonly string[]) {
     return this.orders
       .filter((o) => vehicles.includes(o.vehicle) && (o.status === 'PENDING' || o.status === 'PROCESSING') && o.cancelRequestedAt == null)
-      .map((o) => ({ orderId: o.orderId, planOrderId: o.planOrderId, vehicle: o.vehicle, status: o.status, plannedStart: 0 }));
+      .map((o) => ({ orderId: o.orderId, planOrderId: o.planOrderId, vehicle: o.vehicle, status: o.status, plannedStart: 0, stationary: (o as { stationary?: boolean }).stationary ?? true }));
   }
   busy = new Set<string>();
   async yardOrdersBefore() {
@@ -116,6 +116,9 @@ function harness(options: { planToday?: PlannedDispatch[]; planNext?: PlannedDis
     planNext: options.planNext ?? [],
     async planForRotation(day: string) {
       return { shiftId: 's', shiftName: 's', planned: day === DAY ? this.planToday : this.planNext, skipped: [] };
+    },
+    async planForDay(day: string) {
+      return this.planForRotation(day);
     },
     async issueRotationOrder(leg: ShuntLeg) {
       if (this.failIssue > 0) {
@@ -628,13 +631,13 @@ describe('VehicleRotationService 監看流程', () => {
     expect(item(h).history.some((entry) => entry.kind === 'recovery-failed')).toBe(true);
   });
 
-  /** 備用列整天的待命（M3），被換車回到 M3 之後接手到原本的結束時刻（2026-11-22 PMS02／M100000） */
+  /** 被換車回到 M3 之後的輪替停放卡（停到備用列下一張卡開始；2026-11-22 PMS02／M100000 沒單被亂放） */
   function restLeg(departAt: number): ShuntLeg {
     const rest = task({ tripCode: 'M050000', vehicleCode: 'PMS02', departAt: T0, arriveAt: T0 + 24 * 60 * MIN, row: 5, kind: 'maintenance', origin: point('M3'), destination: point('M3') });
     return { ...rest, orderId: `${rest.orderId}-RS`, vehicleCode: 'PMS01', departAt, origin: { ...rest.origin!, departAt }, role: 'rest', phase: 'hold', attempt: 1, planDay: NEXT, planDepartAt: T0 };
   }
 
-  it('回場完成：被換車接手備用列剩下的待命，到原本的結束時刻；發出之前不結案', async () => {
+  it('回場完成：被換車發輪替停放卡，停到下一張卡開始；發出之前不結案', async () => {
     const first = task({ tripCode: 'NT0100', vehicleCode: 'PMS02', departAt: T0 + 60 * MIN, row: 1 });
     const h = harness({ planNext: [first] });
     const { inLeg, outLeg, row } = addRotation(h);
@@ -646,7 +649,7 @@ describe('VehicleRotationService 監看流程', () => {
     expect(legs(h, 'rest')[0].phase).toBe('hold');
     const out = legs(h, 'out').at(-1)!;
     h.store.order(out.orderId).status = 'END';
-    // 接替車已開始接班：承接完成，但接手的待命第一次下單失敗，先不結案
+    // 接替車已開始接班：承接完成，但停放卡第一次下單失敗，先不結案
     h.store.addOrder({ orderId: 'SIM-PLAN-run1-NT0100', planOrderId: first.orderId, vehicle: 'PMS02', status: 'PROCESSING' });
     h.engine.failIssue = 1;
     h.advance(MIN);
@@ -663,7 +666,29 @@ describe('VehicleRotationService 監看流程', () => {
     expect(item(h).status).toBe('done');
   });
 
-  it('回場失敗、被換車原地待命：不接手備用列的待命（車不在那一格）', async () => {
+  it('接替車到位時被換車還在開換手前的任務：不收那張，開完才發回場；停著的卡提早結束', async () => {
+    const h = harness();
+    const { inLeg } = addRotation(h);
+    h.store.addOrder({ orderId: inLeg.orderId, vehicle: 'PMS02', status: 'END', startedAt: inLeg.departAt, endedAt: inLeg.arriveAt });
+    const driving = h.store.addOrder({ orderId: 'SIM-PLAN-r-IN010010', vehicle: 'PMS01', status: 'PROCESSING' });
+    (driving as { stationary?: boolean }).stationary = false;
+    const waiting = h.store.addOrder({ orderId: 'SIM-PLAN-r-WT010011', vehicle: 'PMS01', status: 'PENDING' });
+    h.advance(6 * MIN);
+    await h.tick();
+    expect(h.issued.some((leg) => leg.role === 'out')).toBe(false);
+    expect(h.cancels.map((c) => c.id)).not.toContain(driving.orderId);
+    expect(h.cancels.map((c) => c.id)).not.toContain(waiting.orderId);
+    expect(item(h).history.filter((entry) => entry.kind === 'out-wait')).toHaveLength(1);
+    await h.tick();
+    expect(item(h).history.filter((entry) => entry.kind === 'out-wait')).toHaveLength(1);
+    driving.status = 'END';
+    await h.tick(); // 開完了：收停著的卡、排回場
+    expect(h.cancels.map((c) => c.id)).toContain(waiting.orderId);
+    expect(h.cancels.map((c) => c.id)).not.toContain(driving.orderId);
+    expect(legs(h, 'out').at(-1)!.phase).not.toBe('hold');
+  });
+
+  it('回場失敗、被換車原地待命：不發格位上的停放卡（車不在那一格）', async () => {
     const first = task({ tripCode: 'NT0100', vehicleCode: 'PMS02', departAt: T0 + 60 * MIN, row: 1 });
     const h = harness({ planNext: [first] });
     const { inLeg, outLeg, row } = addRotation(h);
@@ -729,34 +754,119 @@ describe('報告重排跟確認不能互相吃掉（2026-11-28 21:37）', () => 
   });
 });
 
-describe('接替車到位後等接手：發暫停單（2026-11-29 PMS09 在 M2 沒單 10 分鐘，T11 紅燈卡 331 秒）', () => {
+describe('一張卡只由一台車做：換手前後的卡（2026-12-06 第 14 輪 S040006）', () => {
+  const D0 = Date.parse('2026-12-29T00:00:00+08:00');
+  const at = (minute: number) => D0 + minute * MIN;
+  const order = { outgoing: 'PMS04', incoming: 'PMS05', window: { row: 4, cancelled: [] } } as never;
+  const stand = (tripCode: string, row: number, from: number, to: number, slot = 'M2') =>
+    task({ tripCode, vehicleCode: 'X', departAt: at(from), arriveAt: at(to), row, kind: 'maintenance', origin: point(slot), destination: point(slot) });
+  const move = (tripCode: string, row: number, from: number) =>
+    task({ tripCode, vehicleCode: 'X', departAt: at(from), row, kind: 'movement', origin: point('M2'), destination: point('T3', 'station') });
+  // 接替車 20 分出發、被換車 29 分出發，35 分換手完成
+  const cards = (planned: PlannedDispatch[], nextPlanned: PlannedDispatch[] = []) =>
+    handoverCards({ planned, nextPlanned, order, spareRow: 11, outgoingFrom: at(29), incomingFrom: at(20), handoverAt: at(35) });
+
+  it('換手前就開始的卡：不取消、不拆，原本那台車做到它開去輪替為止', () => {
+    const result = cards([stand('S040006', 4, 6, 90), stand('M110000', 11, 0, 180, 'H1')]);
+    expect(result).toMatchObject({ blocking: null, cancelled: [] });
+  });
+
+  it('車已經動身、換手還沒完成時才開始的停著的卡：取消', () => {
+    const own = stand('S040030', 4, 30, 90);
+    const spare = stand('M110025', 11, 25, 180, 'H1');
+    expect(cards([own, spare]).cancelled).toEqual([spare.orderId, own.orderId]);
+  });
+
+  it('那段時間要開動的卡：今天不換', () => {
+    expect(cards([move('OT040030', 4, 30)]).blocking).toContain('OT040030');
+    expect(cards([move('OT110025', 11, 25)]).blocking).toContain('OT110025');
+  });
+
+  it('被換車出發之前開始的卡還是它的；接替車出發之前開始的卡也還是接替車的', () => {
+    expect(cards([move('OT040025', 4, 25), move('OT110010', 11, 10)])).toMatchObject({ blocking: null, cancelled: [] });
+  });
+
+  it('換手完成之後的卡整張給對調後的車，不取消；下一張卡隔天的也看', () => {
+    const own = move('P040130', 4, 90);
+    const spare = stand('M110200', 11, 24 * 60 + 120, 24 * 60 + 300, 'H1');
+    const result = cards([own], [spare]);
+    expect(result.cancelled).toEqual([]);
+    expect(result.ownNext?.orderId).toBe(own.orderId);
+    expect(result.spareNext?.orderId).toBe(spare.orderId);
+  });
+
+  it('輪替原本就要取代的卡（收班進場那一趟）照樣取消', () => {
+    const entry = move('IN040030', 4, 30);
+    const replaced = { ...(order as object), window: { row: 4, cancelled: [{ order_id: entry.orderId }] } } as never;
+    const result = handoverCards({ planned: [entry], nextPlanned: [], order: replaced, spareRow: 11, outgoingFrom: at(29), incomingFrom: at(20), handoverAt: at(35) });
+    expect(result).toMatchObject({ blocking: null, cancelled: [entry.orderId] });
+  });
+});
+
+describe('輪替停放卡：調車做完停在原地等下一張卡（2026-11-29 PMS09 在 M2 沒單 10 分鐘，T11 紅燈卡 331 秒）', () => {
   const M = 60_000;
-  const inLeg = {
-    kind: 'movement', tripCode: 'RT1129R4A', orderId: 'RT1129R4A-x', vehicleCode: 'PMS09', timelineRow: 9,
+  const leg = {
+    kind: 'movement', tripCode: 'RT1129R4C', orderId: 'RT1129R4C-x', vehicleCode: 'PMS09', timelineRow: 9,
     departAt: 0, arriveAt: M,
-    origin: { id: '142', name: 'M3', kind: 'facility', arriveAt: null, departAt: 0 },
+    origin: { id: '142', name: 'H3', kind: 'facility', arriveAt: null, departAt: 0 },
     destination: { id: '146', name: 'M2', kind: 'facility', arriveAt: M, departAt: null },
   } as unknown as PlannedDispatch;
-  const order = (endOfDay: boolean, nextAt: number) => ({
-    incoming: 'PMS09', outgoing: 'PMS04',
-    window: { endOfDay, next: { depart_at: endOfDay ? nextAt - 5 * M : nextAt, arrive_at: nextAt } },
-  }) as never;
 
-  it('收班後：從到位停到原本那台車進格的時刻，停在格位上', () => {
-    const leg = waitLegFor(order(true, 11 * M), inLeg, [], '2026-11-29')!;
-    expect(leg).toMatchObject({
-      kind: 'maintenance', vehicleCode: 'PMS09', departAt: M, arriveAt: 11 * M, role: 'stay', phase: 'hold',
-      transitionPurpose: 'hold', maintenance: { yardSlotId: 'M2', taskType: 'idle' },
+  it('從到位停到下一張卡開始，停在格位上；目的寫清楚', () => {
+    const hold = holdLeg({ after: leg, vehicleCode: 'PMS09', row: 4, until: 11 * M, day: '2026-11-29', role: 'stay' })!;
+    expect(hold).toMatchObject({
+      kind: 'maintenance', vehicleCode: 'PMS09', timelineRow: 4, departAt: M, arriveAt: 11 * M, role: 'stay', phase: 'hold',
+      transitionPurpose: 'hold', cardLabel: '輪替停放 M2', maintenance: { yardSlotId: 'M2', taskType: 'idle' },
     });
-    expect(leg.tripCode).toBe('RT1129R4W');
+    expect(hold.tripCode).toBe('RT1129R4W');
+    expect(holdLeg({ after: leg, vehicleCode: 'PMS04', row: 11, until: 11 * M, day: '2026-11-29', role: 'rest' })!.tripCode).toBe('RT1129R4X');
   });
 
-  it('已經有改派的場內任務接著做：暫停只到那張開始', () => {
-    const stay = { departAt: 4 * M } as ShuntLeg;
-    expect(waitLegFor(order(true, 11 * M), inLeg, [stay], '2026-11-29')!.arriveAt).toBe(4 * M);
+  it('停在月台：發月台暫停卡', () => {
+    const atStation = { ...leg, destination: { id: 'T3', name: 'T3', kind: 'station', arriveAt: M, departAt: null } } as unknown as PlannedDispatch;
+    expect(holdLeg({ after: atStation, vehicleCode: 'PMS09', row: 4, until: 5 * M, day: '2026-11-29', role: 'stay' })).toMatchObject({
+      taskType: 'idle', stationHold: true, maintenance: null,
+    });
   });
 
-  it('到位就接手、沒有空檔：不發', () => {
-    expect(waitLegFor(order(false, M), inLeg, [], '2026-11-29')).toBeNull();
+  it('沒有下一張卡、或停不到 10 秒：不發', () => {
+    expect(holdLeg({ after: leg, vehicleCode: 'PMS09', row: 4, until: null, day: '2026-11-29', role: 'stay' })).toBeNull();
+    expect(holdLeg({ after: leg, vehicleCode: 'PMS09', row: 4, until: M + 5_000, day: '2026-11-29', role: 'stay' })).toBeNull();
+  });
+});
+
+describe('車在哪一列看當天最後一張卡（2026-12-06 第 2 輪 PMS05）', () => {
+  it('前一晚剛換上第 4 運用：換手前還在備用列的待命不算', () => {
+    const planned = [
+      task({ tripCode: 'M090000', vehicleCode: 'PMS05', departAt: 0, arriveAt: 40 * MIN, row: 9, kind: 'maintenance' }),
+      task({ tripCode: 'OT040130', vehicleCode: 'PMS05', departAt: 90 * MIN, row: 4 }),
+      task({ tripCode: 'RT1216R4X', vehicleCode: 'PMS05', departAt: 200 * MIN, row: 9, kind: 'maintenance' }),
+    ];
+    expect(rowAtDayEnd(planned, 'PMS05')).toBe(4);
+    expect(rowAtDayEnd(planned, 'PMS99')).toBeUndefined();
+  });
+});
+
+describe('一列到當天結束只有一台車（2026-12-07 第 4 輪 PMS02）', () => {
+  const card = (code: string, row: number, departAt: number, kind: 'passenger' | 'movement' | 'maintenance' = 'passenger') => ({
+    order_id: `${code}-${departAt}`, trip_code: `T${departAt}`, vehicle_code: code, timeline_row: row,
+    depart_at: departAt, arrive_at: departAt + MIN, kind, origin: 'A', destination: 'B',
+  });
+  it('前一天換下的車只做了那一列凌晨幾張卡：不算那一列的車，接替車才是', () => {
+    const rows = rowsAtDayEnd([
+      card('PMS02', 3, 0, 'maintenance'),
+      card('PMS02', 3, 6 * MIN),
+      card('PMS02', 3, 11 * MIN, 'maintenance'),
+      card('PMS01', 3, 90 * MIN),
+      card('PMS01', 3, 22 * 60 * MIN, 'maintenance'),
+      card('PMS09', 11, 120 * MIN, 'maintenance'),
+    ]);
+    expect(rows.get('PMS01')).toEqual({ row: 3, passenger: true });
+    expect(rows.has('PMS02')).toBe(false);
+    expect(rows.get('PMS09')).toEqual({ row: 11, passenger: false });
+  });
+  it('各自一列的車照舊', () => {
+    const rows = rowsAtDayEnd([card('PMS04', 4, 0), card('PMS05', 9, 30 * MIN, 'maintenance'), card('PMS04', 4, 60 * MIN)]);
+    expect([...rows.entries()]).toEqual([['PMS04', { row: 4, passenger: true }], ['PMS05', { row: 9, passenger: false }]]);
   });
 });

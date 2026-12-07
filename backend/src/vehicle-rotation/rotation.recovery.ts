@@ -41,6 +41,8 @@ export type ShuntLeg = PlannedDispatch & {
   strandAt?: number;
   /** 回場放棄、車端確認停下：車留在原地當備用車 */
   gaveUp?: boolean;
+  /** 回場等被換車開完換手前還在開的任務（已記過歷程） */
+  waitingDriving?: boolean;
   /** 上次看到的車位置（5 公尺格）；有變就代表車還在前進 */
   progressKey?: string | null;
   /** 營運時間：進度最後一次改變的時刻 */

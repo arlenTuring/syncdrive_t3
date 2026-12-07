@@ -18,6 +18,7 @@ import {
   Pentagon,
   Route,
   Repeat,
+  GanttChart,
   Send,
   Settings2,
   Wrench,
@@ -69,6 +70,7 @@ const ShiftDeploymentApp = lazy(() => import("../shift-deployment"));
 const DegradedOperationApp = lazy(() => import("../degraded-operation"));
 const DispatchSchedulingApp = lazy(() => import("../dispatch-scheduling"));
 const VehicleRotationApp = lazy(() => import("../vehicle-rotation"));
+const VehicleRunScheduleApp = lazy(() => import("../vehicle-run-schedule"));
 const ScheduledOrdersApp = lazy(() => import("../scheduled-orders"));
 const OrderRecordsPage = lazy(() => import("../order-records"));
 const PsdControlApp = lazy(() => import("../psd-control"));
@@ -208,6 +210,12 @@ function useWorkspaceChrome(
       return {
         title: t("nav.items.vehicle-rotation"),
         icon: <Repeat aria-hidden />,
+      };
+    }
+    if (view === "vehicle-run-schedule") {
+      return {
+        title: t("nav.items.vehicle-run-schedule"),
+        icon: <GanttChart aria-hidden />,
       };
     }
     if (view === "scheduled-orders") {
@@ -574,6 +582,22 @@ export default function ScheduleManagementApp({
                   })}
                 >
                   <VehicleRotationApp />
+                </ViewErrorBoundary>
+              </ShellWorkspaceFrame>
+            ) : null}
+
+            {view === "vehicle-run-schedule" ? (
+              <ShellWorkspaceFrame
+                title={chrome.title}
+                titleIcon={chrome.icon}
+                {...frameProps}
+              >
+                <ViewErrorBoundary
+                  title={t("shell.loadFailed", {
+                    title: t("nav.items.vehicle-run-schedule"),
+                  })}
+                >
+                  <VehicleRunScheduleApp />
                 </ViewErrorBoundary>
               </ShellWorkspaceFrame>
             ) : null}

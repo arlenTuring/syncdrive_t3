@@ -383,3 +383,83 @@ describe('換手窗口與調車單', () => {
     })
   })
 })
+
+describe('停放對調找空格位：換手過了午夜要連隔天一起看', () => {
+  // 第 1 運用（被換）停 M2、第 10 運用（接替）停 M3；第 3 運用今天停 E1，隔天 00:10 開進 M1 等到 01:30
+  const stay = (trip: string, row: number, slot: string, from: number, to: number) =>
+    task({ trip_code: trip, timeline_row: row, kind: 'maintenance', origin: slot, destination: slot, depart_at: from, arrive_at: to })
+  const today = [
+    stay('W1', 1, 'M2', 22 * HOUR, 30 * HOUR),
+    stay('W10', 10, 'M3', 0, 30 * HOUR),
+    stay('W3', 3, 'E1', 22 * HOUR, 24 * HOUR),
+    stay('W4', 4, 'M1', 10 * HOUR, 11 * HOUR),
+    task({ trip_code: 'T4', timeline_row: 4, kind: 'movement', origin: 'M1', destination: 'NW', depart_at: 11 * HOUR }),
+    stay('W5', 5, 'M5', 8 * HOUR, 9 * HOUR),
+    task({ trip_code: 'T5', timeline_row: 5, kind: 'movement', origin: 'M5', destination: 'NW', depart_at: 9 * HOUR }),
+  ]
+  const tomorrow = [
+    task({ trip_code: 'IN3', timeline_row: 3, kind: 'movement', origin: 'E1', destination: 'M1', depart_at: 24 * HOUR + 10 * MIN }),
+    stay('WT3', 3, 'M1', 24 * HOUR + 11 * MIN, 25 * HOUR + 30 * MIN),
+  ]
+  const find = (nextTasks?: PlanTask[]) =>
+    findSwapWindows({
+      tasks: today,
+      row: 1,
+      takeoverRow: 10,
+      dayStart,
+      notBefore: 0,
+      parkRange: [24 * HOUR + 30 * MIN, 26 * HOUR],
+      nextTasks,
+    }).find((window) => window.park)?.park
+
+  it('只看當天會挑到隔天有車停著的 M1', () => {
+    expect(find()?.tempSlot).toBe('M1')
+  })
+
+  it('連隔天一起看就避開 M1，改用空著的格位', () => {
+    const park = find(tomorrow)
+    expect(park).toBeDefined()
+    expect(park?.tempSlot).not.toBe('M1')
+  })
+
+  it('被換車正在做的跨夜卡做到開去對調時提早結束，不取消', () => {
+    const window = findSwapWindows({
+      tasks: today,
+      row: 1,
+      takeoverRow: 10,
+      dayStart,
+      notBefore: 0,
+      parkRange: [24 * HOUR + 30 * MIN, 26 * HOUR],
+      nextTasks: tomorrow,
+    }).find((w) => w.park)
+    expect(window).toBeDefined()
+    expect(window!.cancelled.map((t) => t.trip_code)).not.toContain('W1')
+    expect(window!.next.trip_code).toBe('W1')
+  })
+
+  it('被換車隔天開頭先開去別的格位：用它換手時真正停的格位對調', () => {
+    // 第 1 運用今天停 M2 到午夜，隔天 00:04 開出、00:11 進 M4 停到 03:00
+    const own = [
+      stay('W1', 1, 'M2', 22 * HOUR, 24 * HOUR),
+    ]
+    const ownTomorrow = [
+      task({ trip_code: 'OT1', timeline_row: 1, kind: 'movement', origin: 'M2', destination: 'NW', depart_at: 24 * HOUR + 4 * MIN, arrive_at: 24 * HOUR + 6 * MIN }),
+      task({ trip_code: 'IN1', timeline_row: 1, kind: 'movement', origin: 'NW', destination: 'M4', depart_at: 24 * HOUR + 9 * MIN, arrive_at: 24 * HOUR + 11 * MIN }),
+      stay('WT1', 1, 'M4', 24 * HOUR + 11 * MIN, 27 * HOUR),
+    ]
+    const window = findSwapWindows({
+      tasks: [...today.filter((t) => t.timeline_row !== 1), ...own],
+      row: 1,
+      takeoverRow: 10,
+      dayStart,
+      notBefore: 0,
+      parkRange: [24 * HOUR, 26 * HOUR],
+      nextTasks: [...tomorrow, ...ownTomorrow],
+    }).find((w) => w.park)
+    expect(window).toBeDefined()
+    expect(window!.park!.slot).toBe('M4')
+    expect(window!.takeoverDepartAt).toBeGreaterThanOrEqual(24 * HOUR + 11 * MIN)
+    expect(window!.next.trip_code).toBe('WT1')
+    expect(window!.cancelled.map((t) => t.trip_code)).toEqual([])
+  })
+})

@@ -135,6 +135,8 @@ export const AUDIT_ACTIONS = {
   VEHICLE_ROTATION_CONFIRM: sys('確認車輛輪替', 'VEHICLE_ROTATION'),
   VEHICLE_ROTATION_SKIP: sys('略過車輛輪替', 'VEHICLE_ROTATION'),
   VEHICLE_ROTATION_HOLD: sys('設定車輛輪替狀態', 'VEHICLE_ROTATION'),
+  VEHICLE_RUN_SCHEDULE_SETTINGS: sys('修改車輛運行班表設定', 'VEHICLE_RUN_SCHEDULE'),
+  VEHICLE_RUN_SCHEDULE_GENERATE: sys('立刻產生車輛運行班表', 'VEHICLE_RUN_SCHEDULE'),
 } as const satisfies Record<string, AuditActionInfo>;
 
 export type AuditActionCode = keyof typeof AUDIT_ACTIONS;

@@ -48,10 +48,11 @@ export class MaintenanceDistributionService {
    */
   private timelineCache: { day: string; at: number; value: Promise<DailyPlanTimeline> } | null = null;
 
-  private dailyPlanTimeline(day: string): Promise<DailyPlanTimeline> {
+  private dailyPlanTimeline(day: string, operatingNow?: number): Promise<DailyPlanTimeline> {
     const cached = this.timelineCache;
     if (cached && cached.day === day && Date.now() - cached.at < 60_000) return cached.value;
-    const value = this.engine.dailyPlanTimeline(day).catch((err: unknown) => {
+    // 車隊順序照此刻：生效日換手完成之前還是原本的車（快取 60 秒，換手前後最多晚一分鐘反映）
+    const value = this.engine.dailyPlanTimeline(day, operatingNow).catch((err: unknown) => {
       this.logger.warn(`讀不到 ${day} 的每日計畫：${(err as Error).message}`);
       if (this.timelineCache?.value === value) this.timelineCache = null;
       return null;
@@ -69,7 +70,7 @@ export class MaintenanceDistributionService {
     const day = this.clock.operatingDay();
     const dayStart = operatingDayStart(day);
     if (dayStart == null) return result;
-    const context = await this.dailyPlanTimeline(day);
+    const context = await this.dailyPlanTimeline(day, operatingNow);
     if (!context) return result;
     const purposes = servicePurposeByBlock(context.body);
     const nowMinute = (operatingNow - dayStart) / 60_000;

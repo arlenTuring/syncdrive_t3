@@ -449,6 +449,8 @@ export function findSwapWindows(args: {
   parkRange?: [number, number];
   /** 已經排給別組輪替的時段：停放對調要避開，往後找 */
   busy?: ReadonlyArray<[number, number]>;
+  /** 隔天的任務：換手時段過了午夜時，別的運用隔天開頭會停進格位、會走場內的路 */
+  nextTasks?: readonly PlanTask[];
 }): SwapWindow[] {
   const { tasks, row, takeoverRow, dayStart, notBefore, allowDepart = () => true } = args;
   const own = sortByDepart(tasks.filter((task) => task.timeline_row === row));
@@ -580,7 +582,18 @@ export function findSwapWindows(args: {
   const entry = entryWindow({ tasks, own, takeoverRow, edges, notBefore, allowDepart, takeoverBusy, load, dayStart });
   if (entry) windows.push(entry);
   if (args.parkRange) {
-    const park = parkSwapWindow({ tasks, row, takeoverRow, range: args.parkRange, notBefore, edges, load, dayStart, busy: args.busy });
+    const park = parkSwapWindow({
+      tasks,
+      row,
+      takeoverRow,
+      range: args.parkRange,
+      notBefore,
+      edges,
+      load,
+      dayStart,
+      busy: args.busy,
+      nextTasks: args.nextTasks,
+    });
     if (park) windows.push(park);
   }
 
@@ -761,17 +774,39 @@ export function parkSwapWindow(args: {
   load: HourLoad[];
   dayStart: number;
   busy?: ReadonlyArray<[number, number]>;
+  /**
+   * 隔天的任務。換手時段可能過了午夜：別的運用隔天開頭就停進某個格位（例如 00:11 進 M1 等車），
+   * 只看當天的計畫會把那個格位當成空的。格位佔用與搶路都要連隔天一起看，不能把 00:00 當切點。
+   */
+  nextTasks?: readonly PlanTask[];
 }): SwapWindow | null {
-  const { tasks, row, takeoverRow, range, notBefore, edges, load, dayStart, busy = [] } = args;
-  const own = sortByDepart(tasks.filter((task) => task.timeline_row === row));
+  const { tasks, row, takeoverRow, range, notBefore, edges, load, dayStart, busy = [], nextTasks = [] } = args;
   const spare = sortByDepart(tasks.filter((task) => task.timeline_row === takeoverRow));
-  if (own.length === 0 || spare.length === 0) return null;
+  if (tasks.every((task) => task.timeline_row !== row) || spare.length === 0) return null;
+  /*
+   * 兩台車換手前在哪、在做什麼，要連隔天開頭一起看：換手時段過了午夜時，隔天開頭的卡在換手完成前
+   * 還是原本的車做（例如 00:04 開出 E1、00:11 進 M1 等車），只看當天會以為車整晚停在 E1。
+   */
+  const seen = new Set<string>();
+  const rowTasks = (wanted: number) =>
+    sortByDepart(
+      [...tasks, ...nextTasks].filter((task) => {
+        if (task.timeline_row !== wanted) return false;
+        const key = `${task.trip_code}@${task.depart_at}`;
+        if (seen.has(`${wanted}:${key}`)) return false;
+        seen.add(`${wanted}:${key}`);
+        return true;
+      }),
+    );
+  const own = rowTasks(row);
+  const spareAll = rowTasks(takeoverRow);
   // 載客會停的點是車站，不能拿來停放或當空格位
   const stations = new Set(tasks.filter((task) => task.kind === 'passenger').flatMap((task) => [task.origin, task.destination]));
   const slots = [...new Set(tasks.filter((task) => task.kind === 'maintenance').map((task) => task.origin))].filter(
     (name) => name && !stations.has(name),
   );
-  const occupied = slotOccupancy(tasks);
+  const allTasks = [...tasks, ...nextTasks];
+  const occupied = slotOccupancy(allTasks);
   const free = (slot: string, from: number, to: number) =>
     (occupied.get(slot) ?? []).every(([s, e]) => e + SHUNT_HEADWAY_MS <= from || s - SHUNT_HEADWAY_MS >= to);
   const ignoreRows = new Set([row, takeoverRow]);
@@ -779,7 +814,7 @@ export function parkSwapWindow(args: {
 
   for (let at = Math.max(range[0], notBefore); at <= range[1]; at += PARK_STEP_MS) {
     const a = positionIn(own, at);
-    const b = positionIn(spare, at);
+    const b = positionIn(spareAll, at);
     if (a.moving || b.moving || !a.location || !b.location) continue;
     const slot = a.location;
     const spareSlot = b.location;
@@ -802,16 +837,23 @@ export function parkSwapWindow(args: {
       const finalAt = outAt + legOut.ms + PARK_LEG_GAP_MS;
       const doneAt = finalAt + legFinal.ms;
       if (nextMove && nextMove.depart_at < doneAt + PARK_READY_MS) break;
+      // 接替車隔天開頭在對調完成前還有真的移動：它得先去做那一趟，換不了
+      if (spareAll.some((task) => task.depart_at >= at && task.depart_at < doneAt + PARK_READY_MS && isRealMove(task))) break;
       if (busy.some(([s, e]) => inAt < e && s < doneAt + ROTATION_RESOURCE_BUFFER_MS)) break;
       if (!free(tempSlot, inAt, doneAt)) continue;
-      const cancelled = own.filter((task) => taskEnd(task) > at);
-      const ignore = new Set([...cancelled, ...spare.filter((task) => taskEnd(task) > at)].map((task) => task.order_id));
+      // 一張卡只由一台車做：被換車手上正在做的卡（例如跨夜充電）做到它開去對調時提早結束，不取消；
+      // 只有對調期間才要開始的卡（被換車已經不在原位，做不了）才取消
+      const cancelled = own.filter((task) => task.depart_at >= at && task.depart_at < doneAt);
+      const ending = own.filter((task) => task.depart_at < at && taskEnd(task) > at);
+      const ignore = new Set(
+        [...ending, ...cancelled, ...spareAll.filter((task) => taskEnd(task) > at)].map((task) => task.order_id),
+      );
       const clash =
-        shuntConflict({ tasks, ignoreRows, ignore, hops: legIn.hops, departAt: inAt }) ??
-        shuntConflict({ tasks, ignoreRows, ignore, hops: legOut.hops, departAt: outAt }) ??
-        shuntConflict({ tasks, ignoreRows, ignore, hops: legFinal.hops, departAt: finalAt });
+        shuntConflict({ tasks: allTasks, ignoreRows, ignore, hops: legIn.hops, departAt: inAt }) ??
+        shuntConflict({ tasks: allTasks, ignoreRows, ignore, hops: legOut.hops, departAt: outAt }) ??
+        shuntConflict({ tasks: allTasks, ignoreRows, ignore, hops: legFinal.hops, departAt: finalAt });
       if (clash) continue;
-      const holding = cancelled[0] ?? own.at(-1)!;
+      const holding = ending.at(-1) ?? cancelled[0] ?? own.filter((task) => task.depart_at <= at).at(-1) ?? own[0];
       return {
         id: holding.trip_code,
         type: 'yard',
@@ -1189,8 +1231,10 @@ export function buildDailyReport(args: {
   notBefore: number;
   /** 已確認、略過或完成的項目：這些車今天不再排，時間也不重疊 */
   keep?: readonly { order: ShuntOrder; status: string }[];
+  /** 隔天的任務（換手時段過了午夜時，停放對調找空格位要一起看） */
+  nextTasks?: readonly PlanTask[];
 }): DailyReport {
-  const { tasks, cars, rules, now, dayStart, notBefore, keep = [] } = args;
+  const { tasks, cars, rules, now, dayStart, notBefore, keep = [], nextTasks } = args;
   const kept = keep.filter((item) => item.status !== 'pending');
   const used = new Set(kept.flatMap((item) => [item.order.outgoing, item.order.incoming]));
   const spans = kept.filter((item) => item.status !== 'skipped').map((item) => orderSpan(item.order));
@@ -1215,6 +1259,7 @@ export function buildDailyReport(args: {
         allowDepart: (at) => inTimeRange(at, rules.windowStart, rules.windowEnd),
         parkRange: ruleRange(rules, dayStart),
         busy: spans,
+        nextTasks,
       }).filter(
         (window) =>
           window.endOfDay &&

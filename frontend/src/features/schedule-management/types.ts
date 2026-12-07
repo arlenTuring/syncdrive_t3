@@ -4,6 +4,7 @@ export type ShellView =
   | "degraded-operation"
   | "dispatch-scheduling"
   | "vehicle-rotation"
+  | "vehicle-run-schedule"
   | "scheduled-orders"
   | "order-records"
   | "psd-control"
@@ -74,6 +75,12 @@ export const OPERATIONS_NAV_ITEMS: ShellNavItem[] = [
   {
     id: "vehicle-rotation",
     label: "nav.items.vehicle-rotation",
+    enabled: true,
+    requiredPermission: "operations.dispatch.view",
+  },
+  {
+    id: "vehicle-run-schedule",
+    label: "nav.items.vehicle-run-schedule",
     enabled: true,
     requiredPermission: "operations.dispatch.view",
   },

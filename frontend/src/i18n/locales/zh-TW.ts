@@ -53,6 +53,7 @@ const zhTW = {
       "degraded-operation": "降級運轉管理",
       "dispatch-scheduling": "派遣調度管理",
       "vehicle-rotation": "車輛輪替管理",
+      "vehicle-run-schedule": "車輛運行班表",
       "scheduled-orders": "排程訂單管理",
       "psd-control": "車門月台控制",
       map: "圖資資料管理",

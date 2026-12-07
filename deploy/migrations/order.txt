@@ -33,3 +33,4 @@ backend/src/database/migrations/20261103-vehicle-rotation.sql
 backend/src/database/migrations/20261106-event-type-definitions.sql
 backend/src/database/migrations/20261107-vehicle-rotation-recovery.sql
 backend/src/database/migrations/20261109-vendor-role-monitor-only.sql
+backend/src/database/migrations/20261206-vehicle-run-schedule.sql

@@ -23,6 +23,7 @@ import {
   planYardMoves,
   planStationHolds,
   planYardTasks,
+  vehicleForRow,
   type PlannedDispatch,
 } from './dispatch.plan';
 import { extractYardMoves } from './dispatch.yard-moves';
@@ -45,7 +46,7 @@ import {
 } from '../operating-day/operating-day';
 import { ScheduledOrderService } from '../order/scheduled-order.service';
 import { RotationOverlayStore } from './rotation-overlay.store';
-import { applyRotationOverlay, fleetAfterRotations } from './rotation.overlay';
+import { applyRotationOverlay, assignByHandover, fleetAfterRotations } from './rotation.overlay';
 
 type ShiftSource = Awaited<ReturnType<OperationShiftService['getShiftTrips']>>;
 
@@ -199,9 +200,11 @@ export class DispatchEngineService implements OnModuleInit, OnModuleDestroy {
   /**
    * 某營運日採用的班表內容與車隊：時間線第 N 列由車隊第 N 台擔任（跟下單同一套，見 vehicleForRow）。
    * 營運分佈用它看「此刻在計畫上做什麼」（例如月台上等下一班，那種等待不會產生訂單）。
+   * `at` 是要看的時刻：生效日換手完成之前還是原本的順序（見 fleetAfterRotations）。
    */
   async dailyPlanTimeline(
     day: string,
+    at?: number,
   ): Promise<{
     shiftId: string;
     body: Record<string, unknown>;
@@ -219,6 +222,7 @@ export class DispatchEngineService implements OnModuleInit, OnModuleDestroy {
         await this.loadFleet(),
         await this.rotationOverlays.overlaysUntil(day),
         day,
+        at,
       ),
     };
   }
@@ -490,6 +494,29 @@ export class DispatchEngineService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
+   * 某營運日真的會下的單（含輪替的取消、接替與對調），跟 tick 發單用同一套展開。
+   * 純讀取：不建立採用紀錄。車輛運行班表用它看前後幾天；過去的日子要給 allowAuto=false，
+   * 沒有採用紀錄就是沒有（跟 previousDayTail 一樣，不拿現在的班表回填）。
+   */
+  async planForDay(
+    day: string,
+    options: { allowAuto?: boolean } = {},
+  ): Promise<{ shiftId: string; shiftName: string; planned: PlannedDispatch[] } | null> {
+    const reference = operatingDayReference(day);
+    if (reference == null) throw new Error(`營運日格式不對：${day}`);
+    const resolved = await this.resolveDailySource(day, { allowAuto: options.allowAuto ?? true });
+    if (!resolved) return null;
+    const source = await resolved.load();
+    const plan = await this.buildPlan(source, reference);
+    return { shiftId: plan.shiftId, shiftName: plan.shiftName, planned: plan.planned };
+  }
+
+  /** 營運中的車（車號排序）：時間線第 N 列由第 N 台擔任之前的原始順序 */
+  async activeFleet(): Promise<string[]> {
+    return this.loadFleet();
+  }
+
+  /**
    * 輪替監看直接下的單：重發的調車、中止時補發被換車的任務、接替車開回格位。
    * 這些單依現場狀況產生，不在每日計畫裡，訂單欄位跟計畫裡的單一樣。
    */
@@ -532,7 +559,9 @@ export class DispatchEngineService implements OnModuleInit, OnModuleDestroy {
   }> {
     const day = operatingDayOf(localMidnight(reference));
     const overlays = await this.rotationOverlays.overlaysUntil(day);
-    const fleet = fleetAfterRotations(await this.loadFleet(), overlays, day);
+    const baseFleet = await this.loadFleet();
+    // 先用換手完成後的順序展開，最後再把換手完成前開始的任務改回原本的車（見 assignByHandover）
+    const fleet = fleetAfterRotations(baseFleet, overlays, day);
     const taskTypes = dispatchConfig.taskTypes;
 
     // 空車移動要走 extractYardMoves，不能讓它再從班次展開結果進來一次。
@@ -605,10 +634,12 @@ export class DispatchEngineService implements OnModuleInit, OnModuleDestroy {
       });
     }
 
+    // 對調看換手完成的時刻，不看生效日 00:00：換手落在午夜之後，生效日開頭的任務還是原本的車做
+    const assigned = assignByHandover(planned, baseFleet, overlays, day, vehicleForRow);
     const withRotation =
       options.rotationOverlay === false
-        ? planned
-        : applyRotationOverlay(planned, overlays, day);
+        ? assigned
+        : applyRotationOverlay(assigned, overlays, day);
     const unique = dropDuplicateOrderIds(withRotation);
     skipped.push(...unique.skipped);
 

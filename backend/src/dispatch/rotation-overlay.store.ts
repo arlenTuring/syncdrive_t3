@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
-import type { RotationOverlay } from './rotation.overlay';
+import { handoverDoneAt, type RotationOverlay } from './rotation.overlay';
 
 const NEVER = '9999-12-31';
 
@@ -22,8 +22,10 @@ export class RotationOverlayStore {
       incoming: string;
       shunts: RotationOverlay['shunts'];
       cancelled_order_ids: string[];
+      changes: Array<{ kind: string; at: number; durationMs?: number }> | null;
     }> = await this.dataSource.query(
-      `SELECT status, operating_day, effective_day, outgoing, incoming, shunts, cancelled_order_ids
+      `SELECT status, operating_day, effective_day, outgoing, incoming, shunts, cancelled_order_ids,
+              shunt_order->'changes' AS changes
        FROM vehicle_rotation_items
        WHERE status IN ('confirmed', 'done', 'aborted') AND operating_day <= $1
        ORDER BY confirmed_at ASC, created_at ASC`,
@@ -37,16 +39,19 @@ export class RotationOverlayStore {
           effectiveDay: NEVER,
           outgoing: row.outgoing,
           incoming: row.incoming,
+          handoverAt: null,
           shunts: [],
           cancelledOrderIds: row.cancelled_order_ids,
         };
       }
       // 計畫裡只放第一段接替調車；回場要等接替車到位，由輪替監看依現場狀況下單
+      // 對調從調車單上換手完成的時刻起算（排定的時刻，不隨現場重發移動，計畫才不會一直變）
       return {
         operatingDay: row.operating_day,
         effectiveDay: row.effective_day,
         outgoing: row.outgoing,
         incoming: row.incoming,
+        handoverAt: handoverDoneAt(row.changes),
         shunts: row.shunts.slice(0, 1),
         cancelledOrderIds: row.cancelled_order_ids,
       };

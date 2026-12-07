@@ -60,6 +60,7 @@ const enUS: DeepStringify<typeof zhTW> = {
       "degraded-operation": "Degraded Operation",
       "dispatch-scheduling": "Dispatch Scheduling",
       "vehicle-rotation": "Vehicle Rotation",
+      "vehicle-run-schedule": "Vehicle Run Schedule",
       "scheduled-orders": "Scheduled Orders",
       "psd-control": "Door / PSD Control",
       map: "Map Data Management",

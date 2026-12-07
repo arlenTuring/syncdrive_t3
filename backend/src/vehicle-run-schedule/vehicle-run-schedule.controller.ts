@@ -1,0 +1,57 @@
+import { Body, Controller, Get, Post, Put, Query, Req } from '@nestjs/common';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { type AuthenticatedRequest, RequirePermission } from '../access-control/access.guard';
+import { AuditAction } from '../audit/audit-action.decorator';
+import { VehicleRunScheduleService } from './vehicle-run-schedule.service';
+
+const actor = (request: AuthenticatedRequest) => request.authUser?.display_name ?? request.authUser?.id ?? '系統';
+
+@ApiTags('車輛運行班表')
+@Controller('syncdrive-api/vehicle-run-schedule')
+@RequirePermission('operations.dispatch.view')
+export class VehicleRunScheduleController {
+  constructor(private readonly service: VehicleRunScheduleService) {}
+
+  @Get()
+  @ApiOperation({
+    summary: '車輛運行班表',
+    description: '不帶 id 是此刻在用的那一張。卡片已對上現行計畫與現場訂單：flags 標出計畫變更與執行偏差。',
+  })
+  view(@Query('id') id?: string) {
+    return this.service.view(id || undefined);
+  }
+
+  @Get('versions')
+  @ApiOperation({ summary: '產出過的班表（新的在前）' })
+  versions() {
+    return this.service.versions();
+  }
+
+  @Get('logs')
+  @ApiOperation({ summary: '更新紀錄：產出、設定變更、計畫變更、執行偏差' })
+  logs(@Query('limit') limit?: string, @Query('kind') kind?: string) {
+    return this.service.logs(Number(limit) || 200, kind);
+  }
+
+  @Get('settings')
+  @ApiOperation({ summary: '產出時間與涵蓋範圍' })
+  settings() {
+    return this.service.settings();
+  }
+
+  @AuditAction('VEHICLE_RUN_SCHEDULE_SETTINGS')
+  @Put('settings')
+  @RequirePermission('operations.dispatch.edit')
+  @ApiOperation({ summary: '儲存產出時間與涵蓋範圍', description: '下一次產出起生效，已產出的班表不變。' })
+  saveSettings(@Body() body: unknown, @Req() request: AuthenticatedRequest) {
+    return this.service.saveSettings(body, actor(request));
+  }
+
+  @AuditAction('VEHICLE_RUN_SCHEDULE_GENERATE')
+  @Post('generate')
+  @RequirePermission('operations.dispatch.edit')
+  @ApiOperation({ summary: '立刻產生', description: '過了今天的產出時刻就產生明天那張，還沒到就重產今天那張。' })
+  generate(@Req() request: AuthenticatedRequest) {
+    return this.service.generateNow(actor(request));
+  }
+}

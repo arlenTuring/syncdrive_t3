@@ -13,6 +13,7 @@ import { monitorEventLoopDelay, type IntervalHistogram } from 'perf_hooks';
 import { DataSource } from 'typeorm';
 import { DispatchEngineService } from '../dispatch/dispatch-engine.service';
 import { buildOrderId, type DispatchPoint, type PlannedDispatch } from '../dispatch/dispatch.plan';
+import { handoverDoneAt } from '../dispatch/rotation.overlay';
 import { OperatingClockService } from '../operating-day/operating-clock.service';
 import { OrderService } from '../order/order.service';
 import {
@@ -164,101 +165,76 @@ function shuntDispatch(args: {
 }
 
 /**
- * 班表是 24 小時循環：下一營運日備用列 00:00 就有任務，被換車那時可能還在做尾段、還沒回到格位。
- * 開頭的場內任務（待命、保養）取消就好，車回到格位本來就是停著；移動或載客不能取消，當天就不換。
- */
-function nextDayConflicts(
-  nextPlanned: readonly PlannedDispatch[],
-  order: ShuntOrder,
-  back: PlannedDispatch,
-  planned: readonly PlannedDispatch[],
-): { cancelled: string[]; blocking: string | null; tasks: PlannedDispatch[] } {
-  const spareRow = planned.find((item) => item.vehicleCode === order.incoming)?.timelineRow;
-  const early = nextPlanned.filter((item) => item.timelineRow === spareRow && item.departAt < back.arriveAt);
-  const blocking = early.find((item) => item.kind !== 'maintenance');
-  const tasks = early.filter((item) => item.kind === 'maintenance');
-  return {
-    cancelled: tasks.map((item) => item.orderId),
-    blocking: blocking?.tripCode ?? null,
-    tasks,
-  };
-}
-
-/**
- * 接替車那一列當天、接替車動身之後的任務。輪替隔天才生效，這些單照計畫還是派給接替車，
- * 但它已經開去別列的位置：場內整備、0 秒占位要取消（停在原格的整備改由回來的被換車接），
- * 真的移動或載客就不能換（報告階段已避開，這裡再擋一次）。
- * 動身時還在做的整備由 releaseIncoming 結束，不算在取消清單，但一樣交給回來的被換車。
- */
-function sameDaySpareTasks(
-  planned: readonly PlannedDispatch[],
-  order: ShuntOrder,
-  inLeg: PlannedDispatch,
-  back: PlannedDispatch,
-): { cancelled: string[]; blocking: string | null; tasks: PlannedDispatch[] } {
-  const spareRow = planned.find((item) => item.vehicleCode === order.incoming)?.timelineRow;
-  const rowTasks = planned.filter(
-    (item) => item.timelineRow === spareRow && !/^RT\d/.test(item.tripCode) && item.arriveAt > inLeg.departAt,
-  );
-  const later = rowTasks.filter((item) => item.departAt >= inLeg.departAt);
-  const blocking = later.find((item) => item.kind !== 'maintenance' && item.origin?.name !== item.destination?.name);
-  return {
-    cancelled: later.map((item) => item.orderId),
-    blocking: blocking?.tripCode ?? null,
-    tasks: rowTasks.filter((item) => item.kind === 'maintenance' && item.arriveAt > back.arriveAt),
-  };
-}
-
-/**
- * 被換車那一列取消掉、在接手位置上的整備（收班進場：進場後那一格的充電、待命），
- * 改發給到位的接替車（role 'stay'），從到位起做到原本的結束時刻。不改派的話接替車停在那一格
- * 手上沒有單，主系統不知道那一格有車，充電也沒做。
- */
-function stayLegsFor(order: ShuntOrder, inLeg: PlannedDispatch, planned: readonly PlannedDispatch[], day: string): ShuntLeg[] {
-  const cancelled = new Set(order.window.cancelled.map((task) => task.order_id));
-  const stays: ShuntLeg[] = planned
-    .filter(
-      (task) =>
-        cancelled.has(task.orderId) &&
-        task.kind === 'maintenance' &&
-        task.origin?.name === order.window.meetAt &&
-        task.arriveAt > inLeg.arriveAt,
-    )
-    .map((task) => {
-      const departAt = Math.max(task.departAt, inLeg.arriveAt);
-      return {
-        ...task,
-        orderId: `${task.orderId}-ST`,
-        vehicleCode: order.incoming,
-        departAt,
-        origin: task.origin && { ...task.origin, departAt },
-        role: 'stay' as const,
-        phase: 'hold' as const,
-        attempt: 1,
-        planDay: day,
-        planDepartAt: task.departAt,
-      };
-    });
-  const wait = waitLegFor(order, inLeg, stays, day);
-  return wait ? [wait, ...stays] : stays;
-}
-
-/**
- * 接替車到位之後、接手的第一張單開始之前，車停在那裡等：也要有一張暫停單。
+ * 換手前後的卡怎麼處理。原則：一張卡從頭到尾由一台車做，不拆給兩台車；輪替只加自己的卡（調車、停放等下一張），
+ * 目的寫清楚。卡歸誰看它開始的時刻：換手完成（handoverAt）之前是原本的車、之後是對調後的車（見
+ * dispatch/rotation.overlay 的 assignByHandover），不看 00:00，換手當天與生效日都一樣。
  *
- * 2026-11-29 PMS09 23:56:10 到 M2，接手的第一張單 00:06:10 才開始，中間 10 分鐘手上沒有單。M2 格位
- * 壓在 T3 整備路口的閉塞區間上，沒有單的車被當成佔著區間，T11 一直紅燈，PMS07、PMS06、PMS01、
- * PMS04 排在後面等了 331 秒。每張卡都要是訂單：等的這段也發成暫停單，從到位起到接手開始。
+ * - 換手前就開始、換手時還沒結束的卡：照計畫由原本的車做；那台車要開去做輪替調車時，監看收掉它手上的單
+ *   （卡提早結束，剩下的時間沒有別台車接著做）。
+ * - 車已經動身去做輪替、換手還沒完成時才開始的卡：那台車不在原位，做不了。停著的卡（待命、暫停；接替運用
+ *   的整備也算）取消；要開動的卡就是時間排不下，今天不換。
+ *   被換車從「離開」那段出發起算，接替車從「進場」那段出發起算。
+ * - 換手完成之後才開始的卡：整張由對調後的車做，不用改。
+ *
+ * 兩個運用的卡都要看：被換車那條（ownRow）與接替運用（spareRow），換手當天與隔天的計畫一起看。
  */
-export function waitLegFor(order: ShuntOrder, inLeg: PlannedDispatch, stays: readonly ShuntLeg[], day: string): ShuntLeg | null {
-  const window = order.window;
-  const takeoverAt = window.endOfDay ? window.next.arrive_at ?? window.next.depart_at : window.next.depart_at;
-  const until = Math.min(takeoverAt, ...stays.map((leg) => leg.departAt));
-  const departAt = inLeg.arriveAt;
-  if (!(until - departAt >= 10_000) || !inLeg.destination) return null;
-  const point = { ...inLeg.destination };
+export function handoverCards(args: {
+  planned: readonly PlannedDispatch[];
+  nextPlanned: readonly PlannedDispatch[];
+  order: ShuntOrder;
+  spareRow: number | undefined;
+  /** 被換車開始做輪替調車的時刻（「離開」那段出發） */
+  outgoingFrom: number;
+  /** 接替車開始做輪替調車的時刻（「進場」那段出發） */
+  incomingFrom: number;
+  handoverAt: number;
+}): { blocking: string | null; cancelled: string[]; ownNext: PlannedDispatch | null; spareNext: PlannedDispatch | null } {
+  const { order, spareRow, outgoingFrom, incomingFrom, handoverAt } = args;
+  const row = order.window.row;
+  // 輪替原本就要取代的那幾張（例如收班進場那一趟，改成開去接替車的格位）
+  const replaced = new Set(order.window.cancelled.map((task) => task.order_id));
+  const cards = [...args.planned, ...args.nextPlanned]
+    .filter((item) => !/^RT\d/.test(item.tripCode))
+    .sort((a, b) => a.departAt - b.departAt);
+  const stationary = (item: PlannedDispatch) => item.origin?.name === item.destination?.name;
+  const cancelled: string[] = [];
+  let blocking: string | null = null;
+  for (const item of cards) {
+    if (item.timelineRow === row && item.departAt >= outgoingFrom && item.departAt < handoverAt) {
+      if (replaced.has(item.orderId) || stationary(item)) cancelled.push(item.orderId);
+      else blocking ??= `第 ${row} 運用的 ${item.tripCode} 在對調完成前就要開始`;
+    } else if (spareRow != null && item.timelineRow === spareRow && item.departAt >= incomingFrom && item.departAt < handoverAt) {
+      if (item.kind === 'maintenance' || stationary(item)) cancelled.push(item.orderId);
+      else blocking ??= `${item.tripCode} 在回到格位之前就要開始`;
+    }
+  }
+  const nextOf = (target: number | undefined) =>
+    target == null ? null : cards.find((item) => item.timelineRow === target && item.departAt >= handoverAt) ?? null;
+  return { blocking, cancelled, ownNext: nextOf(row), spareNext: nextOf(spareRow) };
+}
+
+/**
+ * 輪替調車做完、到下一張卡開始之前，車停在那裡等：發一張輪替自己的暫停卡（目的：停放等下一張卡），
+ * 不拿別的卡的剩餘時間來用。每張卡都要是訂單：停著沒有單的車，主系統不知道那一格有車
+ * （2026-11-29 PMS09 在 M2 沒單 10 分鐘，T11 紅燈卡 331 秒；2026-11-22 模擬器重開把沒單的 PMS02 亂放）。
+ *
+ * role：接替車的用 stay（最後一段到位後發），被換車的用 rest（「離開」那段完成後發）。
+ * until 是那台車下一張卡開始的時刻（生效日沒有下一張卡就到生效日結束）；停不到 10 秒就不發。
+ */
+export function holdLeg(args: {
+  after: PlannedDispatch;
+  vehicleCode: string;
+  row: number;
+  until: number | null;
+  day: string;
+  role: 'stay' | 'rest';
+}): ShuntLeg | null {
+  const { after, vehicleCode, row, until, day, role } = args;
+  const departAt = after.arriveAt;
+  if (until == null || !(until - departAt >= 10_000) || !after.destination) return null;
+  const point = { ...after.destination };
   const atStation = point.kind === 'station';
-  const tripCode = `${inLeg.tripCode.replace(/A$/, '')}W`;
+  const tripCode = `${after.tripCode.replace(/[A-C]\d*$/, '')}${role === 'stay' ? 'W' : 'X'}`;
   return {
     kind: 'maintenance',
     maintenance: atStation
@@ -267,12 +243,12 @@ export function waitLegFor(order: ShuntOrder, inLeg: PlannedDispatch, stays: rea
     orderId: buildOrderId(tripCode, departAt),
     tripCode,
     planBlockId: null,
-    vehicleCode: order.incoming,
-    timelineRow: inLeg.timelineRow,
+    vehicleCode,
+    timelineRow: row,
     taskType: atStation ? 'idle' : 'maintenance',
-    cardLabel: `暫停 ${point.name}`,
+    cardLabel: `輪替停放 ${point.name}`,
     routeCode: null,
-    routeName: `暫停 ${point.name}`,
+    routeName: `輪替停放 ${point.name}`,
     transitionPurpose: 'hold',
     servicePurpose: null,
     transitionFacility: point.name,
@@ -282,7 +258,7 @@ export function waitLegFor(order: ShuntOrder, inLeg: PlannedDispatch, stays: rea
     origin: { ...point, arriveAt: null, departAt },
     destination: { ...point, arriveAt: until, departAt: null },
     stations: [],
-    role: 'stay',
+    role,
     phase: 'hold',
     attempt: 1,
     planDay: day,
@@ -291,39 +267,58 @@ export function waitLegFor(order: ShuntOrder, inLeg: PlannedDispatch, stays: rea
 }
 
 /**
- * 取消掉的備用列場內任務，改發給回到格位的被換車（role 'rest'）。
- *
- * 只取消不改派的話，被換車回到格位後手上一張單都沒有：主系統不知道那一格停著車，模擬器重開也只能把它當
- * 待命車隨便放。2026-11-22 PMS02 被換下、00:26 回到 M4，備用列整天的待命 M100000 被取消後沒有人接，
- * 22:13 模擬器重開把 PMS02 放進 E4，連鎖到 00:01 兩車在充電洗車入口對頂卡死。
- * 同一格、而且原任務在被換車回來之後還沒結束的才改派；時間從回到格位起、到原本的結束時刻，等回場調車完成才發。
- */
-function restLegsFor(tasks: readonly PlannedDispatch[], order: ShuntOrder, back: PlannedDispatch, day: string): ShuntLeg[] {
-  return tasks
-    .filter((task) => task.arriveAt > back.arriveAt && task.origin?.name != null && task.origin.name === back.destination?.name)
-    .map((task) => ({
-      ...task,
-      orderId: `${task.orderId}-RS`,
-      vehicleCode: order.outgoing,
-      departAt: back.arriveAt,
-      origin: task.origin && { ...task.origin, departAt: back.arriveAt },
-      role: 'rest' as const,
-      phase: 'hold' as const,
-      attempt: 1,
-      planDay: day,
-      planDepartAt: task.departAt,
-    }));
-}
-
-/**
  * 停放對調的三段調車（見 rotation.model 的 parkSwapWindow）：
  * 接替車 → 空格位（在計畫裡，由派遣照時間發）、被換車 → 接替車的格位（接替車到空格位後由監看發）、
  * 接替車 → 被換車的格位（被換車停進去後由監看發）。
  */
+/**
+ * 車在當天結束時擔任哪一列：看它最後一張卡，不看第一張。前一天的輪替換手落在午夜之後時，
+ * 那台車當天開頭還在原本那一列（例如備用列的待命），換手之後才是新的一列；輪替在收班後做，要看後者。
+ * （2026-12-06 第 2 輪：PMS05 前一晚剛換上第 4 運用，被當成還在第 9 運用的備用車，PMS11 開去 M3 撞上停在那裡的 PMS04）
+ */
+export function rowAtDayEnd(planned: readonly PlannedDispatch[], vehicleCode: string): number | undefined {
+  let last: PlannedDispatch | undefined;
+  for (const item of planned) {
+    if (item.vehicleCode !== vehicleCode || /^RT\d/.test(item.tripCode)) continue;
+    if (!last || item.departAt >= last.departAt) last = item;
+  }
+  return last?.timelineRow;
+}
+
+/**
+ * 每台車當天結束時擔任哪一列：看它當天最後一張卡；有沒有載客只看那一列。
+ * 一列到當天結束只有一台車：前一天的輪替換手在生效日凌晨完成時，被換車只做了那一列開頭幾張卡，
+ * 之後整列是接替車的。兩台車最後一張卡落在同一列時，最後做的那台才是這一列的車，
+ * 被換車當天已經不擔任任何列，不能再當成那一列的車去換
+ * （2026-12-07 第 4 輪：PMS02 只做了第 3 列 00:11 以前的卡，被當成第 3 列換下，接替車開去 E1 撞上 PMS01）。
+ */
+export function rowsAtDayEnd(tasks: readonly PlanTask[]): Map<string, { row: number; passenger: boolean }> {
+  const lastOf = new Map<string, PlanTask>();
+  for (const task of tasks) {
+    if (!task.vehicle_code) continue;
+    const last = lastOf.get(task.vehicle_code);
+    if (!last || task.depart_at >= last.depart_at) lastOf.set(task.vehicle_code, task);
+  }
+  const holder = new Map<number, PlanTask>();
+  for (const last of lastOf.values()) {
+    const current = holder.get(last.timeline_row);
+    if (!current || last.depart_at > current.depart_at) holder.set(last.timeline_row, last);
+  }
+  const rowOf = new Map<string, { row: number; passenger: boolean }>();
+  for (const [code, last] of lastOf) {
+    if (holder.get(last.timeline_row)?.vehicle_code !== code) continue;
+    rowOf.set(code, {
+      row: last.timeline_row,
+      passenger: tasks.some((task) => task.vehicle_code === code && task.timeline_row === last.timeline_row && task.kind === 'passenger'),
+    });
+  }
+  return rowOf;
+}
+
 function parkShunts(day: string, order: ShuntOrder, planned: readonly PlannedDispatch[]): ShuntLeg[] {
   const park = order.window.park!;
   const row = order.window.row;
-  const incomingRow = planned.find((item) => item.vehicleCode === order.incoming)?.timelineRow ?? row;
+  const incomingRow = rowAtDayEnd(planned, order.incoming) ?? row;
   const [legIn, legOut, legFinal] = park.legs;
   const leg = (side: 'A' | 'B' | 'C', part: typeof legIn, vehicleCode: string, legRow: number, label: string) =>
     shuntDispatch({
@@ -335,40 +330,6 @@ function parkShunts(day: string, order: ShuntOrder, planned: readonly PlannedDis
     { ...leg('B', legOut, order.outgoing, row, '輪替回場'), role: 'out', phase: 'hold', attempt: 1 },
     { ...leg('C', legFinal, order.incoming, row, '輪替接替'), role: 'final', phase: 'hold', attempt: 1 },
   ];
-}
-
-/**
- * 停放對調：被換車那條運用從對調開始的任務（停著的那一段、之後當天的移動與載客）全部改由接替車做。
- * 接替車停進格位後才發；那時還沒結束的才發，正在進行的那段從到位起做到原本的結束時刻。
- */
-function parkStayLegs(order: ShuntOrder, finalLeg: PlannedDispatch, planned: readonly PlannedDispatch[], day: string): ShuntLeg[] {
-  const cancelled = new Set(order.window.cancelled.map((task) => task.order_id));
-  return planned
-    .filter((task) => cancelled.has(task.orderId) && task.arriveAt > finalLeg.arriveAt)
-    .sort((a, b) => a.departAt - b.departAt)
-    .map((task) => {
-      const departAt = Math.max(task.departAt, finalLeg.arriveAt);
-      return {
-        ...task,
-        orderId: `${task.orderId}-ST`,
-        vehicleCode: order.incoming,
-        departAt,
-        origin: task.origin && { ...task.origin, departAt },
-        role: 'stay' as const,
-        phase: 'hold' as const,
-        attempt: 1,
-        planDay: day,
-        planDepartAt: task.departAt,
-      };
-    });
-}
-
-/** 被換車那條運用隔天開頭有沒有在對調完成前就要動的任務（生效日起整列換人，車還沒到位） */
-function nextDayRowConflict(nextPlanned: readonly PlannedDispatch[], row: number, finalLeg: PlannedDispatch): string | null {
-  const early = nextPlanned.find(
-    (item) => item.timelineRow === row && item.departAt < finalLeg.arriveAt && item.origin?.name !== item.destination?.name,
-  );
-  return early?.tripCode ?? null;
 }
 
 function retimed(leg: PlannedDispatch, departAt: number): Pick<PlannedDispatch, 'departAt' | 'arriveAt' | 'origin' | 'destination'> {
@@ -539,8 +500,20 @@ export class VehicleRotationService implements OnModuleInit, OnModuleDestroy {
     return plan;
   }
 
+  /** 實際會發的單（含輪替）：只給承接判定用，產報告用的是沒套輪替的 planFor */
+  private issuedPlanCache = new Map<string, { at: number; plan: { planned: PlannedDispatch[] } | null }>();
+
+  private async issuedPlanFor(day: string): Promise<{ planned: PlannedDispatch[] } | null> {
+    const cached = this.issuedPlanCache.get(day);
+    if (cached && Date.now() - cached.at < PLAN_CACHE_MS) return cached.plan;
+    const plan = await this.engine.planForDay(day, { allowAuto: true });
+    this.issuedPlanCache.set(day, { at: Date.now(), plan });
+    return plan;
+  }
+
   private invalidatePlans(): void {
     this.planCache.clear();
+    this.issuedPlanCache.clear();
   }
 
   async rules(): Promise<{ rules: RotationRules; deployedAt: number | null }> {
@@ -642,13 +615,7 @@ export class VehicleRotationService implements OnModuleInit, OnModuleDestroy {
       // 只看今天以前的換下紀錄：別的時鐘（測試用的模擬日期）留下的未來日期，不能讓每台車永遠都算「今天剛換下」
       [this.day()],
     );
-    const rowOf = new Map<string, { row: number; passenger: boolean }>();
-    for (const task of tasks) {
-      if (!task.vehicle_code) continue;
-      const entry = rowOf.get(task.vehicle_code) ?? { row: task.timeline_row, passenger: false };
-      entry.passenger ||= task.kind === 'passenger';
-      rowOf.set(task.vehicle_code, entry);
-    }
+    const rowOf = rowsAtDayEnd(tasks);
     return rows.flatMap((row) => {
       const code = row.vehicle_code!;
       const position = rowOf.get(code);
@@ -713,6 +680,7 @@ export class VehicleRotationService implements OnModuleInit, OnModuleDestroy {
       // 時段中途重產：換車動作不能排在已經過去的時間
       notBefore: this.now() + GENERATE_LEAD_MS,
       keep,
+      nextTasks: (nextPlan?.planned ?? []).map(toPlanTask),
     });
 
     await this.dataSource.transaction(async (manager) => {
@@ -720,28 +688,44 @@ export class VehicleRotationService implements OnModuleInit, OnModuleDestroy {
       const now = Date.now();
       for (const order of report.orders) {
         const shunts = this.shuntsFor(day, order, plan.planned);
-        const todaySpare = sameDaySpareTasks(plan.planned, order, shunts[0], shunts[1]);
-        if (todaySpare.blocking) {
-          report.blocked.push({ code: order.outgoing, reason: `接替車那個運用今天還有 ${todaySpare.blocking}，今天不換` });
+        // 卡歸誰看開始時刻：換手完成之前原本的車、之後對調後的車（換手當天也一樣，不看 00:00）
+        const park = Boolean(order.window.park);
+        const handoverAt = handoverDoneAt(order.changes) ?? Math.max(...shunts.map((leg) => leg.arriveAt));
+        const spareRow = rowAtDayEnd(plan.planned, order.incoming);
+        const cards = handoverCards({
+          planned: plan.planned,
+          nextPlanned: nextPlan?.planned ?? [],
+          order,
+          spareRow,
+          outgoingFrom: shunts[1].departAt,
+          incomingFrom: shunts[0].departAt,
+          handoverAt,
+        });
+        if (cards.blocking) {
+          report.blocked.push({ code: order.outgoing, reason: `${cards.blocking}，今天不換` });
           continue;
         }
-        const spareTasks = nextDayConflicts(nextPlan?.planned ?? [], order, shunts[1], plan.planned);
-        if (spareTasks.blocking) {
-          report.blocked.push({ code: order.outgoing, reason: `${spareTasks.blocking} 在回到格位之前就要開始，今天不換` });
-          continue;
-        }
-        if (order.window.park) {
-          const late = nextDayRowConflict(nextPlan?.planned ?? [], order.window.row, shunts[2]);
-          if (late) {
-            report.blocked.push({ code: order.outgoing, reason: `第 ${order.window.row} 運用隔天的 ${late} 在對調完成前就要開始，今天不換` });
-            continue;
-          }
-          shunts.push(...parkStayLegs(order, shunts[2], plan.planned, day));
-        } else {
-          shunts.push(...stayLegsFor(order, shunts[0], plan.planned, day));
-        }
-        shunts.push(...restLegsFor(todaySpare.tasks, order, shunts[1], day));
-        shunts.push(...restLegsFor(spareTasks.tasks, order, shunts[1], nextDay(day)));
+        // 調車做完到下一張卡之間，兩台車各發一張輪替自己的停放卡。生效日都沒有下一張卡（例如備用運用
+        // 整天待命，那張卡換手前就開始、是接替車的）：停到生效日結束，隔天的卡接著做，車不會沒單停著
+        const horizon = operatingDayStart(nextDay(nextDay(day))) ?? null;
+        const stay = holdLeg({
+          after: park ? shunts[2] : shunts[0],
+          vehicleCode: order.incoming,
+          row: order.window.row,
+          until: cards.ownNext?.departAt ?? horizon,
+          day,
+          role: 'stay',
+        });
+        const rest = holdLeg({
+          after: shunts[1],
+          vehicleCode: order.outgoing,
+          row: spareRow ?? order.window.row,
+          until: cards.spareNext?.departAt ?? horizon,
+          day,
+          role: 'rest',
+        });
+        if (stay) shunts.push(stay);
+        if (rest) shunts.push(rest);
         const confirmed = rules.mode === 'auto';
         await manager.query(
           `INSERT INTO vehicle_rotation_items
@@ -752,11 +736,7 @@ export class VehicleRotationService implements OnModuleInit, OnModuleDestroy {
             randomUUID(), day, nextDay(day), order.outgoing, order.incoming,
             confirmed ? 'confirmed' : 'pending',
             JSON.stringify(order), JSON.stringify(shunts),
-            JSON.stringify([
-              ...order.window.cancelled.map((task) => task.order_id),
-              ...todaySpare.cancelled,
-              ...spareTasks.cancelled,
-            ]),
+            JSON.stringify([...new Set([...order.window.cancelled.map((task) => task.order_id), ...cards.cancelled])]),
             now, confirmed ? now : null, confirmed ? '自動執行' : null,
             JSON.stringify(confirmed ? [{ at: this.now(), kind: 'confirm', text: '自動執行確認' }] : []),
           ],
@@ -781,7 +761,7 @@ export class VehicleRotationService implements OnModuleInit, OnModuleDestroy {
     const [outFrom, outTo] = change('add-outgoing').route.split(' → ');
     const inAt = change('add-incoming').at;
     const outAt = change('add-outgoing').at;
-    const incomingRow = planned.find((item) => item.vehicleCode === order.incoming)?.timelineRow ?? row;
+    const incomingRow = rowAtDayEnd(planned, order.incoming) ?? row;
     return [
       {
         ...shuntDispatch({
@@ -909,7 +889,7 @@ export class VehicleRotationService implements OnModuleInit, OnModuleDestroy {
     states = await this.loadStates(run);
     if (await this.drive(run, states, now)) await this.store.save(item.id, { shunts: run.legs, history: run.history.splice(0) });
     // 4. 全部做完才結案
-    // 接手的場內任務還沒下單成功就先不結案（結案後不再檢查，就再也不會補送）
+    // 輪替停放卡還沒下單成功就先不結案（結案後不再檢查，就再也不會補送）
     const restPending = run.legs.some((leg) => (leg.role === 'rest' || leg.role === 'stay') && leg.phase === 'queued' && !leg.superseded);
     if (run.finish && !restPending) await this.finish(run.item, run.finish, run.legs);
   }
@@ -1042,33 +1022,47 @@ export class VehicleRotationService implements OnModuleInit, OnModuleDestroy {
           leg.superseded = true;
         }
       }
-      // 停放對調：接替車這時只到了暫停的空格位，等它開進被換車的格位（final）才接手
+      // 停放對調：接替車這時只到了暫停的空格位，等它開進被換車的格位（final）才發停放卡
       if (!lastIn.gaveUp && !window.park) this.releaseStay(run, now);
     }
     if (inDone && lastOut.phase === 'hold') {
       // 接替車到位、原格位空出來才發回場；接替車的重發單要先確認結案
       const waitFor = ins.map(st).filter(isActive).map((state) => state!.orderId);
-      if (window.park) {
-        // 停放對調：被換車手上還掛著那條運用的單（停著的那段、之後的任務），都已改派給接替車，先結束才開得走
-        const own = new Set(run.legs.map((leg) => leg.orderId));
-        for (const order of await this.store.activeOrders([item.outgoing], 0)) {
-          if (own.has(order.orderId) || (order.planOrderId != null && own.has(order.planOrderId))) continue;
+      // 被換車要開去做輪替調車：手上停著做的卡（停放、待命、整備）提早結束——一張卡只由一台車做，
+      // 剩下的時間不交給別台車。還在開的卡是它換手前自己的任務（例如晚了還沒開完），不能收：
+      // 收了車會停在半路；等它開完再發回場。
+      const own = new Set(run.legs.map((leg) => leg.orderId));
+      const mine = (await this.store.activeOrders([item.outgoing], 0)).filter(
+        (order) => !own.has(order.orderId) && !(order.planOrderId != null && own.has(order.planOrderId)),
+      );
+      const driving = mine.filter((order) => !order.stationary);
+      if (driving.length > 0) {
+        if (lastOut.waitingDriving !== true) {
+          lastOut.waitingDriving = true;
+          run.note(
+            'out-wait',
+            `${item.outgoing} 還在開換手前的任務（${driving.map((order) => order.planOrderId ?? order.orderId).join('、')}），開完再發回場`,
+            false,
+          );
+        }
+      } else {
+        for (const order of mine) {
           run.cancel(order.orderId);
           waitFor.push(order.orderId);
         }
+        Object.assign(lastOut, retimed(lastOut, Math.max(now + ISSUE_LEAD_MS, lastOut.departAt)), {
+          phase: 'queued',
+          queuedAt: now,
+          waitFor,
+        });
+        run.note(
+          'out',
+          window.park
+            ? `${item.incoming} 已讓出 ${window.park.spareSlot}，發出 ${item.outgoing} 開往 ${window.park.spareSlot}`
+            : `${item.incoming} 已到位，發出 ${item.outgoing} 回場調車`,
+          false,
+        );
       }
-      Object.assign(lastOut, retimed(lastOut, Math.max(now + ISSUE_LEAD_MS, lastOut.departAt)), {
-        phase: 'queued',
-        queuedAt: now,
-        waitFor,
-      });
-      run.note(
-        'out',
-        window.park
-          ? `${item.incoming} 已讓出 ${window.park.spareSlot}，發出 ${item.outgoing} 開往 ${window.park.spareSlot}`
-          : `${item.incoming} 已到位，發出 ${item.outgoing} 回場調車`,
-        false,
-      );
     } else if (lastOut.phase !== 'hold' && !outs.some((leg) => st(leg)?.status === 'END') && !lastOut.gaveUp) {
       if (lastOut.strandAt != null) {
         // 已放棄回場：車端確認停下（單都結案）才算原地待命，不能把還在動的車當成已放掉入口
@@ -1159,7 +1153,7 @@ export class VehicleRotationService implements OnModuleInit, OnModuleDestroy {
     run.note('final-strand-request', `${item.incoming} 開進 ${park.slot} 重發後仍${failure}，系統停止，等車端確認停車`);
   }
 
-  /** 接替車到位：接手位置上的整備改發給它（stayLegsFor），已經過了結束時刻的就不發 */
+  /** 接替車到位：發它的輪替停放卡（停在原地等下一張卡，見 holdLeg），已經過了下一張卡的時刻就不發 */
   private releaseStay(run: Run, now: number): void {
     for (const leg of run.role('stay')) {
       if (leg.phase !== 'hold' || leg.superseded) continue;
@@ -1168,7 +1162,7 @@ export class VehicleRotationService implements OnModuleInit, OnModuleDestroy {
       const instant = leg.arriveAt === leg.departAt && leg.origin?.name === leg.destination?.name;
       if (departAt >= leg.arriveAt && !(instant && leg.departAt > now)) {
         leg.superseded = true;
-        run.note('stay-skip', `${leg.vehicleCode} 到位時 ${leg.tripCode} 已經過了結束時間，不接`, false);
+        run.note('stay-skip', `${leg.vehicleCode} 到位時已經到了下一張卡的時刻，不發 ${leg.tripCode}`, false);
         continue;
       }
       Object.assign(leg, {
@@ -1179,13 +1173,13 @@ export class VehicleRotationService implements OnModuleInit, OnModuleDestroy {
         queuedAt: now,
         waitFor: [],
       });
-      run.note('stay', `${leg.vehicleCode} 到位，接手 ${leg.tripCode}（到原本的結束時刻）`, false);
+      run.note('stay', `${leg.vehicleCode} 到位，發出 ${leg.tripCode} 停放等下一張卡`, false);
     }
   }
 
   /**
-   * 回場調車完成：被換車已停進格位，接手那一列剩下的場內任務改發給它（restLegsFor）。
-   * 沒回到格位（原地待命）、或原任務已經結束的就不發。
+   * 回場調車完成：被換車已停進格位，發它的輪替停放卡（停在格位等下一張卡，見 holdLeg）。
+   * 沒回到格位（原地待命）、或已經到了下一張卡的時刻就不發。
    */
   private releaseRest(run: Run, backInSlot: boolean, now: number): void {
     for (const leg of run.role('rest')) {
@@ -1193,7 +1187,7 @@ export class VehicleRotationService implements OnModuleInit, OnModuleDestroy {
       const departAt = Math.max(now + ISSUE_LEAD_MS, leg.departAt);
       if (!backInSlot || departAt >= leg.arriveAt) {
         leg.superseded = true;
-        run.note('rest-skip', `${leg.vehicleCode} ${backInSlot ? `的 ${leg.tripCode} 已經過了結束時間` : '沒有回到格位'}，不接 ${leg.tripCode}`, false);
+        run.note('rest-skip', `${leg.vehicleCode} ${backInSlot ? '已經到了下一張卡的時刻' : '沒有回到格位'}，不發 ${leg.tripCode}`, false);
         continue;
       }
       Object.assign(leg, {
@@ -1203,7 +1197,7 @@ export class VehicleRotationService implements OnModuleInit, OnModuleDestroy {
         queuedAt: now,
         waitFor: [],
       });
-      run.note('rest', `${leg.vehicleCode} 回到格位，接手 ${leg.tripCode}（到原本的結束時刻）`, false);
+      run.note('rest', `${leg.vehicleCode} 回到格位，發出 ${leg.tripCode} 停放等下一張卡`, false);
     }
   }
 
@@ -1542,15 +1536,22 @@ export class VehicleRotationService implements OnModuleInit, OnModuleDestroy {
    * 別天、別列的單不算。那一列生效日沒有任務就不用等。
    */
   private async takeover(item: ItemRow): Promise<Takeover> {
-    const plan = await this.planFor(item.effective_day);
+    // 用實際發單的計畫（含輪替的取消與換手分派）：沒套輪替的計畫裡，被取消那張後面接的卡可能不一樣
+    // （2026-12-06 第 2 輪：等 OT060130，實際發的是 S060130，PMS03 已經開始了還判不到承接）
+    const plan = await this.issuedPlanFor(item.effective_day);
     if (!plan) return { done: false, detail: `${item.effective_day} 還沒有計畫`, at: null };
     const row = item.shunt_order.window.row;
-    // 那一列在生效日的第一個任務（不分載客、整備或移動；不算輪替調車本身）：
-    // 接替車開始做它，就是接下了這一列。只認第一班載客的話，早上才發車的列整晚都驗不到承接
-    const rowTasks = plan.planned
-      .filter((task) => task.timelineRow === row && !/^RT\d/.test(task.tripCode))
+    // 那一列換手完成之後的第一個任務（不分載客、整備或移動；不算輪替調車本身）：
+    // 接替車開始做它，就是接下了這一列。只認第一班載客的話，早上才發車的列整晚都驗不到承接。
+    // 卡歸誰看開始時刻：換手完成之前的任務是被換車的，不算；換手當天、換手之後的任務已經是接替車的，要算
+    const doneAt = handoverDoneAt(item.shunt_order.changes) ?? Number.NEGATIVE_INFINITY;
+    const sameDay = Number.isFinite(doneAt) ? await this.issuedPlanFor(item.operating_day) : null;
+    const seen = new Set<string>();
+    const rowTasks = [...(sameDay?.planned ?? []), ...plan.planned]
+      .filter((task) => task.timelineRow === row && !/^RT\d/.test(task.tripCode) && task.departAt >= doneAt)
+      .filter((task) => !seen.has(task.orderId) && Boolean(seen.add(task.orderId)))
       .sort((a, b) => a.departAt - b.departAt);
-    if (rowTasks.length === 0) return { done: true, detail: `第 ${row} 運用 ${item.effective_day} 沒有任務`, at: null };
+    if (rowTasks.length === 0) return { done: true, detail: `第 ${row} 運用換手之後沒有任務`, at: null };
     // 第一個有效的任務：被中心端取消、從沒開始過的不算（例如接班前被收掉的單）
     const head = rowTasks.slice(0, 8);
     const headStates = await this.store.ordersFor(head.map((task) => task.orderId));
