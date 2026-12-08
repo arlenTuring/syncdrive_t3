@@ -106,6 +106,7 @@ function toPlanTask(item: PlannedDispatch): PlanTask {
     origin: item.origin?.name ?? '',
     destination: item.destination?.name ?? '',
     maintenance: item.maintenance ? { maintenance_task_type: item.maintenance.taskType } : null,
+    stops: item.stations.map((station) => ({ name: station.stationName, arriveAt: station.arriveAt, departAt: station.departAt })),
   };
 }
 

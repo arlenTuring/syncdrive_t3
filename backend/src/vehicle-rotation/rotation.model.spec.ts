@@ -366,14 +366,39 @@ describe('換手窗口與調車單', () => {
     it('在載客車前面上正線、會被追上：衝突', () => {
       expect(check(T(23, 53))).toBe('TN2354')
     })
-    it('跟在載客車後面隔一個班距、到站時月台已空：可以', () => {
-      expect(check(T(23, 55, 15))).toBeNull()
+    it('只隔一個班距就跟著載客車上正線：衝突（模擬器號誌會讓它在出口等）', () => {
+      expect(check(T(23, 55, 15))).toBe('TN2354')
     })
-    it('到站時月台還有車停著：衝突', () => {
-      const parked = [...plan, pax('NT0000X', 7, 'T3D', 'NWD', T(23, 50), T(23, 59, 50))]
+    it('前一班離開那段正線 3 分鐘後才上：可以', () => {
+      expect(check(T(24, 0))).toBeNull()
+    })
+    it('到站前後有別的車進同一個點：衝突', () => {
+      const parked = [...plan, pax('NT0000X', 7, 'T3D', 'NWD', T(23, 59), T(24, 3))]
       expect(
-        shuntConflict({ tasks: parked, ignoreRows: new Set([1, 10]), ignore: new Set(), hops, departAt: T(23, 55, 15), holdUntil: T(24, 0) }),
+        shuntConflict({ tasks: parked, ignoreRows: new Set([1, 10]), ignore: new Set(), hops, departAt: T(24, 0), holdUntil: T(24, 0) }),
       ).toBe('NT0000X')
+    })
+    it('調車那一段照班表同起訖任務的站序會借用正線：跟那段正線上的載客車錯開（2027-01-02 E3 → M4）', () => {
+      const stop = (name: string, at: number) => ({ name, arriveAt: at, departAt: at })
+      const entry: PlanTask = {
+        ...pax('IN040000', 4, 'CHG', 'M1', T(0, 10), T(0, 15, 20)),
+        kind: 'movement',
+        stops: [stop('CHG', T(0, 10)), stop('NWD', T(0, 10, 50)), stop('T3D', T(0, 13, 40)), stop('M1', T(0, 15, 20))],
+      }
+      const service = [
+        entry,
+        pax('NT2246', 7, 'NWD', 'T3D', T(22, 46), T(22, 49, 10)),
+        pax('TS2250', 7, 'T3D', 'SWD', T(22, 50), T(22, 52, 30)),
+        pax('NT2258', 6, 'NWD', 'T3D', T(22, 58, 30), T(23, 1)),
+      ]
+      const out = [
+        { from: 'E3', to: 'CHG', ms: 50_000 },
+        { from: 'CHG', to: 'M1', ms: 320_000 },
+      ]
+      const at = (departAt: number) => shuntConflict({ tasks: service, ignoreRows: new Set([1, 10]), ignore: new Set(), hops: out, departAt })
+      // 只看起訖（CHG → M1）跟 NWD → T3D 的載客車沒有交集，以前判定可以，實際在出口等了 265 秒
+      expect(at(T(22, 47))).not.toBeNull()
+      expect(at(T(23, 10))).toBeNull()
     })
     it('同一場區的移動時間重疊：衝突', () => {
       const yard = [...plan, { ...pax('IN030010', 3, 'T3D', 'M1', T(23, 55, 30), T(23, 57)), kind: 'movement' as const }]
@@ -420,6 +445,37 @@ describe('停放對調找空格位：換手過了午夜要連隔天一起看', (
     const park = find(tomorrow)
     expect(park).toBeDefined()
     expect(park?.tempSlot).not.toBe('M1')
+  })
+
+  it('對調要借用正線：排在載客班次結束後，不插進每 4 分鐘一班的正線（2027-01-02）', () => {
+    const at = (h: number, m: number) => h * HOUR + m * MIN
+    const stop = (name: string, t: number) => ({ name, arriveAt: t, departAt: t })
+    const route = (trip: string, from: string, to: string, t: number) =>
+      task({ trip_code: trip, timeline_row: 7, kind: 'movement', origin: from, destination: to, depart_at: t, arrive_at: t + 6 * MIN,
+        stops: [stop(from, t), stop(from === 'E1' ? 'NWD' : 'T3D', t + 2 * MIN), stop(from === 'E1' ? 'T3D' : 'NWD', t + 4 * MIN), stop(to, t + 6 * MIN)] })
+    const yard = [
+      stay('W1', 1, 'M2', 22 * HOUR, 30 * HOUR),
+      stay('W10', 10, 'E1', 0, 30 * HOUR),
+      stay('W5', 5, 'M5', 8 * HOUR, 9 * HOUR),
+      task({ trip_code: 'T5', timeline_row: 5, kind: 'movement', origin: 'M5', destination: 'NW', depart_at: 9 * HOUR }),
+      route('X1', 'M2', 'E1', at(10, 0)),
+      route('X2', 'E1', 'M5', at(11, 0)),
+      route('X3', 'M5', 'M2', at(12, 0)),
+    ]
+    // 隔天 00:00–01:00 正線每 4 分鐘一班 NWD → T3D
+    const service = Array.from({ length: 16 }, (_, index) => {
+      const t = at(24, index * 4)
+      return task({ trip_code: `NT${index}`, timeline_row: 6, kind: 'passenger', origin: 'NWD', destination: 'T3D', depart_at: t, arrive_at: t + 3 * MIN,
+        stops: [stop('NWD', t), stop('T3D', t + 3 * MIN)] })
+    })
+    const window = findSwapWindows({ tasks: yard, row: 1, takeoverRow: 10, dayStart, notBefore: 0, parkRange: [at(24, 0), at(26, 0)], nextTasks: service })
+      .find((w) => w.park)
+    expect(window).toBeDefined()
+    // 最後一班 01:00 開、01:03 到 T3D；調車經過 T3D 要再隔 3 分鐘
+    expect(window!.takeoverDepartAt).toBeGreaterThanOrEqual(at(25, 0))
+    // 沒有那些載客班次時，一開始就排得進
+    const free = findSwapWindows({ tasks: yard, row: 1, takeoverRow: 10, dayStart, notBefore: 0, parkRange: [at(24, 0), at(26, 0)] }).find((w) => w.park)
+    expect(free!.takeoverDepartAt).toBeLessThan(at(24, 10))
   })
 
   it('被換車正在做的跨夜卡做到開去對調時提早結束，不取消', () => {

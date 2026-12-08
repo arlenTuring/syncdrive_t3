@@ -42,7 +42,11 @@ export type PlanTask = {
   origin: string;
   destination: string;
   maintenance?: { maintenance_task_type?: string } | null;
+  /** 完整站序（含途經的轉轍點）與計畫時刻；檢查調車會不會跟正線上的車搶路用。空車移動沒有途經點時可省略 */
+  stops?: readonly PlanStop[];
 };
+
+export type PlanStop = { name: string; arriveAt: number | null; departAt: number | null };
 
 export type RotationMode = 'confirm' | 'auto';
 
@@ -333,12 +337,89 @@ export function movePath(
 
 /** 同一段路前後車至少相隔多久；對向、場區同一區的移動也至少錯開這麼久 */
 const SHUNT_HEADWAY_MS = 60 * 1000;
+/**
+ * 調車借用正線（車站、轉轍點、充電區出入口這些不是格位的點）時，前後要空出多久。
+ *
+ * 正線上的載客車照班表跑，彼此間隔是排好的；調車是硬插進去的，模擬器的號誌要等出口有空間、
+ * 區間清空才放行。只隔一個班距（60 秒）排進去，實際會在場區出口等好幾分鐘，連帶拖慢載客班次
+ * （2026-12-25、2027-01-02 23:00 前後 E3 ↔ M4 對調，調車晚到 4–7 分鐘、PMS06 連續 5 班晚 3–4 分鐘）。
+ * 所以穿正線的調車排進班次之間的空檔：同一段路前後、經過同一個點（車站、轉轍點）前後 3 分鐘內不能有別的車。
+ */
+const MAINLINE_CLEAR_MS = 3 * MINUTE_MS;
+
+const isMainlinePoint = (name: string) => Boolean(name) && slotGroup(name) == null;
+
+/**
+ * 報告用：同步計算裡暫時關掉正線檢查，看「不考慮正線上的車」排不排得進，用來講清楚不可行的原因。
+ * 只在 buildDailyReport 裡切換，用完一定恢復。
+ */
+let mainlineRule = true;
+
+type Leg = { from: string; to: string; s: number; e: number; trip: string };
+
+/** 任務照站序拆成一段一段（含途經的轉轍點）；同一點連續出現（進出轉轍點）不算一段 */
+function stopLegs(task: PlanTask): Leg[] | null {
+  const stops = task.stops ?? [];
+  if (stops.length < 3) return null;
+  const legs: Leg[] = [];
+  for (let index = 0; index + 1 < stops.length; index += 1) {
+    const a = stops[index];
+    const b = stops[index + 1];
+    if (a.name === b.name || !a.name || !b.name) continue;
+    const s = a.departAt ?? a.arriveAt;
+    const e = b.arriveAt ?? b.departAt;
+    if (s == null || e == null) return null;
+    legs.push({ from: a.name, to: b.name, s, e: Math.max(e, s), trip: task.trip_code });
+  }
+  return legs.length ? legs : null;
+}
+
+/**
+ * 某段起訖（例如 CHG → M1）在班表裡實際經過哪些點、各佔這段時間的多少：取班表上同起訖、有站序的任務。
+ * 調車的每一段路是照班表的移動估的，車真的會照那張任務的路走（CHG → NWD → T3D → M1 會借用下行正線）；
+ * 只看起訖兩點，跟 NWD → T3D 的載客車搶同一段正線也看不出來。
+ */
+function routeShapes(tasks: readonly PlanTask[]): Map<string, Array<{ from: string; to: string; fs: number; fe: number }>> {
+  const shapes = new Map<string, Array<{ from: string; to: string; fs: number; fe: number }>>();
+  for (const task of tasks) {
+    const key = `${task.origin}→${task.destination}`;
+    if (shapes.has(key) || task.kind === 'maintenance') continue;
+    const legs = stopLegs(task);
+    const span = taskEnd(task) - task.depart_at;
+    if (!legs || span <= 0) continue;
+    shapes.set(
+      key,
+      legs.map((leg) => ({ from: leg.from, to: leg.to, fs: (leg.s - task.depart_at) / span, fe: (leg.e - task.depart_at) / span })),
+    );
+  }
+  return shapes;
+}
+
+const shapeCache = new WeakMap<readonly PlanTask[], ReturnType<typeof routeShapes>>();
+function shapesOf(tasks: readonly PlanTask[]) {
+  let shapes = shapeCache.get(tasks);
+  if (!shapes) {
+    shapes = routeShapes(tasks);
+    shapeCache.set(tasks, shapes);
+  }
+  return shapes;
+}
+
+/** 一段起訖在 [s, e] 走完，照班表同起訖任務的路拆開；班表沒有就是一整段 */
+function expand(shapes: ReturnType<typeof routeShapes>, from: string, to: string, s: number, e: number, trip: string): Leg[] {
+  const shape = shapes.get(`${from}→${to}`);
+  if (!shape) return [{ from, to, s, e, trip }];
+  const span = e - s;
+  return shape.map((leg) => ({ from: leg.from, to: leg.to, s: s + leg.fs * span, e: s + leg.fe * span, trip }));
+}
 
 /**
  * 調車照這個時刻出發，會不會跟班表上別的車搶路。回傳衝突的班次代號，沒有衝突回 null。
  *
  * - 同方向同一段：只能排在別的車前面或後面，前後都要隔一個班距，不能在路上被追上或追上別人。
  * - 反方向同一段、或兩頭在同一個場區（M、E、H…）：時間不能重疊。
+ * - 借用正線的那幾段（照班表同起訖任務的站序拆開）：同一段路跟車、經過同一個點，前後都要隔
+ *   MAINLINE_CLEAR_MS；反方向同一段時間不能重疊。排進班次之間的空檔，不跟載客車擠。
  * - 到位後在終點等著（holdUntil）：這段時間別的車不能停在或開進那個點。
  * 被換車、接手車自己的任務不算（ignoreRows），換手後取消的任務也不算（ignore）。
  */
@@ -355,11 +436,14 @@ export function shuntConflict(args: {
     (task) => task.kind !== 'maintenance' && !ignoreRows.has(task.timeline_row) && !ignore.has(task.order_id),
   );
   const H = SHUNT_HEADWAY_MS;
+  const shapes = shapesOf(tasks);
   let at = departAt;
+  const ownLegs: Leg[] = [];
   for (const hop of hops) {
     const s = at;
     const e = at + hop.ms;
     at = e;
+    ownLegs.push(...expand(shapes, hop.from, hop.to, s, e, ''));
     const groups = new Set([slotGroup(hop.from), slotGroup(hop.to)].filter((group): group is string => group != null));
     for (const task of others) {
       const os = task.depart_at;
@@ -374,6 +458,39 @@ export function shuntConflict(args: {
         groups.size > 0 && [slotGroup(task.origin), slotGroup(task.destination)].some((group) => group != null && groups.has(group));
       const reverse = task.origin === hop.to && task.destination === hop.from;
       if ((reverse || touchesGroup) && s < oe + H && os < e + H) return task.trip_code;
+    }
+  }
+  const onMainline = mainlineRule ? ownLegs.filter((leg) => isMainlinePoint(leg.from) || isMainlinePoint(leg.to)) : [];
+  if (onMainline.length) {
+    const C = MAINLINE_CLEAR_MS;
+    const from = onMainline[0].s - C;
+    const to = onMainline.at(-1)!.e + C;
+    for (const task of others) {
+      if (taskEnd(task) < from || task.depart_at > to) continue;
+      const theirs = stopLegs(task) ?? expand(shapes, task.origin, task.destination, task.depart_at, taskEnd(task), task.trip_code);
+      for (const mine of onMainline) {
+        for (const leg of theirs) {
+          // 同一段同方向：只能跟在後面或排在前面，兩頭都要隔 C，路上不會追上或被追上
+          if (mine.from === leg.from && mine.to === leg.to) {
+            const behind = mine.s >= leg.s + C && mine.e >= leg.e + C;
+            const ahead = mine.s + C <= leg.s && mine.e + C <= leg.e;
+            if (!behind && !ahead) return task.trip_code;
+            continue;
+          }
+          // 同一段反方向：時間不能重疊
+          if (mine.from === leg.to && mine.to === leg.from && mine.s < leg.e + C && leg.s < mine.e + C) return task.trip_code;
+          // 經過同一個點（轉轍點、車站）：從不同方向匯入、分岔出去也一樣要錯開
+          for (const [point, when] of [
+            [mine.from, mine.s],
+            [mine.to, mine.e],
+          ] as const) {
+            if (!isMainlinePoint(point)) continue;
+            if ((leg.from === point && Math.abs(leg.s - when) < C) || (leg.to === point && Math.abs(leg.e - when) < C)) {
+              return task.trip_code;
+            }
+          }
+        }
+      }
     }
   }
   const last = hops.at(-1);
@@ -1176,6 +1293,9 @@ function blockedReason(
     : base;
 }
 
+/** 期望時段排不進時，往後找到幾點為止（建議延後的上限） */
+const LATEST_SUGGEST = '05:00';
+
 export type DailyReport = {
   orders: ShuntOrder[];
   /** 到了輪替里程但今天排不進去 */
@@ -1242,13 +1362,28 @@ export function buildDailyReport(args: {
   const spares = takeoverCandidates({ cars, rules, dayStart }).filter((car) => !used.has(car.code));
   const blocked: DailyReport['blocked'] = [];
 
-  for (const outgoing of rotationQueue(cars, rules)) {
-    if (used.has(outgoing.code)) continue;
-    if (spares.length === 0) {
-      blocked.push({ code: outgoing.code, reason: '沒有可接替車輛' });
-      continue;
+  /**
+   * 時段內排不進、但不看正線上的車就排得進：卡在調車要借用正線、跟載客班次擠在一起。
+   * 一開始就講清楚，並往後找最早排得進的時刻，建議使用者把期望時段延後。
+   */
+  const mainlineReason = (outgoing: FleetCar): string | null => {
+    mainlineRule = false;
+    let loose: ReturnType<typeof search>;
+    try {
+      loose = search(outgoing, rules);
+    } finally {
+      mainlineRule = true;
     }
-    let match: { incoming: FleetCar; order: ShuntOrder } | null = null;
+    if (!loose) return null;
+    const range = `${rules.windowStart}–${rules.windowEnd}`;
+    const head = `${range} 內這組對調要借用正線，跟載客班次間隔不到 ${MAINLINE_CLEAR_MS / MINUTE_MS} 分鐘，排進去會拖慢班次`;
+    const later = search(outgoing, { ...rules, windowEnd: LATEST_SUGGEST });
+    return later
+      ? `${head}；${hm(later.order.window.takeoverDepartAt)} 之後班次夠稀才排得進，可把期望時段延到那時`
+      : `${head}；到 ${LATEST_SUGGEST} 都找不到空檔`;
+  };
+
+  const search = (outgoing: FleetCar, window: RotationRules): { incoming: FleetCar; order: ShuntOrder } | null => {
     for (const incoming of spares) {
       const windows = findSwapWindows({
         tasks,
@@ -1256,27 +1391,35 @@ export function buildDailyReport(args: {
         takeoverRow: incoming.row,
         dayStart,
         notBefore,
-        allowDepart: (at) => inTimeRange(at, rules.windowStart, rules.windowEnd),
-        parkRange: ruleRange(rules, dayStart),
+        allowDepart: (at) => inTimeRange(at, window.windowStart, window.windowEnd),
+        parkRange: ruleRange(window, dayStart),
         busy: spans,
         nextTasks,
       }).filter(
-        (window) =>
-          window.endOfDay &&
-          window.skippedService.length === 0 &&
-          inTimeRange(window.takeoverDepartAt, rules.windowStart, rules.windowEnd),
+        (found) =>
+          found.endOfDay &&
+          found.skippedService.length === 0 &&
+          inTimeRange(found.takeoverDepartAt, window.windowStart, window.windowEnd),
       );
-      for (const window of windows) {
+      for (const found of windows) {
         // 占用時間要含回場，所以先組出調車單才知道整段要多久
-        const order = buildShuntOrder({ tasks, outgoing, incoming, window });
+        const order = buildShuntOrder({ tasks, outgoing, incoming, window: found });
         if (spans.some((span) => overlaps(span, orderSpan(order)))) continue;
-        match = { incoming, order };
-        break;
+        return { incoming, order };
       }
-      if (match) break;
     }
+    return null;
+  };
+
+  for (const outgoing of rotationQueue(cars, rules)) {
+    if (used.has(outgoing.code)) continue;
+    if (spares.length === 0) {
+      blocked.push({ code: outgoing.code, reason: '沒有可接替車輛' });
+      continue;
+    }
+    const match = search(outgoing, rules);
     if (!match) {
-      blocked.push({ code: outgoing.code, reason: blockedReason(tasks, outgoing, spares, rules, dayStart) });
+      blocked.push({ code: outgoing.code, reason: mainlineReason(outgoing) ?? blockedReason(tasks, outgoing, spares, rules, dayStart) });
       continue;
     }
     orders.push(match.order);
