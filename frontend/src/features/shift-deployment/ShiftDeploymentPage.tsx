@@ -63,10 +63,13 @@ function ShiftDeploymentContent() {
     }
     if (action.kind === 'dispatch-pause' || action.kind === 'dispatch-start') {
       const enabling = action.kind === 'dispatch-start';
-      const confirmKey = enabling
-        ? 'shiftDeployment.actions.confirmDispatchStart'
-        : 'shiftDeployment.actions.confirmDispatchPause';
-      if (!(await systemConfirm(t(confirmKey)))) return;
+      // 設計稿確認框：標題「確認暫停／開始部署？」、說明、主要按鈕就是那個動作
+      const key = enabling ? 'confirmDispatchStart' : 'confirmDispatchPause';
+      const confirmed = await systemConfirm(t(`shiftDeployment.actions.${key}`), {
+        title: t(`shiftDeployment.actions.${key}Title`),
+        confirmLabel: t(enabling ? 'shiftDeployment.dispatch.start' : 'shiftDeployment.dispatch.pause'),
+      });
+      if (!confirmed) return;
       setHint(null);
       setDispatchEnabled(enabling)
         .then(() => {

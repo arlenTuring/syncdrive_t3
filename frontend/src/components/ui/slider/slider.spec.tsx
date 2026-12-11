@@ -99,4 +99,23 @@ describe('Slider（T3 UI Kit）', () => {
     const continuous = mount(createElement(Slider, { value: 1, onChange: () => {}, 'aria-label': 'x' }));
     expect(continuous.querySelectorAll('.t3-slider__dot')).toHaveLength(0);
   });
+
+  it('marks：畫節點與節點文字，點文字直接跳到該值並通知操作結束；included=false 不畫已選取段', () => {
+    const spy = vi.fn();
+    const end = vi.fn();
+    const el = mount(createElement(Controlled, {
+      initial: 0, spy, onChangeEnd: end, min: -180, max: 180, included: false, 'aria-label': '角度',
+      marks: [-90, 0, 90].map((value) => ({ value, label: `${Math.abs(value)}°` })),
+    }));
+    expect(el.querySelectorAll('.t3-slider__mark')).toHaveLength(3);
+    expect(el.querySelector('.t3-slider__track')).toBeNull();
+    expect(el.querySelector('.t3-slider')!.classList.contains('has-marks')).toBe(true);
+    const labels = el.querySelectorAll<HTMLButtonElement>('.t3-slider__mark-label');
+    expect(Array.from(labels).map((b) => b.textContent)).toEqual(['90°', '0°', '90°']);
+    act(() => labels[2]!.click());
+    expect(spy).toHaveBeenLastCalledWith(90);
+    expect(end).toHaveBeenLastCalledWith(90);
+    expect(el.querySelector('[role="slider"]')!.getAttribute('aria-valuenow')).toBe('90');
+    expect(labels[2]!.dataset.active).toBe('true');
+  });
 });

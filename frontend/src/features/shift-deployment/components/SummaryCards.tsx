@@ -44,7 +44,12 @@ export function SummaryCards({
 }) {
   const { t } = useTranslation();
   const canAdjust = useAuth().can('operations.shift-deployment.adjust');
-  const hasSchedule = Boolean(schedule.statusLabel) && schedule.scheduleName !== '—';
+  /*
+   * 設計稿：調度引擎在跑時顯示「當前班表＋進行中＋暫停部署」；暫停時班表沒有在執行，顯示
+   * 「尚未執行任何班表＋開始部署」。先前只看班表是不是「使用中」，引擎暫停時會出現
+   * 「進行中」卻配「開始部署」（雙環境比對 D01-7）。引擎狀態還沒拉到時照班表顯示。
+   */
+  const hasSchedule = Boolean(schedule.statusLabel) && schedule.scheduleName !== '—' && dispatchEnabled !== false;
 
   return (
     // 設計稿四張卡寬度比例 188：300：320：260（數據統計、執行班表最窄 300）

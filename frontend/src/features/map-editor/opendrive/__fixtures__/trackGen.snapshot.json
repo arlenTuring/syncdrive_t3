@@ -1,0 +1,1989 @@
+{
+ "T3-2026-08": {
+  "count": 87,
+  "shapes": [
+   {
+    "name": "1:-2-01",
+    "kind": "rect",
+    "lengthM": 150.4,
+    "widthM": 55,
+    "rotationDeg": 180,
+    "centre": {
+     "x": 2822.33,
+     "y": -55
+    }
+   },
+   {
+    "name": "1:-2X-01",
+    "kind": "taper",
+    "box": {
+     "xM": 2666.15,
+     "yM": -82.5,
+     "wM": 80.98,
+     "hM": 82.5
+    }
+   },
+   {
+    "name": "1:-2x2:-1",
+    "kind": "cross",
+    "box": {
+     "xM": 2518.15,
+     "yM": -55,
+     "wM": 148,
+     "hM": 110
+    }
+   },
+   {
+    "name": "10:-2-01",
+    "kind": "rect",
+    "lengthM": 125.9,
+    "widthM": 55,
+    "rotationDeg": 180,
+    "centre": {
+     "x": 117.95,
+     "y": 312.68
+    }
+   },
+   {
+    "name": "10:-2-02",
+    "kind": "rect",
+    "lengthM": 57,
+    "widthM": 55,
+    "rotationDeg": -90,
+    "centre": {
+     "x": 27.5,
+     "y": 256.68
+    }
+   },
+   {
+    "name": "10:-2~10:-2",
+    "kind": "corner",
+    "box": {
+     "xM": 0,
+     "yM": 285.18,
+     "wM": 55,
+     "hM": 55
+    }
+   },
+   {
+    "name": "10:2-01",
+    "kind": "rect",
+    "lengthM": 125.9,
+    "widthM": 55,
+    "rotationDeg": 180,
+    "centre": {
+     "x": 117.95,
+     "y": 367.68
+    }
+   },
+   {
+    "name": "10:2-02",
+    "kind": "rect",
+    "lengthM": 57,
+    "widthM": 55,
+    "rotationDeg": -90,
+    "centre": {
+     "x": -27.5,
+     "y": 256.68
+    }
+   },
+   {
+    "name": "10:2~10:2",
+    "kind": "corner",
+    "box": {
+     "xM": -55,
+     "yM": 285.18,
+     "wM": 110,
+     "hM": 110
+    }
+   },
+   {
+    "name": "11:-2-01",
+    "kind": "rect",
+    "lengthM": 30.05,
+    "widthM": 55,
+    "rotationDeg": -90,
+    "centre": {
+     "x": 27.5,
+     "y": 100.07
+    }
+   },
+   {
+    "name": "11:-2-02",
+    "kind": "rect",
+    "lengthM": 30.05,
+    "widthM": 55,
+    "rotationDeg": -90,
+    "centre": {
+     "x": 27.5,
+     "y": 70.02
+    }
+   },
+   {
+    "name": "11:-2-03",
+    "kind": "rect",
+    "lengthM": 128.69,
+    "widthM": 55,
+    "rotationDeg": 0,
+    "centre": {
+     "x": 119.35,
+     "y": 27.5
+    }
+   },
+   {
+    "name": "11:-2~11:-2",
+    "kind": "corner",
+    "box": {
+     "xM": 0,
+     "yM": 0,
+     "wM": 55,
+     "hM": 55
+    }
+   },
+   {
+    "name": "11:2-01",
+    "kind": "rect",
+    "lengthM": 30.05,
+    "widthM": 55,
+    "rotationDeg": -90,
+    "centre": {
+     "x": -27.5,
+     "y": 100.07
+    }
+   },
+   {
+    "name": "11:2-02",
+    "kind": "rect",
+    "lengthM": 30.05,
+    "widthM": 55,
+    "rotationDeg": -90,
+    "centre": {
+     "x": -27.5,
+     "y": 70.02
+    }
+   },
+   {
+    "name": "11:2-03",
+    "kind": "rect",
+    "lengthM": 128.69,
+    "widthM": 55,
+    "rotationDeg": 0,
+    "centre": {
+     "x": 119.35,
+     "y": -27.5
+    }
+   },
+   {
+    "name": "11:2~11:2",
+    "kind": "corner",
+    "box": {
+     "xM": -55,
+     "yM": -55,
+     "wM": 110,
+     "hM": 110
+    }
+   },
+   {
+    "name": "3:2-01",
+    "kind": "rect",
+    "lengthM": 150.4,
+    "widthM": 55,
+    "rotationDeg": 180,
+    "centre": {
+     "x": 2822.33,
+     "y": 55
+    }
+   },
+   {
+    "name": "3:2X-01",
+    "kind": "taper",
+    "box": {
+     "xM": 2666.15,
+     "yM": 0,
+     "wM": 80.98,
+     "hM": 82.5
+    }
+   },
+   {
+    "name": "4:-1-01",
+    "kind": "rect",
+    "lengthM": 218.5,
+    "widthM": 55,
+    "rotationDeg": 180,
+    "centre": {
+     "x": 2350.89,
+     "y": -192.5
+    }
+   },
+   {
+    "name": "4:-1^8:2",
+    "kind": "switch",
+    "box": {
+     "xM": 2460.14,
+     "yM": -220,
+     "wM": 59,
+     "hM": 220
+    }
+   },
+   {
+    "name": "4:1-01",
+    "kind": "rect",
+    "lengthM": 218.5,
+    "widthM": 55,
+    "rotationDeg": 180,
+    "centre": {
+     "x": 2350.89,
+     "y": -137.5
+    }
+   },
+   {
+    "name": "4:1^8:-2",
+    "kind": "switch",
+    "box": {
+     "xM": 2460.14,
+     "yM": -165,
+     "wM": 59,
+     "hM": 220
+    }
+   },
+   {
+    "name": "5:-1-01",
+    "kind": "rect",
+    "lengthM": 123.92,
+    "widthM": 55,
+    "rotationDeg": 90,
+    "centre": {
+     "x": -192.5,
+     "y": 290.14
+    }
+   },
+   {
+    "name": "5:-1^10:2",
+    "kind": "switch",
+    "box": {
+     "xM": -220,
+     "yM": 115.09,
+     "wM": 220,
+     "hM": 113.09
+    }
+   },
+   {
+    "name": "5:1-01",
+    "kind": "rect",
+    "lengthM": 123.92,
+    "widthM": 55,
+    "rotationDeg": 90,
+    "centre": {
+     "x": -137.5,
+     "y": 290.14
+    }
+   },
+   {
+    "name": "5:1^10:-2",
+    "kind": "switch",
+    "box": {
+     "xM": -165,
+     "yM": 115.09,
+     "wM": 220,
+     "hM": 113.09
+    }
+   },
+   {
+    "name": "7:-2-01",
+    "kind": "rect",
+    "lengthM": 245.31,
+    "widthM": 55,
+    "rotationDeg": 180,
+    "centre": {
+     "x": 2773.67,
+     "y": 285.18
+    }
+   },
+   {
+    "name": "7:-2X-01",
+    "kind": "taper",
+    "box": {
+     "xM": 2601.96,
+     "yM": 257.68,
+     "wM": 49.06,
+     "hM": 82.5
+    }
+   },
+   {
+    "name": "7:2-01",
+    "kind": "rect",
+    "lengthM": 245.31,
+    "widthM": 55,
+    "rotationDeg": 180,
+    "centre": {
+     "x": 2773.67,
+     "y": 395.18
+    }
+   },
+   {
+    "name": "7:2X-01",
+    "kind": "taper",
+    "box": {
+     "xM": 2601.96,
+     "yM": 340.18,
+     "wM": 49.06,
+     "hM": 82.5
+    }
+   },
+   {
+    "name": "8:-2-01",
+    "kind": "rect",
+    "lengthM": 166.53,
+    "widthM": 55,
+    "rotationDeg": 0,
+    "centre": {
+     "x": 266.96,
+     "y": 27.5
+    }
+   },
+   {
+    "name": "8:-2-02",
+    "kind": "rect",
+    "lengthM": 168.83,
+    "widthM": 55,
+    "rotationDeg": 0,
+    "centre": {
+     "x": 603.47,
+     "y": 0
+    }
+   },
+   {
+    "name": "8:-2-03",
+    "kind": "rect",
+    "lengthM": 168.83,
+    "widthM": 55,
+    "rotationDeg": 0,
+    "centre": {
+     "x": 772.29,
+     "y": 0
+    }
+   },
+   {
+    "name": "8:-2-04",
+    "kind": "rect",
+    "lengthM": 168.83,
+    "widthM": 55,
+    "rotationDeg": 0,
+    "centre": {
+     "x": 941.12,
+     "y": 0
+    }
+   },
+   {
+    "name": "8:-2-05",
+    "kind": "rect",
+    "lengthM": 168.83,
+    "widthM": 55,
+    "rotationDeg": 0,
+    "centre": {
+     "x": 1109.95,
+     "y": 0
+    }
+   },
+   {
+    "name": "8:-2-06",
+    "kind": "rect",
+    "lengthM": 168.83,
+    "widthM": 55,
+    "rotationDeg": 0,
+    "centre": {
+     "x": 1278.78,
+     "y": 0
+    }
+   },
+   {
+    "name": "8:-2-07",
+    "kind": "rect",
+    "lengthM": 168.83,
+    "widthM": 55,
+    "rotationDeg": 0,
+    "centre": {
+     "x": 1447.6,
+     "y": 0
+    }
+   },
+   {
+    "name": "8:-2-08",
+    "kind": "rect",
+    "lengthM": 168.83,
+    "widthM": 55,
+    "rotationDeg": 0,
+    "centre": {
+     "x": 1616.43,
+     "y": 0
+    }
+   },
+   {
+    "name": "8:-2-09",
+    "kind": "rect",
+    "lengthM": 168.83,
+    "widthM": 55,
+    "rotationDeg": 0,
+    "centre": {
+     "x": 1785.26,
+     "y": 0
+    }
+   },
+   {
+    "name": "8:-2-10",
+    "kind": "rect",
+    "lengthM": 147.33,
+    "widthM": 55,
+    "rotationDeg": 0,
+    "centre": {
+     "x": 2238.01,
+     "y": 55
+    }
+   },
+   {
+    "name": "8:-2X-01",
+    "kind": "taper",
+    "box": {
+     "xM": 350.23,
+     "yM": -27.5,
+     "wM": 168.83,
+     "hM": 82.5
+    }
+   },
+   {
+    "name": "8:-2X-02",
+    "kind": "taper",
+    "box": {
+     "xM": 1869.67,
+     "yM": -27.5,
+     "wM": 294.67,
+     "hM": 110
+    }
+   },
+   {
+    "name": "8:-2X-03",
+    "kind": "taper",
+    "box": {
+     "xM": 2311.68,
+     "yM": 0,
+     "wM": 148.46,
+     "hM": 82.5
+    }
+   },
+   {
+    "name": "8:2-01",
+    "kind": "rect",
+    "lengthM": 166.53,
+    "widthM": 55,
+    "rotationDeg": 0,
+    "centre": {
+     "x": 266.96,
+     "y": -27.5
+    }
+   },
+   {
+    "name": "8:2-02",
+    "kind": "rect",
+    "lengthM": 168.83,
+    "widthM": 55,
+    "rotationDeg": 0,
+    "centre": {
+     "x": 603.47,
+     "y": -55
+    }
+   },
+   {
+    "name": "8:2-03",
+    "kind": "rect",
+    "lengthM": 168.83,
+    "widthM": 55,
+    "rotationDeg": 0,
+    "centre": {
+     "x": 772.29,
+     "y": -55
+    }
+   },
+   {
+    "name": "8:2-04",
+    "kind": "rect",
+    "lengthM": 168.83,
+    "widthM": 55,
+    "rotationDeg": 0,
+    "centre": {
+     "x": 941.12,
+     "y": -55
+    }
+   },
+   {
+    "name": "8:2-05",
+    "kind": "rect",
+    "lengthM": 168.83,
+    "widthM": 55,
+    "rotationDeg": 0,
+    "centre": {
+     "x": 1109.95,
+     "y": -55
+    }
+   },
+   {
+    "name": "8:2-06",
+    "kind": "rect",
+    "lengthM": 168.83,
+    "widthM": 55,
+    "rotationDeg": 0,
+    "centre": {
+     "x": 1278.78,
+     "y": -55
+    }
+   },
+   {
+    "name": "8:2-07",
+    "kind": "rect",
+    "lengthM": 168.83,
+    "widthM": 55,
+    "rotationDeg": 0,
+    "centre": {
+     "x": 1447.6,
+     "y": -55
+    }
+   },
+   {
+    "name": "8:2-08",
+    "kind": "rect",
+    "lengthM": 168.83,
+    "widthM": 55,
+    "rotationDeg": 0,
+    "centre": {
+     "x": 1616.43,
+     "y": -55
+    }
+   },
+   {
+    "name": "8:2-09",
+    "kind": "rect",
+    "lengthM": 168.83,
+    "widthM": 55,
+    "rotationDeg": 0,
+    "centre": {
+     "x": 1785.26,
+     "y": -55
+    }
+   },
+   {
+    "name": "8:2-10",
+    "kind": "rect",
+    "lengthM": 147.33,
+    "widthM": 55,
+    "rotationDeg": 0,
+    "centre": {
+     "x": 2238.01,
+     "y": 0
+    }
+   },
+   {
+    "name": "8:2X-01",
+    "kind": "taper",
+    "box": {
+     "xM": 350.23,
+     "yM": -82.5,
+     "wM": 168.83,
+     "hM": 82.5
+    }
+   },
+   {
+    "name": "8:2X-02",
+    "kind": "taper",
+    "box": {
+     "xM": 1869.67,
+     "yM": -82.5,
+     "wM": 294.67,
+     "hM": 110
+    }
+   },
+   {
+    "name": "8:2X-03",
+    "kind": "taper",
+    "box": {
+     "xM": 2311.68,
+     "yM": -55,
+     "wM": 148.46,
+     "hM": 82.5
+    }
+   },
+   {
+    "name": "9:-2-01",
+    "kind": "rect",
+    "lengthM": 151.32,
+    "widthM": 55,
+    "rotationDeg": 180,
+    "centre": {
+     "x": 2526.3,
+     "y": 312.68
+    }
+   },
+   {
+    "name": "9:-2-02",
+    "kind": "rect",
+    "lengthM": 151.32,
+    "widthM": 55,
+    "rotationDeg": 180,
+    "centre": {
+     "x": 2374.98,
+     "y": 312.68
+    }
+   },
+   {
+    "name": "9:-2-03",
+    "kind": "rect",
+    "lengthM": 151.32,
+    "widthM": 55,
+    "rotationDeg": 180,
+    "centre": {
+     "x": 2223.67,
+     "y": 312.68
+    }
+   },
+   {
+    "name": "9:-2-04",
+    "kind": "rect",
+    "lengthM": 201.76,
+    "widthM": 55,
+    "rotationDeg": 180,
+    "centre": {
+     "x": 1845.38,
+     "y": 298.93
+    }
+   },
+   {
+    "name": "9:-2-05",
+    "kind": "rect",
+    "lengthM": 168.47,
+    "widthM": 55,
+    "rotationDeg": 180,
+    "centre": {
+     "x": 1441.35,
+     "y": 326.43
+    }
+   },
+   {
+    "name": "9:-2-06",
+    "kind": "rect",
+    "lengthM": 168.47,
+    "widthM": 55,
+    "rotationDeg": 180,
+    "centre": {
+     "x": 1272.88,
+     "y": 326.43
+    }
+   },
+   {
+    "name": "9:-2-07",
+    "kind": "rect",
+    "lengthM": 168.47,
+    "widthM": 55,
+    "rotationDeg": 180,
+    "centre": {
+     "x": 1104.41,
+     "y": 326.43
+    }
+   },
+   {
+    "name": "9:-2-08",
+    "kind": "rect",
+    "lengthM": 168.47,
+    "widthM": 55,
+    "rotationDeg": 180,
+    "centre": {
+     "x": 935.93,
+     "y": 326.43
+    }
+   },
+   {
+    "name": "9:-2-09",
+    "kind": "rect",
+    "lengthM": 168.47,
+    "widthM": 55,
+    "rotationDeg": 180,
+    "centre": {
+     "x": 767.46,
+     "y": 326.43
+    }
+   },
+   {
+    "name": "9:-2-10",
+    "kind": "rect",
+    "lengthM": 168.47,
+    "widthM": 55,
+    "rotationDeg": 180,
+    "centre": {
+     "x": 598.99,
+     "y": 326.43
+    }
+   },
+   {
+    "name": "9:-2-11",
+    "kind": "rect",
+    "lengthM": 168.47,
+    "widthM": 55,
+    "rotationDeg": 180,
+    "centre": {
+     "x": 430.51,
+     "y": 326.43
+    }
+   },
+   {
+    "name": "9:-2X-01",
+    "kind": "taper",
+    "box": {
+     "xM": 1946.25,
+     "yM": 271.43,
+     "wM": 201.76,
+     "hM": 68.75
+    }
+   },
+   {
+    "name": "9:-2X-02",
+    "kind": "taper",
+    "box": {
+     "xM": 1694.06,
+     "yM": 271.43,
+     "wM": 50.44,
+     "hM": 68.75
+    }
+   },
+   {
+    "name": "9:-2X-03",
+    "kind": "taper",
+    "box": {
+     "xM": 1525.59,
+     "yM": 285.18,
+     "wM": 168.47,
+     "hM": 68.75
+    }
+   },
+   {
+    "name": "9:-2X-04",
+    "kind": "taper",
+    "box": {
+     "xM": 180.9,
+     "yM": 285.18,
+     "wM": 165.38,
+     "hM": 68.75
+    }
+   },
+   {
+    "name": "9:2-01",
+    "kind": "rect",
+    "lengthM": 151.32,
+    "widthM": 55,
+    "rotationDeg": 180,
+    "centre": {
+     "x": 2526.3,
+     "y": 367.68
+    }
+   },
+   {
+    "name": "9:2-02",
+    "kind": "rect",
+    "lengthM": 151.32,
+    "widthM": 55,
+    "rotationDeg": 180,
+    "centre": {
+     "x": 2374.98,
+     "y": 367.68
+    }
+   },
+   {
+    "name": "9:2-03",
+    "kind": "rect",
+    "lengthM": 151.32,
+    "widthM": 55,
+    "rotationDeg": 180,
+    "centre": {
+     "x": 2223.67,
+     "y": 367.68
+    }
+   },
+   {
+    "name": "9:2-04",
+    "kind": "rect",
+    "lengthM": 201.76,
+    "widthM": 55,
+    "rotationDeg": 180,
+    "centre": {
+     "x": 1845.38,
+     "y": 353.93
+    }
+   },
+   {
+    "name": "9:2-05",
+    "kind": "rect",
+    "lengthM": 168.47,
+    "widthM": 55,
+    "rotationDeg": 180,
+    "centre": {
+     "x": 1441.35,
+     "y": 381.43
+    }
+   },
+   {
+    "name": "9:2-06",
+    "kind": "rect",
+    "lengthM": 168.47,
+    "widthM": 55,
+    "rotationDeg": 180,
+    "centre": {
+     "x": 1272.88,
+     "y": 381.43
+    }
+   },
+   {
+    "name": "9:2-07",
+    "kind": "rect",
+    "lengthM": 168.47,
+    "widthM": 55,
+    "rotationDeg": 180,
+    "centre": {
+     "x": 1104.41,
+     "y": 381.43
+    }
+   },
+   {
+    "name": "9:2-08",
+    "kind": "rect",
+    "lengthM": 168.47,
+    "widthM": 55,
+    "rotationDeg": 180,
+    "centre": {
+     "x": 935.93,
+     "y": 381.43
+    }
+   },
+   {
+    "name": "9:2-09",
+    "kind": "rect",
+    "lengthM": 168.47,
+    "widthM": 55,
+    "rotationDeg": 180,
+    "centre": {
+     "x": 767.46,
+     "y": 381.43
+    }
+   },
+   {
+    "name": "9:2-10",
+    "kind": "rect",
+    "lengthM": 168.47,
+    "widthM": 55,
+    "rotationDeg": 180,
+    "centre": {
+     "x": 598.99,
+     "y": 381.43
+    }
+   },
+   {
+    "name": "9:2-11",
+    "kind": "rect",
+    "lengthM": 168.47,
+    "widthM": 55,
+    "rotationDeg": 180,
+    "centre": {
+     "x": 430.51,
+     "y": 381.43
+    }
+   },
+   {
+    "name": "9:2X-01",
+    "kind": "taper",
+    "box": {
+     "xM": 1946.25,
+     "yM": 326.43,
+     "wM": 201.76,
+     "hM": 68.75
+    }
+   },
+   {
+    "name": "9:2X-02",
+    "kind": "taper",
+    "box": {
+     "xM": 1694.06,
+     "yM": 326.43,
+     "wM": 50.44,
+     "hM": 68.75
+    }
+   },
+   {
+    "name": "9:2X-03",
+    "kind": "taper",
+    "box": {
+     "xM": 1525.59,
+     "yM": 340.18,
+     "wM": 168.47,
+     "hM": 68.75
+    }
+   },
+   {
+    "name": "9:2X-04",
+    "kind": "taper",
+    "box": {
+     "xM": 180.9,
+     "yM": 340.18,
+     "wM": 165.38,
+     "hM": 68.75
+    }
+   }
+  ]
+ },
+ "T3-2026-12-09": {
+  "count": 99,
+  "shapes": [
+   {
+    "name": "1:-2-01",
+    "kind": "rect",
+    "lengthM": 57,
+    "widthM": 55,
+    "rotationDeg": -90,
+    "centre": {
+     "x": 65.53,
+     "y": 284.47
+    }
+   },
+   {
+    "name": "1:-2~1:-2",
+    "kind": "corner",
+    "box": {
+     "xM": 38.03,
+     "yM": 312.97,
+     "wM": 55,
+     "hM": 55
+    }
+   },
+   {
+    "name": "1:1-01",
+    "kind": "rect",
+    "lengthM": 57,
+    "widthM": 55,
+    "rotationDeg": -90,
+    "centre": {
+     "x": 10.53,
+     "y": 284.47
+    }
+   },
+   {
+    "name": "1:1~1:1",
+    "kind": "corner",
+    "box": {
+     "xM": -16.97,
+     "yM": 312.97,
+     "wM": 110,
+     "hM": 110
+    }
+   },
+   {
+    "name": "1:1x24:-2",
+    "kind": "cross",
+    "box": {
+     "xM": 93.03,
+     "yM": 312.97,
+     "wM": 120.27,
+     "hM": 110
+    }
+   },
+   {
+    "name": "10:1-01",
+    "kind": "rect",
+    "lengthM": 213.57,
+    "widthM": 55,
+    "rotationDeg": 0,
+    "centre": {
+     "x": 2155.96,
+     "y": -165
+    }
+   },
+   {
+    "name": "10:1^9:-1",
+    "kind": "switch",
+    "box": {
+     "xM": 2262.74,
+     "yM": -192.5,
+     "wM": 161.8,
+     "hM": 192.5
+    }
+   },
+   {
+    "name": "11:-2-01",
+    "kind": "rect",
+    "lengthM": 211.64,
+    "widthM": 55,
+    "rotationDeg": 180,
+    "centre": {
+     "x": 2644.33,
+     "y": -55
+    }
+   },
+   {
+    "name": "11:-2X-01",
+    "kind": "taper",
+    "box": {
+     "xM": 2424.55,
+     "yM": -82.5,
+     "wM": 113.96,
+     "hM": 82.5
+    }
+   },
+   {
+    "name": "11:2-01",
+    "kind": "rect",
+    "lengthM": 211.64,
+    "widthM": 55,
+    "rotationDeg": 180,
+    "centre": {
+     "x": 2644.33,
+     "y": 55
+    }
+   },
+   {
+    "name": "11:2X-01",
+    "kind": "taper",
+    "box": {
+     "xM": 2424.55,
+     "yM": 0,
+     "wM": 113.96,
+     "hM": 82.5
+    }
+   },
+   {
+    "name": "12:-1-01",
+    "kind": "rect",
+    "lengthM": 57,
+    "widthM": 55,
+    "rotationDeg": 90,
+    "centre": {
+     "x": 10.53,
+     "y": 83.5
+    }
+   },
+   {
+    "name": "12:2-01",
+    "kind": "rect",
+    "lengthM": 57,
+    "widthM": 55,
+    "rotationDeg": 90,
+    "centre": {
+     "x": 65.53,
+     "y": 83.5
+    }
+   },
+   {
+    "name": "18:1-01",
+    "kind": "rect",
+    "lengthM": 24.31,
+    "widthM": 55,
+    "rotationDeg": -90,
+    "centre": {
+     "x": -126.97,
+     "y": 251.9
+    }
+   },
+   {
+    "name": "18:1^24:-2",
+    "kind": "switch",
+    "box": {
+     "xM": -154.47,
+     "yM": 176.87,
+     "wM": 192.5,
+     "hM": 62.87
+    }
+   },
+   {
+    "name": "2:-2-01",
+    "kind": "rect",
+    "lengthM": 73.78,
+    "widthM": 55,
+    "rotationDeg": 180,
+    "centre": {
+     "x": 449.83,
+     "y": 340.47
+    }
+   },
+   {
+    "name": "2:-2X-01",
+    "kind": "taper",
+    "box": {
+     "xM": 271.05,
+     "yM": 285.47,
+     "wM": 141.88,
+     "hM": 82.5
+    }
+   },
+   {
+    "name": "2:-2X-02",
+    "kind": "taper",
+    "box": {
+     "xM": 214.3,
+     "yM": 285.47,
+     "wM": 56.75,
+     "hM": 82.5
+    }
+   },
+   {
+    "name": "2:2-01",
+    "kind": "rect",
+    "lengthM": 73.78,
+    "widthM": 55,
+    "rotationDeg": 180,
+    "centre": {
+     "x": 449.83,
+     "y": 395.47
+    }
+   },
+   {
+    "name": "2:2X-01",
+    "kind": "taper",
+    "box": {
+     "xM": 271.05,
+     "yM": 367.97,
+     "wM": 141.88,
+     "hM": 82.5
+    }
+   },
+   {
+    "name": "2:2X-02",
+    "kind": "taper",
+    "box": {
+     "xM": 214.3,
+     "yM": 367.97,
+     "wM": 56.75,
+     "hM": 82.5
+    }
+   },
+   {
+    "name": "23:-2-01",
+    "kind": "rect",
+    "lengthM": 22.7,
+    "widthM": 55,
+    "rotationDeg": -90,
+    "centre": {
+     "x": 65.53,
+     "y": 165.52
+    }
+   },
+   {
+    "name": "23:-2X-01",
+    "kind": "taper",
+    "box": {
+     "xM": 38.03,
+     "yM": 134.7,
+     "wM": 82.5,
+     "hM": 19.46
+    }
+   },
+   {
+    "name": "23:-2X-02",
+    "kind": "taper",
+    "box": {
+     "xM": 38.03,
+     "yM": 112,
+     "wM": 82.5,
+     "hM": 22.7
+    }
+   },
+   {
+    "name": "23:2-01",
+    "kind": "rect",
+    "lengthM": 22.7,
+    "widthM": 55,
+    "rotationDeg": -90,
+    "centre": {
+     "x": 10.53,
+     "y": 165.52
+    }
+   },
+   {
+    "name": "23:2X-01",
+    "kind": "taper",
+    "box": {
+     "xM": -44.47,
+     "yM": 134.7,
+     "wM": 82.5,
+     "hM": 19.46
+    }
+   },
+   {
+    "name": "23:2X-02",
+    "kind": "taper",
+    "box": {
+     "xM": -44.47,
+     "yM": 112,
+     "wM": 82.5,
+     "hM": 22.7
+    }
+   },
+   {
+    "name": "24:-2-01",
+    "kind": "rect",
+    "lengthM": 10.55,
+    "widthM": 55,
+    "rotationDeg": 90,
+    "centre": {
+     "x": 10.53,
+     "y": 245.02
+    }
+   },
+   {
+    "name": "24:-2-02",
+    "kind": "rect",
+    "lengthM": 5.68,
+    "widthM": 55,
+    "rotationDeg": 90,
+    "centre": {
+     "x": 10.53,
+     "y": 253.13
+    }
+   },
+   {
+    "name": "24:2-01",
+    "kind": "rect",
+    "lengthM": 10.55,
+    "widthM": 55,
+    "rotationDeg": 90,
+    "centre": {
+     "x": 65.53,
+     "y": 245.02
+    }
+   },
+   {
+    "name": "24:2-02",
+    "kind": "rect",
+    "lengthM": 5.68,
+    "widthM": 55,
+    "rotationDeg": 90,
+    "centre": {
+     "x": 65.53,
+     "y": 253.13
+    }
+   },
+   {
+    "name": "3:-1-01",
+    "kind": "rect",
+    "lengthM": 135.05,
+    "widthM": 55,
+    "rotationDeg": 0,
+    "centre": {
+     "x": 554.24,
+     "y": 395.47
+    }
+   },
+   {
+    "name": "3:-1-02",
+    "kind": "rect",
+    "lengthM": 139.36,
+    "widthM": 55,
+    "rotationDeg": 0,
+    "centre": {
+     "x": 917.47,
+     "y": 422.97
+    }
+   },
+   {
+    "name": "3:-1-03",
+    "kind": "rect",
+    "lengthM": 139.36,
+    "widthM": 55,
+    "rotationDeg": 0,
+    "centre": {
+     "x": 1056.83,
+     "y": 422.97
+    }
+   },
+   {
+    "name": "3:-1-04",
+    "kind": "rect",
+    "lengthM": 139.36,
+    "widthM": 55,
+    "rotationDeg": 0,
+    "centre": {
+     "x": 1196.19,
+     "y": 422.97
+    }
+   },
+   {
+    "name": "3:-1-05",
+    "kind": "rect",
+    "lengthM": 139.36,
+    "widthM": 55,
+    "rotationDeg": 0,
+    "centre": {
+     "x": 1335.55,
+     "y": 422.97
+    }
+   },
+   {
+    "name": "3:-1-06",
+    "kind": "rect",
+    "lengthM": 139.36,
+    "widthM": 55,
+    "rotationDeg": 0,
+    "centre": {
+     "x": 1474.91,
+     "y": 422.97
+    }
+   },
+   {
+    "name": "3:-1-07",
+    "kind": "rect",
+    "lengthM": 126.22,
+    "widthM": 55,
+    "rotationDeg": 0,
+    "centre": {
+     "x": 1812.7,
+     "y": 381.72
+    }
+   },
+   {
+    "name": "3:-1-08",
+    "kind": "rect",
+    "lengthM": 126.22,
+    "widthM": 55,
+    "rotationDeg": 0,
+    "centre": {
+     "x": 1938.92,
+     "y": 381.72
+    }
+   },
+   {
+    "name": "3:-1X-01",
+    "kind": "taper",
+    "box": {
+     "xM": 621.77,
+     "yM": 367.97,
+     "wM": 86.66,
+     "hM": 68.75
+    }
+   },
+   {
+    "name": "3:-1X-02",
+    "kind": "taper",
+    "box": {
+     "xM": 708.42,
+     "yM": 381.72,
+     "wM": 139.36,
+     "hM": 68.75
+    }
+   },
+   {
+    "name": "3:-1X-03",
+    "kind": "taper",
+    "box": {
+     "xM": 1544.6,
+     "yM": 381.72,
+     "wM": 78.78,
+     "hM": 68.75
+    }
+   },
+   {
+    "name": "3:-1X-04",
+    "kind": "taper",
+    "box": {
+     "xM": 1623.37,
+     "yM": 354.22,
+     "wM": 126.22,
+     "hM": 82.5
+    }
+   },
+   {
+    "name": "3:-1X-05",
+    "kind": "taper",
+    "box": {
+     "xM": 2002.03,
+     "yM": 354.22,
+     "wM": 150.28,
+     "hM": 68.75
+    }
+   },
+   {
+    "name": "3:2-01",
+    "kind": "rect",
+    "lengthM": 135.05,
+    "widthM": 55,
+    "rotationDeg": 0,
+    "centre": {
+     "x": 554.24,
+     "y": 340.47
+    }
+   },
+   {
+    "name": "3:2-02",
+    "kind": "rect",
+    "lengthM": 139.36,
+    "widthM": 55,
+    "rotationDeg": 0,
+    "centre": {
+     "x": 917.47,
+     "y": 367.97
+    }
+   },
+   {
+    "name": "3:2-03",
+    "kind": "rect",
+    "lengthM": 139.36,
+    "widthM": 55,
+    "rotationDeg": 0,
+    "centre": {
+     "x": 1056.83,
+     "y": 367.97
+    }
+   },
+   {
+    "name": "3:2-04",
+    "kind": "rect",
+    "lengthM": 139.36,
+    "widthM": 55,
+    "rotationDeg": 0,
+    "centre": {
+     "x": 1196.19,
+     "y": 367.97
+    }
+   },
+   {
+    "name": "3:2-05",
+    "kind": "rect",
+    "lengthM": 139.36,
+    "widthM": 55,
+    "rotationDeg": 0,
+    "centre": {
+     "x": 1335.55,
+     "y": 367.97
+    }
+   },
+   {
+    "name": "3:2-06",
+    "kind": "rect",
+    "lengthM": 139.36,
+    "widthM": 55,
+    "rotationDeg": 0,
+    "centre": {
+     "x": 1474.91,
+     "y": 367.97
+    }
+   },
+   {
+    "name": "3:2-07",
+    "kind": "rect",
+    "lengthM": 126.22,
+    "widthM": 55,
+    "rotationDeg": 0,
+    "centre": {
+     "x": 1812.7,
+     "y": 326.72
+    }
+   },
+   {
+    "name": "3:2-08",
+    "kind": "rect",
+    "lengthM": 126.22,
+    "widthM": 55,
+    "rotationDeg": 0,
+    "centre": {
+     "x": 1938.92,
+     "y": 326.72
+    }
+   },
+   {
+    "name": "3:2X-01",
+    "kind": "taper",
+    "box": {
+     "xM": 621.77,
+     "yM": 312.97,
+     "wM": 86.66,
+     "hM": 68.75
+    }
+   },
+   {
+    "name": "3:2X-02",
+    "kind": "taper",
+    "box": {
+     "xM": 708.42,
+     "yM": 326.72,
+     "wM": 139.36,
+     "hM": 68.75
+    }
+   },
+   {
+    "name": "3:2X-03",
+    "kind": "taper",
+    "box": {
+     "xM": 1544.6,
+     "yM": 326.72,
+     "wM": 78.78,
+     "hM": 68.75
+    }
+   },
+   {
+    "name": "3:2X-04",
+    "kind": "taper",
+    "box": {
+     "xM": 1623.37,
+     "yM": 299.22,
+     "wM": 126.22,
+     "hM": 82.5
+    }
+   },
+   {
+    "name": "3:2X-05",
+    "kind": "taper",
+    "box": {
+     "xM": 2002.03,
+     "yM": 299.22,
+     "wM": 150.28,
+     "hM": 68.75
+    }
+   },
+   {
+    "name": "3:2x4:1",
+    "kind": "cross",
+    "box": {
+     "xM": 2152.31,
+     "yM": 312.97,
+     "wM": 212.06,
+     "hM": 110
+    }
+   },
+   {
+    "name": "49:-1-01",
+    "kind": "rect",
+    "lengthM": 108.83,
+    "widthM": 55,
+    "rotationDeg": 90,
+    "centre": {
+     "x": -126.97,
+     "y": 318.47
+    }
+   },
+   {
+    "name": "5:-2-01",
+    "kind": "rect",
+    "lengthM": 38.82,
+    "widthM": 55,
+    "rotationDeg": 0,
+    "centre": {
+     "x": 2342.43,
+     "y": 395.47
+    }
+   },
+   {
+    "name": "5:-2-02",
+    "kind": "rect",
+    "lengthM": 113.69,
+    "widthM": 55,
+    "rotationDeg": 0,
+    "centre": {
+     "x": 2532.38,
+     "y": 422.97
+    }
+   },
+   {
+    "name": "5:-2X-01",
+    "kind": "taper",
+    "box": {
+     "xM": 2361.84,
+     "yM": 367.97,
+     "wM": 113.69,
+     "hM": 82.5
+    }
+   },
+   {
+    "name": "5:2-01",
+    "kind": "rect",
+    "lengthM": 38.82,
+    "widthM": 55,
+    "rotationDeg": 0,
+    "centre": {
+     "x": 2342.43,
+     "y": 340.47
+    }
+   },
+   {
+    "name": "5:2-02",
+    "kind": "rect",
+    "lengthM": 113.69,
+    "widthM": 55,
+    "rotationDeg": 0,
+    "centre": {
+     "x": 2532.38,
+     "y": 312.97
+    }
+   },
+   {
+    "name": "5:2X-01",
+    "kind": "taper",
+    "box": {
+     "xM": 2361.84,
+     "yM": 285.47,
+     "wM": 113.69,
+     "hM": 82.5
+    }
+   },
+   {
+    "name": "50:-1-01",
+    "kind": "rect",
+    "lengthM": 108.79,
+    "widthM": 55,
+    "rotationDeg": 90,
+    "centre": {
+     "x": -236.97,
+     "y": 318.45
+    }
+   },
+   {
+    "name": "51:-1-01",
+    "kind": "rect",
+    "lengthM": 109.76,
+    "widthM": 55,
+    "rotationDeg": 90,
+    "centre": {
+     "x": -346.97,
+     "y": 317.97
+    }
+   },
+   {
+    "name": "6:-1~12:-1",
+    "kind": "corner",
+    "box": {
+     "xM": -16.97,
+     "yM": -55,
+     "wM": 110,
+     "hM": 110
+    }
+   },
+   {
+    "name": "6:-1x12:-1",
+    "kind": "cross",
+    "box": {
+     "xM": 93.03,
+     "yM": -55,
+     "wM": 102.12,
+     "hM": 110
+    }
+   },
+   {
+    "name": "6:2~12:2",
+    "kind": "corner",
+    "box": {
+     "xM": 38.03,
+     "yM": 0,
+     "wM": 55,
+     "hM": 55
+    }
+   },
+   {
+    "name": "7:-2-01",
+    "kind": "rect",
+    "lengthM": 65.36,
+    "widthM": 55,
+    "rotationDeg": 180,
+    "centre": {
+     "x": 448.67,
+     "y": -27.5
+    }
+   },
+   {
+    "name": "7:-2X-01",
+    "kind": "taper",
+    "box": {
+     "xM": 267.45,
+     "yM": -82.5,
+     "wM": 148.55,
+     "hM": 82.5
+    }
+   },
+   {
+    "name": "7:-2X-02",
+    "kind": "taper",
+    "box": {
+     "xM": 196.15,
+     "yM": -82.5,
+     "wM": 71.3,
+     "hM": 82.5
+    }
+   },
+   {
+    "name": "7:2-01",
+    "kind": "rect",
+    "lengthM": 65.36,
+    "widthM": 55,
+    "rotationDeg": 180,
+    "centre": {
+     "x": 448.67,
+     "y": 27.5
+    }
+   },
+   {
+    "name": "7:2X-01",
+    "kind": "taper",
+    "box": {
+     "xM": 267.45,
+     "yM": 0,
+     "wM": 148.55,
+     "hM": 82.5
+    }
+   },
+   {
+    "name": "7:2X-02",
+    "kind": "taper",
+    "box": {
+     "xM": 196.15,
+     "yM": 0,
+     "wM": 71.3,
+     "hM": 82.5
+    }
+   },
+   {
+    "name": "8:-2-01",
+    "kind": "rect",
+    "lengthM": 151.29,
+    "widthM": 55,
+    "rotationDeg": 180,
+    "centre": {
+     "x": 1837.38,
+     "y": -27.5
+    }
+   },
+   {
+    "name": "8:-2-02",
+    "kind": "rect",
+    "lengthM": 146.54,
+    "widthM": 55,
+    "rotationDeg": 180,
+    "centre": {
+     "x": 1438.61,
+     "y": -55
+    }
+   },
+   {
+    "name": "8:-2-03",
+    "kind": "rect",
+    "lengthM": 146.54,
+    "widthM": 55,
+    "rotationDeg": 180,
+    "centre": {
+     "x": 1292.07,
+     "y": -55
+    }
+   },
+   {
+    "name": "8:-2-04",
+    "kind": "rect",
+    "lengthM": 146.54,
+    "widthM": 55,
+    "rotationDeg": 180,
+    "centre": {
+     "x": 1145.53,
+     "y": -55
+    }
+   },
+   {
+    "name": "8:-2-05",
+    "kind": "rect",
+    "lengthM": 146.54,
+    "widthM": 55,
+    "rotationDeg": 180,
+    "centre": {
+     "x": 998.99,
+     "y": -55
+    }
+   },
+   {
+    "name": "8:-2-06",
+    "kind": "rect",
+    "lengthM": 146.54,
+    "widthM": 55,
+    "rotationDeg": 180,
+    "centre": {
+     "x": 852.45,
+     "y": -55
+    }
+   },
+   {
+    "name": "8:-2-07",
+    "kind": "rect",
+    "lengthM": 146.54,
+    "widthM": 55,
+    "rotationDeg": 180,
+    "centre": {
+     "x": 705.91,
+     "y": -55
+    }
+   },
+   {
+    "name": "8:-2X-01",
+    "kind": "taper",
+    "box": {
+     "xM": 1658.42,
+     "yM": -55,
+     "wM": 103.32,
+     "hM": 68.75
+    }
+   },
+   {
+    "name": "8:-2X-02",
+    "kind": "taper",
+    "box": {
+     "xM": 1511.88,
+     "yM": -82.5,
+     "wM": 146.54,
+     "hM": 96.25
+    }
+   },
+   {
+    "name": "8:-2X-03",
+    "kind": "taper",
+    "box": {
+     "xM": 481.35,
+     "yM": -82.5,
+     "wM": 151.29,
+     "hM": 82.5
+    }
+   },
+   {
+    "name": "8:-2x9:-1",
+    "kind": "cross",
+    "box": {
+     "xM": 1913.02,
+     "yM": -55,
+     "wM": 176,
+     "hM": 110
+    }
+   },
+   {
+    "name": "8:1-01",
+    "kind": "rect",
+    "lengthM": 151.29,
+    "widthM": 55,
+    "rotationDeg": 180,
+    "centre": {
+     "x": 1837.38,
+     "y": 27.5
+    }
+   },
+   {
+    "name": "8:1-02",
+    "kind": "rect",
+    "lengthM": 146.54,
+    "widthM": 55,
+    "rotationDeg": 180,
+    "centre": {
+     "x": 1438.61,
+     "y": 0
+    }
+   },
+   {
+    "name": "8:1-03",
+    "kind": "rect",
+    "lengthM": 146.54,
+    "widthM": 55,
+    "rotationDeg": 180,
+    "centre": {
+     "x": 1292.07,
+     "y": 0
+    }
+   },
+   {
+    "name": "8:1-04",
+    "kind": "rect",
+    "lengthM": 146.54,
+    "widthM": 55,
+    "rotationDeg": 180,
+    "centre": {
+     "x": 1145.53,
+     "y": 0
+    }
+   },
+   {
+    "name": "8:1-05",
+    "kind": "rect",
+    "lengthM": 146.54,
+    "widthM": 55,
+    "rotationDeg": 180,
+    "centre": {
+     "x": 998.99,
+     "y": 0
+    }
+   },
+   {
+    "name": "8:1-06",
+    "kind": "rect",
+    "lengthM": 146.54,
+    "widthM": 55,
+    "rotationDeg": 180,
+    "centre": {
+     "x": 852.45,
+     "y": 0
+    }
+   },
+   {
+    "name": "8:1-07",
+    "kind": "rect",
+    "lengthM": 146.54,
+    "widthM": 55,
+    "rotationDeg": 180,
+    "centre": {
+     "x": 705.91,
+     "y": 0
+    }
+   },
+   {
+    "name": "8:1X-01",
+    "kind": "taper",
+    "box": {
+     "xM": 1658.42,
+     "yM": 0,
+     "wM": 103.32,
+     "hM": 68.75
+    }
+   },
+   {
+    "name": "8:1X-02",
+    "kind": "taper",
+    "box": {
+     "xM": 1511.88,
+     "yM": -27.5,
+     "wM": 146.54,
+     "hM": 96.25
+    }
+   },
+   {
+    "name": "8:1X-03",
+    "kind": "taper",
+    "box": {
+     "xM": 481.35,
+     "yM": -27.5,
+     "wM": 151.29,
+     "hM": 82.5
+    }
+   },
+   {
+    "name": "9:-1-01",
+    "kind": "rect",
+    "lengthM": 173.72,
+    "widthM": 55,
+    "rotationDeg": 180,
+    "centre": {
+     "x": 2175.88,
+     "y": -27.5
+    }
+   },
+   {
+    "name": "9:1-01",
+    "kind": "rect",
+    "lengthM": 173.72,
+    "widthM": 55,
+    "rotationDeg": 180,
+    "centre": {
+     "x": 2175.88,
+     "y": 27.5
+    }
+   }
+  ]
+ }
+}

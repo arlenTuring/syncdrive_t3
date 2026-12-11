@@ -723,4 +723,30 @@ describe('mapFileJson', () => {
     assert.equal(parsed.basemaps.length, 1)
     assert.equal(parsed.basemaps[0]?.parameters?.componentKind, 'trackGenerator')
   })
+
+  it('keeps the track generation record on the area through save and load', () => {
+    const area = {
+      ...createBlankArea('010', DEFAULT_MAP_PIXEL_SIZE),
+      trackGenRecord: {
+        fileName: 'T3.xodr',
+        rotationDeg: 90,
+        blockSize: { trackWidthPx: 26, metersPerBlockX: 50, metersPerBlockY: 40 },
+        merges: [{ from: 'U03', to: 'U02' }],
+        nudges: [{ name: 'D05', end: 'hi' as const, dPx: 12.5 }],
+        groups: [{ code: 'U', color: '#354357', count: 12 }],
+        summary: { nodes: 10, edges: 12, components: 1, lanes: 4, totalM: 1900 },
+        generatedAt: '2026-12-10T08:00:00.000Z',
+      },
+    }
+    const doc = buildMapFileV2('map-rec', '紀錄', DEFAULT_MAP_PIXEL_SIZE, [area], {})
+    const parsed = parseMapFileJson(JSON.parse(JSON.stringify(doc)))
+    assert.deepEqual(parsed.areas[0]?.trackGenRecord, area.trackGenRecord)
+  })
+
+  it('areas without a record stay without one', () => {
+    const doc = buildMapFileV2('map-none', '無', DEFAULT_MAP_PIXEL_SIZE, [createBlankArea('011', DEFAULT_MAP_PIXEL_SIZE)], {})
+    assert.equal('trackGenRecord' in (doc.areas[0] ?? {}), false)
+    const parsed = parseMapFileJson(JSON.parse(JSON.stringify(doc)))
+    assert.equal(parsed.areas[0]?.trackGenRecord, undefined)
+  })
 })

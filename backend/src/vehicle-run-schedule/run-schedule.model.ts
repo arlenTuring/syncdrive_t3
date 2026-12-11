@@ -1,4 +1,5 @@
 import type { PlannedDispatch } from '../dispatch/dispatch.plan';
+import { EXPIRED_UNSTARTED_REASON } from '../order/unstarted-expiry';
 import { operatingDayOf, operatingDayStart } from '../operating-day/operating-day';
 
 /**
@@ -243,6 +244,8 @@ export type CardState = 'planned' | 'issued' | 'running' | 'done' | 'faulted' | 
 
 export function cardState(order: LiveOrder | undefined): CardState {
   if (!order) return 'planned';
+  // 車端始終沒開始、過期由中心端收掉（unstarted-expiry.ts）：不是故障，是這張沒跑
+  if (order.closedReason === EXPIRED_UNSTARTED_REASON) return 'cancelled';
   if (order.status === 'FAULTED') return 'faulted';
   if (order.cancelRequested || /cancel/i.test(order.closedReason ?? '')) return 'cancelled';
   if (order.status === 'END') return 'done';

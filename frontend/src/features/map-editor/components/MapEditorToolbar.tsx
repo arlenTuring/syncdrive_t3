@@ -12,6 +12,7 @@ import {
   Redo2,
   Ruler,
   ScanSearch,
+  SlidersHorizontal,
   Undo2,
 } from 'lucide-react'
 import type { ComponentType } from 'react'
@@ -74,6 +75,8 @@ type MapEditorToolbarProps = {
   isPrimaryMap?: boolean
   /** 不是主要地圖時：設為主要地圖（會先檢查部署中的班表，見 SetPrimaryMapDialog） */
   onSetPrimaryMap?: () => void
+  /** 檢視軌道生成參數；地圖上沒有生成出來的軌道時不給，按鈕就不出現 */
+  onOpenTrackGenParams?: () => void
 }
 
 /**
@@ -201,6 +204,7 @@ export function MapEditorToolbar({
   onRetrySync,
   isPrimaryMap = false,
   onSetPrimaryMap,
+  onOpenTrackGenParams,
 }: MapEditorToolbarProps) {
   const { t } = useTranslation()
   const isEdit = mapEditorMode === 'edit'
@@ -283,6 +287,9 @@ export function MapEditorToolbar({
         )}
 
         <Button hierarchy="subordinate" variant="outlined" leadingIcon={<Crosshair />} onPress={onCenterMap} title={t('mapEditor.toolbar.centerTitle')}>{t('mapEditor.toolbar.center')}</Button>
+        {onOpenTrackGenParams ? (
+          <Button hierarchy="subordinate" variant="outlined" leadingIcon={<SlidersHorizontal />} onPress={onOpenTrackGenParams} title={t('mapEditor.trackGenParams.buttonTitle')}>{t('mapEditor.trackGenParams.button')}</Button>
+        ) : null}
 
         {/* 檢視／編輯：切到檢視＝離開編輯（有變更會先詢問） */}
         <SegmentedControl

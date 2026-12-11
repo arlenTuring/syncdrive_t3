@@ -16,6 +16,11 @@ import { VehicleModelManagement } from '../vehicle-editor/management/VehicleMode
 import { Inspector } from './components/Inspector'
 import { TrajectoryPanel } from './components/TrajectoryPanel'
 import { LeaveEditConfirmDialog } from './components/LeaveEditConfirmDialog'
+import {
+  TrackGenParamsDialog,
+  type TrackGenParamsEntry,
+} from './components/TrackGenParamsDialog'
+import { areaHasTrackGenTracks } from './utils/fieldFromArea'
 import { PointTopologyEditorDialog } from './components/PointTopologyEditorDialog'
 import { MapAreaCanvas } from './components/MapAreaCanvas'
 import { MapListDrawer, type MapListDrawerTab } from './components/MapListDrawer'
@@ -261,6 +266,9 @@ import {
   getTrackGenAreaId,
   TRACKGEN_AREA_ID_KEY,
   isTrackGenComponent,
+  trackGenRecordFromBasemap,
+  trackKindOfFacilityName,
+  type TrackGenRecord,
 } from './utils/trackGenFacility'
 import {
   CORNER_TRACK_KEY,
@@ -434,6 +442,7 @@ export default function MapEditorApp({
   const [editSessionBaseline, setEditSessionBaseline] =
     useState<EditSessionSnapshot | null>(null)
   const [leaveEditDialogOpen, setLeaveEditDialogOpen] = useState(false)
+  const [trackGenParamsOpen, setTrackGenParamsOpen] = useState(false)
   const [leaveEditNavigateToLibrary, setLeaveEditNavigateToLibrary] =
     useState(false)
   const [autosaveStatus, setAutosaveStatus] = useState<
@@ -2770,6 +2779,36 @@ export default function MapEditorApp({
    * 產出一個新的 Area 裝它們，而不是塞進既有的 Area：生成的是一整套座標系，
    * 混進別人的 Area 會與那裡既有的設施座標打架。使用者要合併時再自己搬。
    */
+  /*
+   * 軌道生成參數：每個由軌道生成建出來的 Area，當初用了什麼參數。
+   * 先看 Area 自己記的；舊地圖沒記，就找還指向它的高精地圖元件；都沒有就是遺失。
+   */
+  const trackGenAreas = useMemo(
+    () => areas.filter((a) => a.trackGenRecord || areaHasTrackGenTracks(a)),
+    [areas],
+  )
+  const trackGenParamsEntries = useMemo((): TrackGenParamsEntry[] => {
+    if (!trackGenParamsOpen) return []
+    return trackGenAreas.map((area) => {
+      const owner = basemaps.find(
+        (b) => isTrackGenComponent(b.parameters) && getTrackGenAreaId(b.parameters) === area.id,
+      )
+      const trackCounts = { rect: 0, corner: 0, taper: 0, switch: 0, cross: 0 }
+      for (const f of area.facilities) {
+        if (f.type !== 'Track') continue
+        const kind = trackKindOfFacilityName(f.name)
+        if (kind) trackCounts[kind] += 1
+      }
+      return {
+        areaId: area.id,
+        areaName: area.customName || area.id,
+        source: area.trackGenRecord ? 'area' : owner ? 'basemap' : null,
+        record: area.trackGenRecord ?? (owner ? trackGenRecordFromBasemap(owner.parameters) : null),
+        trackCounts,
+      }
+    })
+  }, [trackGenParamsOpen, trackGenAreas, basemaps])
+
   /**
    * 生成軌道：直接在地圖上建出真正的軌道元件。
    *
@@ -2785,6 +2824,8 @@ export default function MapEditorApp({
       prebuilt?: TrackGenLayout,
       /** 預覽上分好的組：軌道照組的頭字加順序命名、照組的底色上色 */
       groups: TrackGenGroup[] = [],
+      /** 生成當下的參數，記在 Area 上（高精地圖元件刪掉後還查得到） */
+      record?: TrackGenRecord,
     ) => {
       const basemap = basemapsRef.current.find((b) => b.id === basemapId)
       if (!basemap || !prebuilt || !prebuilt.shapes.length) return
@@ -2849,6 +2890,7 @@ export default function MapEditorApp({
           yMaxM: built.extentM.hM,
         },
         facilities: [],
+        ...(record ? { trackGenRecord: record } : {}),
       }
 
       const facilities = built.facilities.map((f) => {
@@ -4262,6 +4304,9 @@ export default function MapEditorApp({
           onMapDisplayNameChange={onMapDisplayNameChange}
           onMapVersionChange={onMapVersionChange}
           onCenterMap={onCenterMap}
+          onOpenTrackGenParams={
+            trackGenAreas.length > 0 ? () => setTrackGenParamsOpen(true) : undefined
+          }
           canUndo={canUndo}
           canRedo={canRedo}
           onUndo={undo}
@@ -4878,6 +4923,11 @@ export default function MapEditorApp({
         onCancel={cancelLeaveDialog}
         onSave={confirmLeaveSaveAndExit}
         onDiscard={confirmLeaveDiscardAndExit}
+      />
+      <TrackGenParamsDialog
+        open={trackGenParamsOpen}
+        entries={trackGenParamsEntries}
+        onClose={() => setTrackGenParamsOpen(false)}
       />
     </div>
     </MapExtentProvider>

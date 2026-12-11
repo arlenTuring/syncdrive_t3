@@ -141,3 +141,40 @@
   background: var(--t3-slider-asset-bubble) center bottom / 29.6985px 35.8492px no-repeat;
   color: var(--color-white-100);
 }
+
+/*
+ * 節點（marks）：設計稿沒有這一項，照 Ant Design marks 的結構補上，顏色只用語意 token。
+ * 軌道上 8px 圓點；下方一列可點的節點文字（密集區域的小型文字按鈕，不用 Button 元件：高度只有 14px）。
+ */
+.t3-slider.has-marks { height: 40px; }
+.t3-slider__mark {
+  position: absolute;
+  top: 8px;
+  width: 8px;
+  height: 8px;
+  margin-left: -4px;
+  border-radius: 50%;
+  border: 1px solid var(--border-secondary);
+  background: var(--surface-popup);
+  box-sizing: border-box;
+  pointer-events: none;
+}
+.t3-slider__mark[data-active="true"] { border-color: var(--border-theme); }
+.t3-slider.is-disabled .t3-slider__mark { border-color: var(--border-disabled); }
+.t3-slider__mark-labels { position: absolute; left: 10px; right: 10px; top: 24px; height: 14px; }
+.t3-slider__mark-label {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  color: var(--text-tertiary);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.t3-slider__mark-label:hover { color: var(--text-primary); }
+.t3-slider__mark-label[data-active="true"] { color: var(--text-theme); }
+.t3-slider__mark-label:disabled { color: var(--text-disabled); cursor: not-allowed; }
+/* 帶節點的滑桿常有較長的數值（例如 -135°）：超出 24px 容器時左右平均溢出，保持在端點正上方 */
+.t3-slider.has-marks .t3-slider__label { display: flex; justify-content: center; }

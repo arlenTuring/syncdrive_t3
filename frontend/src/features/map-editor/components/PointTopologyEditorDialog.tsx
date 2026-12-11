@@ -1474,8 +1474,9 @@ export function PointTopologyEditorDialog({
       ? findFacilityDispatchDockingId(draft, selectedNode.id)
       : null
 
+  // 原本是貼齊視窗的 90%（外層沒有內距）；系統對話框外層有 16px 內距，用 vw／vh 才回到原尺寸
   return (
-    <Dialog headerless padded={false} title={t('mapEditor.pointTopology.title')} onClose={onClose} widthClassName="w-[90%]" heightClassName="h-[90%]">
+    <Dialog headerless padded={false} title={t('mapEditor.pointTopology.title')} onClose={onClose} widthClassName="w-[90vw]" heightClassName="h-[90vh]">
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border-quaternary px-3 py-2.5">
           <div className="min-w-0 flex flex-col gap-0.5">
             <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">

@@ -1,3 +1,6 @@
+import type { TrackGenMerge } from './trackGenMerge'
+import type { TrackGenNudge } from './trackGenNudge'
+
 
 /**
  * 軌道生成元件的參數存取與排版。
@@ -14,6 +17,8 @@ export const TRACKGEN_XODR_KEY = 'trackGenXodrContent'
 export const TRACKGEN_FILE_NAME_KEY = 'trackGenFileName'
 export const TRACKGEN_RESULT_KEY = 'trackGenResult'
 export const TRACKGEN_SETTINGS_KEY = 'trackGenSettings'
+/** 匯入 .xodr 時轉了幾度（逆時針為正） */
+export const TRACKGEN_ROTATION_KEY = 'trackGenRotationDeg'
 /** 這個元件上一次生成出來的 Area；重跑時取代它，不要越堆越多 */
 export const TRACKGEN_AREA_ID_KEY = 'trackGenAreaId'
 
@@ -167,5 +172,88 @@ export function defaultTrackGenParameters(): Record<string, unknown> {
   return {
     [TRACKGEN_KIND_KEY]: TRACKGEN_KIND_VALUE,
     [TRACKGEN_SETTINGS_KEY]: { ...DEFAULT_TRACKGEN_SETTINGS },
+  }
+}
+
+/**
+ * 生成當下用的參數，<strong>跟著生成出來的 Area 存</strong>。
+ *
+ * 這些參數原本只存在高精地圖元件上；元件一刪，地圖上的軌道還在，當初怎麼調的卻查不到
+ * 了（地圖_20261112 就是這樣）。Area 會跟著發布檔走，存在這裡才留得下來。
+ */
+export type TrackGenRecord = {
+  fileName: string | null
+  /** 匯入角度；null＝當時沒有記錄 */
+  rotationDeg: number | null
+  blockSize: TrackGenBlockSize
+  merges: TrackGenMerge[]
+  nudges: TrackGenNudge[]
+  groups: Array<{ code: string; color: string; count: number }>
+  summary: TrackGenSummary | null
+  /** ISO 時間；null＝當時沒有記錄 */
+  generatedAt: string | null
+}
+
+/** 從高精地圖元件的參數湊出紀錄（舊地圖的 Area 上沒有紀錄時用） */
+export function trackGenRecordFromBasemap(
+  parameters: Record<string, unknown> | undefined,
+): TrackGenRecord {
+  const rot = parameters?.[TRACKGEN_ROTATION_KEY]
+  const merges = parameters?.trackGenMerges
+  const nudges = parameters?.trackGenNudges
+  return {
+    fileName: getTrackGenFileName(parameters),
+    rotationDeg: typeof rot === 'number' && Number.isFinite(rot) ? rot : null,
+    blockSize: getTrackGenBlockSize(parameters),
+    merges: Array.isArray(merges) ? (merges as TrackGenMerge[]) : [],
+    nudges: Array.isArray(nudges) ? (nudges as TrackGenNudge[]) : [],
+    groups: [],
+    summary: getTrackGenSummary(parameters),
+    generatedAt: null,
+  }
+}
+
+/** 讀地圖檔裡的紀錄；格式不對就當沒有 */
+export function parseTrackGenRecord(raw: unknown): TrackGenRecord | undefined {
+  if (!raw || typeof raw !== 'object') return undefined
+  const r = raw as Record<string, unknown>
+  if (!r.blockSize || typeof r.blockSize !== 'object') return undefined
+  const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null)
+  return {
+    fileName: typeof r.fileName === 'string' ? r.fileName : null,
+    rotationDeg: num(r.rotationDeg),
+    blockSize: getTrackGenBlockSize({ [TRACKGEN_BLOCK_SIZE_KEY]: r.blockSize }),
+    merges: Array.isArray(r.merges) ? (r.merges as TrackGenMerge[]) : [],
+    nudges: Array.isArray(r.nudges) ? (r.nudges as TrackGenNudge[]) : [],
+    groups: Array.isArray(r.groups)
+      ? (r.groups as Array<Record<string, unknown>>).map((g) => ({
+          code: String(g.code ?? ''),
+          color: String(g.color ?? ''),
+          count: num(g.count) ?? 0,
+        }))
+      : [],
+    summary: getTrackGenSummary({ [TRACKGEN_RESULT_KEY]: r.summary }),
+    generatedAt: typeof r.generatedAt === 'string' ? r.generatedAt : null,
+  }
+}
+
+/** 生成對話框圖例的五種軌道 */
+export type TrackKind = 'rect' | 'corner' | 'taper' | 'switch' | 'cross'
+
+/** 設施名稱對到生成對話框圖例的種類 */
+export function trackKindOfFacilityName(name: string): TrackKind | null {
+  switch (name) {
+    case 'Rail':
+      return 'rect'
+    case 'RailCorner':
+      return 'corner'
+    case 'RailTaper':
+      return 'taper'
+    case 'RailSwitch':
+      return 'switch'
+    case 'RailCross':
+      return 'cross'
+    default:
+      return null
   }
 }

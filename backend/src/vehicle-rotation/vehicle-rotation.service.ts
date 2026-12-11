@@ -46,7 +46,8 @@ import {
   type OrderState,
   type ShuntLeg,
 } from './rotation.recovery';
-import { indexStates, RotationRuntimeStore, type ItemRow, type RuntimePatch } from './rotation.store';
+import { indexStates, RotationRuntimeStore, type ActiveOrder, type ItemRow, type RuntimePatch } from './rotation.store';
+import { isUnstartedExpired } from '../order/unstarted-expiry';
 
 export type { ShuntLeg } from './rotation.recovery';
 
@@ -1033,8 +1034,12 @@ export class VehicleRotationService implements OnModuleInit, OnModuleDestroy {
       // 剩下的時間不交給別台車。還在開的卡是它換手前自己的任務（例如晚了還沒開完），不能收：
       // 收了車會停在半路；等它開完再發回場。
       const own = new Set(run.legs.map((leg) => leg.orderId));
+      // 車端始終沒開始、早就過期的單（開跑時錯過的舊單）不算它手上的任務：車端已經略過它、不會再開，
+      // 也不會回報取消結案。算進來的話，回場單要等它「開完」或「取消確認」，永遠發不出去
+      // （2026-12-11 GCP：PMS07 的 261210-NT0834 讓輪替卡了 13 小時）。這種單由中心端另外結案（unstarted-expiry.ts）。
       const mine = (await this.store.activeOrders([item.outgoing], 0)).filter(
-        (order) => !own.has(order.orderId) && !(order.planOrderId != null && own.has(order.planOrderId)),
+        (order) => !own.has(order.orderId) && !(order.planOrderId != null && own.has(order.planOrderId))
+          && !isAbandonedUnstarted(order, now),
       );
       const driving = mine.filter((order) => !order.stationary);
       if (driving.length > 0) {
@@ -1846,4 +1851,12 @@ function parseRules(input: unknown): RotationRules {
 function rowsOf(result: unknown[]): number {
   if (result.length === 2 && Array.isArray(result[0]) && typeof result[1] === 'number') return result[1];
   return result.length;
+}
+
+/** 已下發、車端始終沒開始、計畫結束早就過了的單：車端已經略過它（規則見 unstarted-expiry.ts） */
+export function isAbandonedUnstarted(
+  order: Pick<ActiveOrder, 'status' | 'startedAt' | 'plannedEnd'>,
+  operatingNow: number,
+): boolean {
+  return order.status === 'PENDING' && order.startedAt == null && isUnstartedExpired(order.plannedEnd, operatingNow);
 }

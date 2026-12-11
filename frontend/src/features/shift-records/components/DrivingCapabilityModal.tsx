@@ -668,8 +668,9 @@ export function DrivingCapabilityModal({ orderId, onClose }: DrivingCapabilityMo
   }, [onClose]);
 
   return (
-    // 尺寸照設計稿（Figma 班表部署管理「運行紀錄」Dialog_Container 1200×900）；視窗太小時保留四邊 24（Dialog 規格）
-    <Dialog padded={false} title={t('shiftRecords.capabilityModal.title')} onClose={onClose} widthClassName="w-full max-w-300" heightClassName="h-225 max-h-[calc(100dvh-48px)]">
+    // 尺寸照 deploy.html（dlgDetail）：寬 1200、高度依內容，視窗太小時保留四邊 24（Dialog 規格）。
+    // Figma 原稿是固定 1200×900；2026-12-11 使用者指定以 deploy.html 為準（雙環境比對 D07-1）
+    <Dialog padded={false} title={t('shiftRecords.capabilityModal.title')} onClose={onClose} widthClassName="w-full max-w-300" heightClassName="max-h-[calc(100dvh-48px)]">
         <div className="shrink-0 px-5 pt-3 pb-1">
           {model ? (
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">

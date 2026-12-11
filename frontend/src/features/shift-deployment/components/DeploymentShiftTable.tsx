@@ -9,9 +9,7 @@ import { DeployTag, tripStatusTone } from './DeployTag';
 import { Button, IconButton, Pagination, Tabs, tabPanelProps } from '../../../components/ui';
 import { useAuth } from '../../access-control/AuthContext';
 import { STICKY_SCROLL_CONTAINER_CLASS, StickyColumnScrollbar } from '../../../components/StickyColumnScrollbar';
-
-/** 全螢幕兩欄表格每頁幾筆 */
-const FULL_PAGE_SIZE = 20;
+import { useFitPageSize, usePagedRows } from '../hooks/useFitPageSize';
 
 /**
  * 班次表（設計稿 .trips）：淡藍底卡片，工具列＝頁籤、目前班表標籤、全螢幕鈕；
@@ -38,6 +36,13 @@ export function DeploymentShiftTable({
   const [full, setFull] = useState(false);
   const rows = tab === 'mainline' ? mainline : maintenance;
   const scrollRef = useRef<HTMLDivElement>(null);
+  // 設計稿：每頁列數依表格可用高度自動算，分頁列固定在底部，整頁不捲動（雙環境比對 D01-6、D05-1）
+  const fit = useFitPageSize(scrollRef);
+  const paged = usePagedRows(rows, fit);
+  const changeTab = (next: ShiftListTab) => {
+    setTab(next);
+    paged.reset();
+  };
 
   return (
     <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl bg-surface-theme-light">
@@ -47,7 +52,7 @@ export function DeploymentShiftTable({
             idBase="deployment-shift"
             label="班次類別"
             value={tab}
-            onChange={setTab}
+            onChange={changeTab}
             items={[
               { id: 'mainline', label: t('shiftDeployment.table.tabMainline') },
               { id: 'maintenance', label: t('shiftDeployment.table.tabMaintenance') },
@@ -71,13 +76,14 @@ export function DeploymentShiftTable({
           {...tabPanelProps('deployment-shift', tab)}
           className={`min-h-0 flex-1 overflow-auto ${STICKY_SCROLL_CONTAINER_CLASS}`}
         >
-          {/* 設計稿欄寬：代號 100、載具 150、狀態 150、路線進度 464、發車時間 150、操作 90（可取消時加寬） */}
-          <table className="t3-table t3-table--on-card w-full min-w-[1104px] table-fixed border-separate border-spacing-0 text-left">
+          {/* 設計稿欄寬：代號 100、載具 150、狀態 150、路線進度 464、發車時間 150、操作 90（可取消時加寬）。
+              路線進度不給固定寬、吃剩下的寬度：視窗 1440 寬時表格不出橫向捲軸（雙環境比對 D12-1） */}
+          <table className="t3-table t3-table--on-card w-full min-w-[920px] table-fixed border-separate border-spacing-0 text-left">
             <colgroup>
               <col className="w-[100px]" />
               <col className="w-[150px]" />
               <col className="w-[150px]" />
-              <col className="w-[464px]" />
+              <col />
               <col className="w-[150px]" />
               <col className={canCancel && tab === 'mainline' ? 'w-[140px]' : 'w-[90px]'} />
             </colgroup>
@@ -93,13 +99,13 @@ export function DeploymentShiftTable({
             </thead>
             <tbody>
               {rows.length === 0 ? (
-                <tr>
+                <tr data-empty>
                   <td colSpan={6} className="py-10 text-center text-text-quaternary">
                     {t('shiftDeployment.table.empty')}
                   </td>
                 </tr>
               ) : (
-                rows.map((row) => (
+                paged.pageRows.map((row) => (
                   <tr key={row.shiftKey} data-delay={isDelayed(row) || undefined} data-done={isDone(row) || undefined}>
                     <Td sticky="left">{row.tripCode}</Td>
                     <Td>{row.vehicleCode}</Td>
@@ -122,6 +128,19 @@ export function DeploymentShiftTable({
         </div>
         <StickyColumnScrollbar targetRef={scrollRef} />
       </div>
+      {rows.length > 0 ? (
+        <div className="shrink-0 px-3 py-2">
+          <Pagination
+            page={paged.page}
+            total={rows.length}
+            pageSize={paged.pageSize}
+            pageSizes={paged.pageSizes}
+            onChange={paged.setPage}
+            onPageSizeChange={paged.setPageSize}
+            showQuickJump
+          />
+        </div>
+      ) : null}
 
       {full ? (
         <FullscreenTrips
@@ -209,11 +228,10 @@ function FullscreenTrips({
 
 function FullColumn({ title, rows, withTaskType }: { title: string; rows: ShiftRow[]; withTaskType: boolean }) {
   const { t } = useTranslation();
-  const [page, setPage] = useState(1);
   const scrollRef = useRef<HTMLDivElement>(null);
-  const pageCount = Math.max(1, Math.ceil(rows.length / FULL_PAGE_SIZE));
-  const current = Math.min(page, pageCount);
-  const pageRows = rows.slice((current - 1) * FULL_PAGE_SIZE, current * FULL_PAGE_SIZE);
+  // 跟主表格同一套：每欄依可用高度自動算列數，分頁列固定在底部
+  const fit = useFitPageSize(scrollRef);
+  const { page, pageSize, pageSizes, pageRows, setPage, setPageSize } = usePagedRows(rows, fit);
   const columnCount = withTaskType ? 6 : 5;
 
   return (
@@ -234,7 +252,7 @@ function FullColumn({ title, rows, withTaskType }: { title: string; rows: ShiftR
             </thead>
             <tbody>
               {pageRows.length === 0 ? (
-                <tr>
+                <tr data-empty>
                   <td colSpan={columnCount} className="py-10 text-center text-text-quaternary">
                     {t('shiftDeployment.table.empty')}
                   </td>
@@ -256,8 +274,16 @@ function FullColumn({ title, rows, withTaskType }: { title: string; rows: ShiftR
         </div>
         <StickyColumnScrollbar targetRef={scrollRef} />
       </div>
-      {pageCount > 1 ? (
-        <Pagination page={current} total={rows.length} pageSize={FULL_PAGE_SIZE} onChange={setPage} />
+      {rows.length > 0 ? (
+        <Pagination
+          page={page}
+          total={rows.length}
+          pageSize={pageSize}
+          pageSizes={pageSizes}
+          onChange={setPage}
+          onPageSizeChange={setPageSize}
+          showQuickJump
+        />
       ) : null}
     </section>
   );

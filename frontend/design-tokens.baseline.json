@@ -506,7 +506,7 @@
   },
   "features/map-editor/components/TrackGenGraphic.tsx": {
     "hex": 3,
-    "palette": 10,
+    "palette": 9,
     "button": 2
   },
   "features/map-editor/components/TrackGenInspectorSection.tsx": {
@@ -912,6 +912,10 @@
   },
   "features/vehicle-run-history/QueryPanel.tsx": {
     "button": 2
+  },
+  "features/vehicle-run-schedule/VehicleRunSchedulePage.tsx": {
+    "palette": 2,
+    "button": 1
   },
   "features/video/SourceSelectDialog.tsx": {
     "button": 1

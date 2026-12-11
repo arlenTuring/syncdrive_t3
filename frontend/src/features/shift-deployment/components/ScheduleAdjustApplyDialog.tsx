@@ -1,12 +1,8 @@
-import { SiteDateTimeInput } from '../../../components/SiteDateTimeInput';
 import { Loader2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  ExecutionTimeField,
-  formatLocalHm,
-  formatLocalYmd,
-} from './ExecutionTimeField';
+import { formatLocalHm, formatLocalYmd } from './ExecutionTimeField';
+import { DatePicker } from '../../../components/ui';
 import { useDemoAccount } from '../../schedule-management/utils/demoAccountPreference';
 import { useSupervisorApprovalPreference } from '../../schedule-management/utils/supervisorApprovalPreference';
 import {
@@ -40,11 +36,8 @@ type ScheduleAdjustApplyDialogProps = {
   onApplied?: () => void;
 };
 
-const FIELD_LABEL = 'mb-1.5 block text-body-xs text-text-tertiary';
-const INPUT =
-  'h-10 w-full rounded-lg border border-border-quaternary bg-surface-primary px-3 pr-9 text-body-s text-text-primary outline-none focus:border-border-theme focus:ring-1 focus:ring-border-theme-light-trn [color-scheme:dark]';
-const EMPTY_PICKER =
-  '[&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-0 [&::-webkit-calendar-picker-indicator]:h-full [&::-webkit-calendar-picker-indicator]:w-full [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-0';
+/** 跟 DatePicker 的欄位名（.picker-label）同一個樣子：粗體小字、左右內距 8、下距 4 */
+const FIELD_LABEL = 'mb-1 block px-2 text-body-s-bold text-text-tertiary';
 
 export function ScheduleAdjustApplyDialog({
   onClose,
@@ -292,38 +285,31 @@ export function ScheduleAdjustApplyDialog({
           <>
             {/* 設計稿欄位列：日期、時間各 1/4，選擇班表 1/2，間距 12 */}
             <div className="relative z-20 grid shrink-0 grid-cols-4 gap-3 px-5 pt-3">
-              <label className="min-w-0">
-                <span className={FIELD_LABEL}>
-                  <span className="mr-0.5 text-status-error">*</span>
-                  {t('shiftDeployment.adjust.execDate')}
-                </span>
-                <div className="relative">
-                  <SiteDateTimeInput
-                    type="date"
-                    value={execDate}
-                    onChange={(e) => setExecDate(e.target.value)}
-                    className={`${INPUT} ${EMPTY_PICKER}`}
-                  />
-                </div>
-              </label>
-              <div className="min-w-0">
-                <span className={FIELD_LABEL}>
-                  <span className="mr-0.5 text-status-error">*</span>
-                  {t('shiftDeployment.adjust.execTime')}
-                </span>
-                <ExecutionTimeField
-                  value={execTime}
-                  onChange={setExecTime}
-                  onNow={() => {
-                    const now = new Date();
-                    setExecDate(formatLocalYmd(now));
-                    setExecTime(formatLocalHm(now));
-                  }}
-                />
-              </div>
+              {/* 設計稿用 T3 DatePicker／TimePicker（design-specs datepicker 規格），不用瀏覽器原生欄位（雙環境比對 D08-1） */}
+              <DatePicker
+                mode="date"
+                label={t('shiftDeployment.adjust.execDate')}
+                required
+                placeholder={t('shiftDeployment.adjust.pickerPlaceholder')}
+                value={ymdToDate(execDate)}
+                onChange={(next) => {
+                  if (next instanceof Date) setExecDate(formatLocalYmd(next));
+                }}
+              />
+              <DatePicker
+                mode="time"
+                label={t('shiftDeployment.adjust.execTime')}
+                required
+                showSeconds={false}
+                placeholder={t('shiftDeployment.adjust.pickerPlaceholder')}
+                value={hmToDate(execTime)}
+                onChange={(next) => {
+                  if (next instanceof Date) setExecTime(formatLocalHm(next));
+                }}
+              />
               <div className="col-span-2 min-w-0">
                 <span className={FIELD_LABEL}>
-                  <span className="mr-0.5 text-status-error">*</span>
+                  <span className="mr-0.5 text-status-error-emphasis">*</span>
                   {t('shiftDeployment.adjust.selectSchedule')}
                 </span>
                 <ShiftMenuSelect
@@ -449,4 +435,19 @@ export function ScheduleAdjustApplyDialog({
         </footer>
       </Dialog>
   );
+}
+
+/** 'YYYY-MM-DD' → 當地時間那一天的 Date；空字串或格式不對回 null */
+function ymdToDate(value: string): Date | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  return match ? new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3])) : null;
+}
+
+/** 'HH:mm' → 今天那個時刻的 Date（時間選擇器只看時分）；空字串或格式不對回 null */
+function hmToDate(value: string): Date | null {
+  const match = /^(\d{1,2}):(\d{2})/.exec(value);
+  if (!match) return null;
+  const date = new Date();
+  date.setHours(Number(match[1]), Number(match[2]), 0, 0);
+  return date;
 }

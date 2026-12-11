@@ -32,7 +32,10 @@ import {
   TRACKGEN_BLOCK_SIZE_KEY,
   getTrackGenBlockSize,
   TRACKGEN_RESULT_KEY,
+  TRACKGEN_ROTATION_KEY,
   TRACKGEN_XODR_KEY,
+  trackGenRecordFromBasemap,
+  type TrackGenRecord,
 } from '../utils/trackGenFacility'
 import { buildTrackGraph, type TrackGraph } from '../utils/trackGenGraph'
 import type { TrackGenGroup } from '../utils/trackGenGroups'
@@ -134,6 +137,7 @@ type Props = {
     basemapId: string,
     layout: TrackGenLayout,
     groups: TrackGenGroup[],
+    record: TrackGenRecord,
   ) => void
   /** 目前這張地圖的畫布尺寸（像素）——生成對話框要照它畫縮圖 */
   mapPixelSize?: { width: number; height: number }
@@ -179,6 +183,8 @@ export const BasemapNode = memo(function BasemapNode({
   const rootRef = useRef<HTMLDivElement>(null)
   const toolbarAnchorRef = useRef<HTMLDivElement>(null)
   const [pickerOpen, setPickerOpen] = useState(false)
+  /** 拖到元件上的 .xodr：先開選檔對話框選方向，不直接套用 */
+  const [pickerInitialFile, setPickerInitialFile] = useState<File | null>(null)
   const [selectedCellId, setSelectedCellId] = useState<string | null>(null)
   const [liveLayout, setLiveLayout] = useState<MapBasemapLayout | null>(null)
   const liveLayoutRef = useRef<MapBasemapLayout | null>(null)
@@ -383,22 +389,34 @@ export const BasemapNode = memo(function BasemapNode({
     if (!graph) return
     const measured = measureTrackGen(block, merges, nudges)
     if (!measured?.layout) return
+    const summary = {
+      nodes: graph.nodes.length,
+      edges: graph.edges.length,
+      components: graph.components,
+      lanes: new Set(graph.edges.flatMap((e) => e.lanes.map((l) => l.key))).size,
+      totalM: Math.round(graph.edges.reduce((t, e) => t + e.lengthM, 0)),
+    }
     // 摘要留著給屬性匡顯示，也讓「重新生成」知道上一次生成過
     onPatchParameters(basemap.id, {
-      [TRACKGEN_RESULT_KEY]: {
-        nodes: graph.nodes.length,
-        edges: graph.edges.length,
-        components: graph.components,
-        lanes: new Set(graph.edges.flatMap((e) => e.lanes.map((l) => l.key))).size,
-        totalM: Math.round(graph.edges.reduce((t, e) => t + e.lengthM, 0)),
-      },
+      [TRACKGEN_RESULT_KEY]: summary,
       [TRACKGEN_BLOCK_SIZE_KEY]: block,
       // 合併與微調都是使用者一塊一塊點出來的，重新生成要照他上次的樣子做
       [TRACKGEN_MERGES_KEY]: merges,
       [TRACKGEN_NUDGES_KEY]: nudges,
     })
-    onApplyTrackGen?.(basemap.id, measured.layout as TrackGenLayout, groups)
-  }, [basemap.id, measureTrackGen, onApplyTrackGen, onPatchParameters, pendingGraph])
+    // 同一份參數也記在生成出來的 Area 上：元件刪掉後還查得到當初怎麼調的
+    const previous = trackGenRecordFromBasemap(basemap.parameters)
+    onApplyTrackGen?.(basemap.id, measured.layout as TrackGenLayout, groups, {
+      fileName: previous.fileName,
+      rotationDeg: previous.rotationDeg,
+      blockSize: block,
+      merges,
+      nudges,
+      groups: groups.map((g) => ({ code: g.code, color: g.color, count: g.members.length })),
+      summary,
+      generatedAt: new Date().toISOString(),
+    })
+  }, [basemap.id, basemap.parameters, measureTrackGen, onApplyTrackGen, onPatchParameters, pendingGraph])
 
   const previewUrl = getBasemapPreviewUrl(basemap.parameters)
   const fileName = getBasemapFileName(basemap.parameters)
@@ -728,19 +746,11 @@ export const BasemapNode = memo(function BasemapNode({
       if (!file || !/\.xodr$/i.test(file.name)) return
       e.preventDefault()
       e.stopPropagation()
-      const reader = new FileReader()
-      reader.onload = () => {
-        const content = String(reader.result ?? '')
-        if (!content.trim()) return
-        onPatchParameters(basemap.id, {
-          [TRACKGEN_XODR_KEY]: content,
-          [TRACKGEN_FILE_NAME_KEY]: file.name,
-          [TRACKGEN_RESULT_KEY]: undefined,
-        })
-      }
-      reader.readAsText(file)
+      // 匯入方向要在排版前決定（排版會分別拉伸橫、縱向），所以拖放也走對話框確認方向
+      setPickerInitialFile(file)
+      setPickerOpen(true)
     },
-    [basemap.id, isTrackGen, onPatchParameters, readOnly],
+    [isTrackGen, readOnly],
   )
 
   const onConfirmFile = useCallback(
@@ -752,6 +762,7 @@ export const BasemapNode = memo(function BasemapNode({
         onPatchParameters(basemap.id, {
           [TRACKGEN_XODR_KEY]: selection.content,
           [TRACKGEN_FILE_NAME_KEY]: selection.file.name,
+          [TRACKGEN_ROTATION_KEY]: selection.rotationDeg ?? 0,
           [TRACKGEN_RESULT_KEY]: undefined,
         })
         setPickerOpen(false)
@@ -946,7 +957,7 @@ export const BasemapNode = memo(function BasemapNode({
             onResizePointerDown={onResizePointerDown}
           />
         ) : null}
-        {canEdit && selected && showToolbar ? (
+        {canEdit && selected && showToolbar && !sizeDialogOpen ? (
           <>
             <div
               ref={toolbarAnchorRef}
@@ -1179,8 +1190,15 @@ export const BasemapNode = memo(function BasemapNode({
       <BasemapFilePickerDialog
         open={pickerOpen}
         initialFileName={fileName}
-        onConfirm={onConfirmFile}
-        onCancel={() => setPickerOpen(false)}
+        initialFile={pickerInitialFile}
+        onConfirm={(selection) => {
+          setPickerInitialFile(null)
+          onConfirmFile(selection)
+        }}
+        onCancel={() => {
+          setPickerInitialFile(null)
+          setPickerOpen(false)
+        }}
       />
     </>
   )

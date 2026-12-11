@@ -18,6 +18,8 @@ import { DEFAULT_MAP_PIXEL_ORIGIN } from '../types/area'
 import type { MapBasemapLayout, MapBasemapObject } from '../types/basemap'
 import type { MapPlannedRoute } from '../types/mapFile'
 import type { TrackGenLayout } from '../utils/trackGenLayout'
+import type { TrackGenGroup } from '../utils/trackGenGroups'
+import type { TrackGenRecord } from '../utils/trackGenFacility'
 import type { PaletteItem } from '../constants/palette'
 import type {
   SlotEquipmentState,
@@ -55,6 +57,8 @@ type MapAreaCanvasProps = {
   onApplyTrackGen?: (
     basemapId: string,
     layout: TrackGenLayout,
+    groups: TrackGenGroup[],
+    record: TrackGenRecord,
   ) => void
   selectedAreaId: string | null
   selectedBasemapId?: string | null
@@ -662,8 +666,17 @@ export function MapAreaCanvas({
             top: panGutterPx,
             width: scaledW,
             height: scaledH,
+            // 畫布外框：畫在未縮放的這一層，縮放到多小都是 1px，看得出畫布到哪裡
+            ...(!isEmbedded && !inCropMode
+              ? { outline: '1px solid var(--border-secondary)' }
+              : {}),
           }}
         >
+          {!isEmbedded && !inCropMode ? (
+            <div className="pointer-events-none absolute bottom-full left-0 mb-1 whitespace-nowrap text-caption-1 text-text-secondary">
+              {`畫布 ${pixelSize.width} × ${pixelSize.height} px`}
+            </div>
+          ) : null}
         <div
           ref={mapRef}
           className="absolute left-0 top-0 origin-top-left"
@@ -671,7 +684,8 @@ export function MapAreaCanvas({
             width: layoutSize.width,
             height: layoutSize.height,
             transform: `scale(${mapScale})`,
-            background: inCropMode ? '#0a0e16' : (mapBackground ?? '#060a12'),
+            // 畫布底色要跟外圍黑色工作區拉開差距（原本 #060a12 跟黑色幾乎分不出來）
+            background: inCropMode ? '#0a0e16' : (mapBackground ?? 'var(--color-zinc-800)'),
           }}
           onDragOver={(e) => {
             if (

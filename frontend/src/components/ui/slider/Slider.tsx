@@ -11,6 +11,10 @@ import { cn } from '../cn';
  *   放開就恢復（聚焦本身不改外觀、不顯示外框）。
  * - Discrete 依 step 畫刻度（dot／line），Continuous 不畫。
  *
+ * - marks（同 Ant Design 的 marks）：軌道上畫節點、下方列出節點文字；點節點文字直接跳到該值，
+ *   拖曳或點軌道時離節點 6px 內會吸附到節點。給 marks 時元件高度多出一列節點文字。
+ * - included={false}（同 Ant Design）：不畫已選取段，用在以 0 為中心、可正可負的值（例如角度）。
+ *
  * 一般數值標籤在端點上方 4px、Pressed 時換成水滴氣泡；兩者都超出 24px 元件本體，
  * 父容器要留上方空間、不可 overflow: hidden 裁切。不要數值時給 showLabel={false}（例如工具列）。
  */
@@ -40,6 +44,10 @@ type CommonProps = {
   getAriaValueText?: (value: number) => string;
   /** 外層排版 class（寬度等）；不要用來改顏色或尺寸 */
   className?: string;
+  /** 節點：軌道上畫點、下方列文字，可點擊跳值；拖曳時就近吸附 */
+  marks?: ReadonlyArray<{ value: number; label?: ReactNode }>;
+  /** false＝不畫已選取段（值以中間為基準時用）。預設 true */
+  included?: boolean;
 };
 
 export type SliderProps = CommonProps & (
@@ -60,6 +68,8 @@ export type SliderProps = CommonProps & (
 
 /** Discrete 刻度太密時不畫（畫不清楚，也拖慢頁面） */
 const MAX_TICKS = 101;
+/** 拖曳或點軌道時，離節點這麼近就吸到節點上（px） */
+const MARK_SNAP_PX = 6;
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
@@ -86,6 +96,8 @@ export function Slider(props: SliderProps) {
     formatLabel,
     getAriaValueText,
     className,
+    marks,
+    included = true,
   } = props;
   const values: number[] = props.range ? [props.value[0], props.value[1]] : [props.value];
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -130,7 +142,21 @@ export function Slider(props: SliderProps) {
   const valueFromPointer = (clientX: number) => {
     const rect = bodyRef.current?.getBoundingClientRect();
     if (!rect || rect.width <= 0) return min;
-    return min + ((clientX - rect.left) / rect.width) * span;
+    const raw = min + ((clientX - rect.left) / rect.width) * span;
+    if (marks?.length && span > 0) {
+      const near = marks.find((mark) => Math.abs(((mark.value - raw) / span) * rect.width) <= MARK_SNAP_PX);
+      if (near) return near.value;
+    }
+    return raw;
+  };
+
+  /** 點節點文字：跳到該值，等同一次完整操作 */
+  const jumpTo = (target: number) => {
+    if (disabled) return;
+    const current = latest.current;
+    const index = props.range ? (Math.abs(target - current[0]!) <= Math.abs(target - current[1]!) ? 0 : 1) : 0;
+    setAt(index, target);
+    emitEnd();
   };
 
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
@@ -190,10 +216,11 @@ export function Slider(props: SliderProps) {
     for (let at = min; at <= max + step / 1e6; at += step) ticks.push(Math.min(max, at));
   }
   const [low, high] = props.range ? [values[0]!, values[1]!] : [min, values[0]!];
+  const hasMarks = !!marks?.length;
 
   return (
     <div
-      className={cn('t3-slider', props.range && 'is-range', disabled && 'is-disabled', active != null && 'is-pressed', className)}
+      className={cn('t3-slider', props.range && 'is-range', disabled && 'is-disabled', active != null && 'is-pressed', hasMarks && 'has-marks', className)}
       data-tick={tickStyle}
       data-thumb={props.range ? 'filled' : thumbStyle}
       aria-disabled={disabled || undefined}
@@ -208,7 +235,17 @@ export function Slider(props: SliderProps) {
         onLostPointerCapture={endPress}
       >
         <div className="t3-slider__rail" />
-        <div className="t3-slider__track" style={{ left: `${percent(low)}%`, width: `${percent(high) - percent(low)}%` }} />
+        {included ? (
+          <div className="t3-slider__track" style={{ left: `${percent(low)}%`, width: `${percent(high) - percent(low)}%` }} />
+        ) : null}
+        {marks?.map((mark) => (
+          <span
+            key={`mark-${mark.value}`}
+            className="t3-slider__mark"
+            data-active={values.includes(mark.value) ? 'true' : undefined}
+            style={{ left: `${percent(mark.value)}%` }}
+          />
+        ))}
         {ticks.map((tick) => (
           <span
             key={tick}
@@ -245,6 +282,24 @@ export function Slider(props: SliderProps) {
           </div>
         ))}
       </div>
+      {hasMarks ? (
+        <div className="t3-slider__mark-labels">
+          {marks!.map((mark) => (
+            <button
+              key={`mark-label-${mark.value}`}
+              type="button"
+              tabIndex={-1}
+              disabled={disabled}
+              className="t3-slider__mark-label text-caption-2"
+              data-active={values.includes(mark.value) ? 'true' : undefined}
+              style={{ left: `${percent(mark.value)}%` }}
+              onClick={() => jumpTo(mark.value)}
+            >
+              {mark.label ?? mark.value}
+            </button>
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }

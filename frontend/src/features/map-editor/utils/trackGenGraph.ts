@@ -1,4 +1,5 @@
 import type { LaneCenterline, LaneCenterlinePlan, RoadInfo } from '../opendrive/laneCenterlines'
+import { classifyJunction, junctionDrawsAsCross, type GraphJunction } from './trackGenJunctions'
 
 /**
  * 路網 → 圖（節點與邊）。
@@ -80,8 +81,10 @@ export type TrackGraph = {
   edges: GraphEdge[]
   /** 路口允許的通行配對，照 .xodr 的連接道列出來 */
   movements: NodeMovement[]
-  /** 連接道互相交叉的路口，畫成交叉軌道 */
+  /** 畫成交叉軌道的路口（交叉渡線、平面交叉） */
   crossings: NodeCrossing[]
+  /** 每個路口照車道接法判斷出來的種類（見 trackGenJunctions.ts） */
+  junctions: GraphJunction[]
   /** 診斷用：圖上有幾個環（邊數 − 節點數 + 連通塊數） */
   cycles: number
   components: number
@@ -340,6 +343,11 @@ export function buildTrackGraph(
   const movements: NodeMovement[] = []
   const crossings: NodeCrossing[] = []
   const seenCrossingJunctions = new Set<string>()
+  /** 每個路口：縫在哪個端點上、連接道有沒有在中途相交 */
+  const junctionAt = new Map<
+    string,
+    { pre: string; hit: { atX: number; atY: number; spanM: number } | null }
+  >()
   /*
    * 連接道<strong>在中途</strong>互相交叉的路口。
    *
@@ -379,8 +387,11 @@ export function buildTrackGraph(
         // 同一個路口的每一條連接道都會走到這裡，記一次就好
         if (!seenCrossingJunctions.has(road.junctionId)) {
           seenCrossingJunctions.add(road.junctionId)
-          const hit = crossingInJunction(junctionLanes.get(road.junctionId) ?? [])
-          if (hit) crossings.push({ nodeId: pre, ...hit })
+          // 要不要畫成交叉，等節點與邊都建好、路口辨識完再決定
+          junctionAt.set(road.junctionId, {
+            pre,
+            hit: crossingInJunction(junctionLanes.get(road.junctionId) ?? []),
+          })
         }
       }
       continue
@@ -494,6 +505,31 @@ export function buildTrackGraph(
 
   orthogonalise(nodes, edges)
 
+  /* ── 路口辨識 ───────────────────────────────────────────── */
+
+  const junctions: GraphJunction[] = []
+  for (const [junctionId, at] of junctionAt) {
+    const nodeId = weld.find(at.pre)
+    const incidentEdges = edges.filter((e) => e.from === nodeId || e.to === nodeId)
+    const bundleByLane = new Map<string, string>()
+    for (const e of incidentEdges) {
+      const bundle = [e.from, e.to].sort().join('|')
+      for (const l of e.lanes) bundleByLane.set(l.key, bundle)
+    }
+    const roadIds = new Set(incidentEdges.map((e) => e.roadId))
+    const junction = classifyJunction({
+      junctionId,
+      nodeId,
+      connectorLanes: junctionLanes.get(junctionId) ?? [],
+      roadLanes: [...roadIds].flatMap((id) => lanesByRoad.get(id) ?? []),
+      bundleOfLane: (key) => bundleByLane.get(key) ?? null,
+      crossesMidway: !!at.hit,
+    })
+    junctions.push(junction)
+    // 交叉軌道只畫在交叉渡線與平面交叉上；分岔的連接道就算擦過彼此也不算
+    if (at.hit && junctionDrawsAsCross(junction.kind)) crossings.push({ nodeId, ...at.hit })
+  }
+
   /* ── 診斷：環有幾個 ─────────────────────────────────────── */
 
   const comp = new Weld()
@@ -507,6 +543,7 @@ export function buildTrackGraph(
     edges,
     movements: movements.map((m) => ({ ...m, nodeId: weld.find(m.nodeId) })),
     crossings: crossings.map((c) => ({ ...c, nodeId: weld.find(c.nodeId) })),
+    junctions,
     components: roots.size,
     cycles: edges.length - nodes.size + roots.size,
   }

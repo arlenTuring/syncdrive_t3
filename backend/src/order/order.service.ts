@@ -1,4 +1,5 @@
 import { tripDelayMinutes } from './trip-delay';
+import { EXPIRED_UNSTARTED_REASON, isUnstartedExpired, UNSTARTED_EXPIRE_GRACE_MS } from './unstarted-expiry';
 import {
   Injectable,
   NotFoundException,
@@ -227,6 +228,49 @@ export class OrderService {
       release();
       if (this.orderLocks.get(orderId) === chained) this.orderLocks.delete(orderId);
     }
+  }
+
+  /**
+   * 替「車端始終沒開始、計畫結束早就過了」的單結案（規則見 unstarted-expiry.ts）。
+   *
+   * 車端略過這種單時不會回報，只能由中心端收：記下取消意圖（車端之後不能再把它開始），
+   * 直接轉成 FAULTED 結案、原因 expired_unstarted，並照取消流程通知車端。只收 PENDING、
+   * 沒有任何開始紀錄的單；已經開始過的單一律等車端回報，不由中心端代打。
+   */
+  async expireUnstartedOrders(operatingNow = this.toOperating(Date.now())): Promise<string[]> {
+    const cutoff = operatingNow - UNSTARTED_EXPIRE_GRACE_MS;
+    const candidates = await this.orderRepository
+      .createQueryBuilder('o')
+      .where('o.status = :status', { status: OrderStatus.PENDING })
+      .andWhere('o.plannedEnd > 0 AND o.plannedEnd < :cutoff', { cutoff: String(cutoff) })
+      .andWhere(`o.payload->>'cancel_requested_at' IS NULL`)
+      .andWhere(`o.payload->>'op_started_at' IS NULL AND o.payload->>'actual_started_at' IS NULL`)
+      .getMany();
+    const closed: string[] = [];
+    for (const candidate of candidates) {
+      const saved = await this.withOrderLock(candidate.id, async () => {
+        const order = await this.orderRepository.findOne({ where: { id: candidate.id } });
+        if (!order || order.status !== OrderStatus.PENDING) return null;
+        const payload = (order.payload ?? {}) as Record<string, unknown>;
+        if (payload.cancel_requested_at || payload.op_started_at != null || payload.actual_started_at != null) return null;
+        if (!isUnstartedExpired(order.plannedEnd, operatingNow)) return null;
+        const now = Date.now();
+        order.status = OrderStatus.FAULTED;
+        order.completedAt = String(now);
+        order.payload = {
+          ...payload,
+          cancel_requested_at: now,
+          closed_reason: EXPIRED_UNSTARTED_REASON,
+          op_completed_at: operatingNow,
+        };
+        return this.orderRepository.save(order);
+      });
+      if (!saved) continue;
+      this.orderMqttPublisher.publishCancel(saved.vehicleCode, saved.id);
+      closed.push(saved.id);
+    }
+    if (closed.length > 0) this.datasourceInvalidation.emitOrderLifecycle();
+    return closed;
   }
 
   async createOrder(

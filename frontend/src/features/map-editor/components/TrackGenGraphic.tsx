@@ -174,8 +174,9 @@ export function TrackGenGraphic({
   const hoveredRoad: RoadInfo | null =
     centerlines.roads.find((r) => r.id === hoverRoadId) ?? null
 
+  // 高精圖範圍：藍灰底＋虛線框，跟灰色畫布、黑色工作區分得出來
   return (
-    <div className="relative size-full overflow-hidden rounded-sm border border-zinc-600/60 bg-zinc-950/45">
+    <div className="relative size-full overflow-hidden rounded-sm border border-dashed border-border-primary bg-gray-800">
       <svg width={width} height={height} className="block">
         {centerlines.roads.map((road) => {
           const lanesOfRoad = laneByRoad.get(road.id) ?? []

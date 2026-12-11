@@ -28,6 +28,8 @@
  */
 
 
+import { EXPIRED_UNSTARTED_REASON } from '../order/unstarted-expiry';
+
 /** 計畫快照裡的一個載客班次（時間為營運日上的營運時刻，Epoch 毫秒） */
 export type DailyPlanTrip = {
   /** 跨日期、跨版本仍穩定可核對的計畫班次識別 */
@@ -366,6 +368,8 @@ export function summarizeDailyPlan(
       // 最後一張的結案原因代表這一班為什麼沒完成
       const last = closed[closed.length - 1]!;
       if (last.closedReason === 'cancelled_by_center') unachieved.cancelled += 1;
+      // 車端始終沒開始、過期由中心端收掉的單：照實算「已過時未執行」，不算故障
+      else if (last.closedReason === EXPIRED_UNSTARTED_REASON) unachieved.not_run_overdue += 1;
       else unachieved.faulted += 1;
       continue;
     }

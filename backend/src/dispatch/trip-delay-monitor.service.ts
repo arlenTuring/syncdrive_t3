@@ -5,6 +5,7 @@ import { tripDelayMinutes } from '../order/trip-delay';
 import { SystemFoundationSettingsService } from '../system-health/system-foundation-settings.service';
 import { OperatingClockService } from '../operating-day/operating-clock.service';
 import { DatasourceInvalidationService } from '../events/datasource-invalidation.service';
+import { OrderService } from '../order/order.service';
 
 const SCAN_INTERVAL_MS = 15_000;
 
@@ -53,6 +54,7 @@ export class TripDelayMonitorService implements OnModuleInit, OnModuleDestroy {
     private readonly clock: OperatingClockService,
     @Optional() private readonly invalidation?: DatasourceInvalidationService,
     @Optional() private readonly systemSettings?: SystemFoundationSettingsService,
+    @Optional() private readonly orders?: OrderService,
   ) {}
 
   onModuleInit(): void {
@@ -69,6 +71,12 @@ export class TripDelayMonitorService implements OnModuleInit, OnModuleDestroy {
     try {
       const operatingNow = this.clock.now();
       const day = this.clock.operatingDay();
+      // 車端略過、始終沒開始的過期單由中心端結案（unstarted-expiry.ts），不然會一直算成待開的任務
+      const expired = await this.orders?.expireUnstartedOrders(operatingNow).catch((error: unknown) => {
+        this.logger.warn(`過期未開始訂單結案失敗：${error instanceof Error ? error.message : String(error)}`);
+        return [];
+      });
+      if (expired && expired.length > 0) this.logger.log(`過期未開始訂單已結案 ${expired.length} 張：${expired.slice(0, 10).join('、')}${expired.length > 10 ? '…' : ''}`);
       const toleranceSeconds = (await this.systemSettings?.get())?.globalParams.tripDelayToleranceSeconds;
       const open: Array<{ id: string; planned_end: string; delay_minutes: number | null }> = await this.dataSource.query(
         `SELECT o.order_id AS id, o.planned_end::text AS planned_end, o.delay_minutes

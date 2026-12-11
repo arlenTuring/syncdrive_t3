@@ -134,6 +134,8 @@ export interface MapFileAreaEntry {
   mqtt?: MapAreaMqttFieldsEntry
   view?: MapAreaViewEntry
   facilities: MapFileFacilityEntry[]
+  /** 軌道生成當下的參數（見 MapAreaObject.trackGenRecord） */
+  trackGenRecord?: unknown
   /** 軌道接點（見 MapAreaObject.trackJoints） */
   trackJoints?: Array<{ id: string; px: number; py: number; xM: number; yM: number }>
 }

@@ -35,7 +35,8 @@ export type BasemapSourceType = 'image' | 'xodr'
 
 export type BasemapFileSelection =
   | { kind: 'image'; file: File; previewUrl: string }
-  | { kind: 'xodr'; file: File; content: string }
+  /** rotationDeg：匯入時轉了幾度（逆時針為正），內容已經是轉好的 */
+  | { kind: 'xodr'; file: File; content: string; rotationDeg?: number }
 
 export function getBasemapSourceType(
   parameters: Record<string, unknown> | undefined,

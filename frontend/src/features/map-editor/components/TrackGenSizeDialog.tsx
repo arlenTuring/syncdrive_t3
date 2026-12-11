@@ -816,9 +816,18 @@ function SizeDialogBody({
    * 祖先會變成 fixed 的定位基準，所以 `fixed inset-0` 不是貼齊視窗、而是貼齊那個被
    * 縮放過的容器——量出來對話框被連帶縮成 0.898 倍，還被推到畫面下緣切掉一半。
    */
+  /*
+   * 寬度跟著縮圖走：內容寬＝縮圖寬＋左右內距，對話框用 w-fit 包住它。縮圖寬度已經
+   * 依視窗算好（availW）；若對話框鎖在 max-w-md，四百多像素的框只露出縮圖中間一段。
+   * data-trackgen-size-dialog 給圖台判斷「對話框開著」，別拿掉。
+   */
   return createPortal(
-    <Dialog headerless padded={false} title={t('mapEditor.trackGen.title')} onClose={onCancel} widthClassName="max-w-md" heightClassName="max-h-full">
-<div className="gap-3 p-5 flex min-h-0 flex-1 flex-col overflow-auto">
+    <Dialog headerless padded={false} title={t('mapEditor.trackGen.title')} onClose={onCancel} widthClassName="w-fit max-w-[96vw]" heightClassName="max-h-full">
+      <div
+        className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto p-5"
+        style={{ width: Math.max(360, stageW + 40) }}
+        data-trackgen-size-dialog
+      >
         <div>
           <div className="text-body-m-bold text-text-primary">{t('mapEditor.trackGen.title')}</div>
           <p className="mt-1 text-body-xs text-text-quaternary">

@@ -1,4 +1,5 @@
 import type { FacilityObject } from './facility'
+import type { TrackGenRecord } from '../utils/trackGenFacility'
 import { ensureAreaContentScale } from '../utils/areaCoords'
 
 /** Area 在 Map 畫布上的外框（像素）— 僅為編輯用框線，不參與 MQTT 座標 */
@@ -65,6 +66,8 @@ export interface MapAreaObject {
   view: MapAreaView
   /** 設施 areaPosition 為區域座標；position 為場域公尺（隨 layout/domain 同步） */
   facilities: FacilityObject[]
+  /** 由軌道生成建出來的 Area：生成當下用的參數（見 TrackGenRecord） */
+  trackGenRecord?: TrackGenRecord
   /**
    * 軌道接點：兩塊以上的軌道在同一點相接時，<strong>現場座標只存這一份</strong>。
    * 軌道端點引用接點（parameters.trackGenEnds），現場中心線的頭尾由接點決定——

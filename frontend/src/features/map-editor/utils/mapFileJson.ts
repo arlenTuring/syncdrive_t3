@@ -52,6 +52,7 @@ import type { PointTopology } from '../types/pointTopology'
 import { parseMapRoutes } from './routePlanning'
 import { normalizeTrackGenOrientation } from './trackGenOrientation'
 import { settleTrackJointsInAreas } from './trackJoints'
+import { parseTrackGenRecord } from './trackGenFacility'
 import { backfillTrackGenLatPerBoxInAreas, deriveShapedTrackPathsInAreas } from './shapedTrackPaths'
 import { backfillTrackGenSpansInAreas } from './trackGenSpanBackfill'
 import { alignTrackRefFieldBoundsInAreas } from './trackRefFieldBoundsRepair'
@@ -441,6 +442,7 @@ function parseAreaEntry(entry: MapFileAreaEntry, index: number): MapAreaObject {
     mqtt: entry.mqtt,
     view,
     trackJoints: parseTrackJoints(entry.trackJoints),
+    ...(parseTrackGenRecord(entry.trackGenRecord) ? { trackGenRecord: parseTrackGenRecord(entry.trackGenRecord) } : {}),
     facilities: syncAreaFacilitiesFieldCoords(
       clampAreaFacilitiesInLayout(
         sanitizeFacilitiesForEditor(
@@ -723,6 +725,7 @@ export function areaToMapEntry(a: MapAreaObject): MapFileAreaEntry {
     view: { ...a.view },
     facilities: a.facilities.map(facilityToMapEntry),
     ...(a.trackJoints && a.trackJoints.length > 0 ? { trackJoints: a.trackJoints.map((j) => ({ ...j })) } : {}),
+    ...(a.trackGenRecord ? { trackGenRecord: structuredClone(a.trackGenRecord) } : {}),
   }
 }
 

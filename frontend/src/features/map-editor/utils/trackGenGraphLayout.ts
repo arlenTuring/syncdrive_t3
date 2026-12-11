@@ -161,12 +161,20 @@ function layoutOnce(
       const ia = at.get(key(a))
       const ib = at.get(key(b))
       if (ia === undefined || ib === undefined) continue
-      // 只撐相鄰的那一格：中間隔著別的欄時，該撐的是那一格，不是這一段
-      if (Math.abs(ia - ib) !== 1) continue
       const lo = Math.min(ia, ib)
-      const room = vals[lo + 1]! - vals[lo]!
+      const hi = Math.max(ia, ib)
+      if (hi === lo) continue
+      const room = vals[hi]! - vals[lo]!
       if (room >= want) continue
-      need[lo] = Math.max(need[lo]!, want - room)
+      /*
+       * 中間隔著別的欄時，撐<strong>緊貼轉角的那一格</strong>。
+       *
+       * 以前只撐相鄰的，隔了別條路的欄就整段不撐：新版路網左下 road 1 那一段縱向 40 公尺，
+       * 中間夾著場區入口三條單線的欄，轉角只剩 48 像素的半徑可用，退回直角、疊成一團。
+       */
+      const lowBends = bends((at.get(key(a)) === lo ? a : b).id)
+      const cell = lowBends ? lo : hi - 1
+      need[cell] = Math.max(need[cell]!, want - room)
     }
     const shiftOf = new Map<number, number>()
     let acc = 0
@@ -392,8 +400,19 @@ function layoutOnce(
     }
     if (!stem || outs.length < 2) continue
 
-    // 最長的那一束直行，其餘讓開
-    const sorted = [...outs].sort((a, b) => wholeRoadLen(b) - wholeRoadLen(a))
+    /*
+     * 誰直行：先看<strong>股數跟梗一樣</strong>的那一束（雙線接雙線），一樣多才比長度。
+     *
+     * 只比長度會判反：新版路網的正線在兩個路口之間只剩 44 公尺、甚至 2 公尺一段，
+     * 比單股的側線（66 公尺）、入場線（19 公尺）還短，結果側線直行、正線被推開兩股，
+     * 連帶旁邊的交叉渡線被拉成斜的。
+     */
+    const stemLanes = bundleCount.get(bundleKey(stem)) ?? stem.lanes.length
+    const sameWidth = (e: GraphEdge) =>
+      (bundleCount.get(bundleKey(e)) ?? e.lanes.length) === stemLanes ? 1 : 0
+    const sorted = [...outs].sort(
+      (a, b) => sameWidth(b) - sameWidth(a) || wholeRoadLen(b) - wholeRoadLen(a),
+    )
     const through = sorted[0]!
     // 讓開的量 = 直行那一束的寬度，再加上束與束之間的空隙
     let steps = (bundleCount.get(bundleKey(through)) ?? 1) + DRAWING.bundleGapSteps
@@ -433,8 +452,24 @@ function layoutOnce(
     nodeId: string
     groups: [GraphEdge[], GraphEdge[]]
     halves: [number, number]
+    /**
+     * 交叉渡線剛好落在轉角上（兩側一橫一縱）時，整個交叉搬到<strong>長的那一側</strong>、
+     * 緊接在轉角後面。long 是那一側在 groups 裡的位置，lenPx 是交叉畫多長。
+     */
+    /** origin：搬離原路口時，原本那兩側（名字照原路口取，合併、微調才認得） */
+    bend?: { long: 0 | 1; lenPx: number; origin?: [GraphEdge[], GraphEdge[]] }
   }
   const crossPlans: CrossPlan[] = []
+  /**
+   * 轉角上的交叉：長的那一側讓出「轉角＋交叉」這麼長，鍵是 `${邊}|${節點}`。
+   * 優先於轉角自己的讓位（見 trimAt）。
+   */
+  const bendTrim = new Map<string, number>()
+  /**
+   * 交叉搬走之後只剩轉角要用的短邊（鍵是邊 id）。另一頭已經沒有路口跟它搶長度，
+   * 轉角可以用到整條，不必夾在一半以內。
+   */
+  const bendFreed = new Set<string>()
   for (const cross of graph.crossings ?? []) {
     const around = incident.get(cross.nodeId) ?? []
     const sides = new Map<string, GraphEdge[]>()
@@ -448,6 +483,58 @@ function layoutOnce(
     if (gA.flatMap((e) => e.lanes).length !== 2) continue
     if (gB.flatMap((e) => e.lanes).length !== 2) continue
     const want = bandW * DRAWING.crossAspect
+    /*
+     * 交叉渡線在彎道裡：兩側一橫一縱，四個口不在同一條線上，交叉軌道畫不出來，
+     * 先前整個被轉角蓋掉（新版路網左上那一組就這樣不見）。
+     *
+     * 簡圖上把它放到轉角旁邊、長的那一段直線上：轉角照畫，交叉緊接在轉角之後。
+     * 次序沒變（還是在那兩條路之間），只是從彎道裡挪到彎道出口。
+     */
+    if (gA[0]!.orient !== gB[0]!.orient && cornerPair.has(cross.nodeId)) {
+      const long: 0 | 1 = spanOf(gA[0]!) >= spanOf(gB[0]!) ? 0 : 1
+      const longEdge = (long === 0 ? gA : gB)[0]!
+      const far = longEdge.from === cross.nodeId ? longEdge.to : longEdge.from
+      const taken = Math.max(0, switchTrim.get(`${longEdge.id}|${far}`) ?? 0)
+      const lenPx = Math.min(want * 2, spanOf(longEdge) - taken - cornerR - 1)
+      if (Number.isFinite(lenPx) && lenPx >= bandW) {
+        for (const e of long === 0 ? gA : gB) bendTrim.set(`${e.id}|${cross.nodeId}`, cornerR + lenPx)
+        crossPlans.push({ nodeId: cross.nodeId, groups: [gA, gB], halves: [0, 0], bend: { long, lenPx } })
+        continue
+      }
+    }
+    /*
+     * 交叉渡線離轉角只隔一小段：那一段放不下半個交叉再加一個轉角，三樣東西會疊成一團
+     * （新版路網左下：分岔、交叉、轉角擠在 60 公尺內）。一樣搬到轉角另一頭的直線上。
+     */
+    if (gA[0]!.orient === gB[0]!.orient) {
+      const shortSide = [gA, gB].find((g) => {
+        if (g.length !== 1) return false
+        const e = g[0]!
+        const far = e.from === cross.nodeId ? e.to : e.from
+        const pair = cornerPair.get(far)
+        return !!pair && (pair.h.id === e.id || pair.v.id === e.id) && spanOf(e) < cornerR + want
+      })
+      if (shortSide) {
+        const e = shortSide[0]!
+        const cornerNode = e.from === cross.nodeId ? e.to : e.from
+        const pair = cornerPair.get(cornerNode)!
+        const onward = pair.h.id === e.id ? pair.v : pair.h
+        const far = onward.from === cornerNode ? onward.to : onward.from
+        const taken = Math.max(0, switchTrim.get(`${onward.id}|${far}`) ?? 0)
+        const lenPx = Math.min(want * 2, spanOf(onward) - taken - cornerR - 1)
+        if (Number.isFinite(lenPx) && lenPx >= bandW && onward.lanes.length === 2) {
+          bendTrim.set(`${onward.id}|${cornerNode}`, cornerR + lenPx)
+          bendFreed.add(e.id)
+          crossPlans.push({
+            nodeId: cornerNode,
+            groups: [[e], [onward]],
+            halves: [0, 0],
+            bend: { long: 1, lenPx, origin: [gA, gB] },
+          })
+          continue
+        }
+      }
+    }
     const halfOf = (group: GraphEdge[]) => {
       const e = group[0]!
       const full = spanOf(e)
@@ -483,6 +570,121 @@ function layoutOnce(
     return bundleLaneOffsetFactors(base, e.lanes.length, total, laneSign(e)).map(
       (f) => f * levelPx + away,
     )
+  }
+
+  /*
+   * 岔出去的線<strong>一路讓到底</strong>。
+   *
+   * 讓開只套在分岔那一段上；岔線接下去的那一段（沒有路口、一進一出）若回到原本的欄，
+   * 就疊回直行那一束上。新版路網左下的入場線 road 18 接 road 49 就是這樣：49 跟正線
+   * 被正交化排進同一欄，畫出來壓在正線的轉角上。
+   */
+  for (const job of switchJobs) {
+    const s = shift.get(job.branch.id) ?? 0
+    if (!s) continue
+    let cur = job.branch
+    let at = job.branch.from === job.nodeId ? job.branch.to : job.branch.from
+    const seen = new Set<string>([bundleKey(cur)])
+    for (;;) {
+      const around = incident.get(at) ?? []
+      if (switchJobs.some((j) => j.nodeId === at)) break
+      const next = around.filter((x) => bundleKey(x) !== bundleKey(cur))
+      if (next.length !== 1 || around.length !== 2) break
+      const n = next[0]!
+      if (n.orient !== cur.orient || seen.has(bundleKey(n)) || shift.has(n.id)) break
+      for (const q of bundles.get(bundleKey(n)) ?? []) shift.set(q.id, s)
+      seen.add(bundleKey(n))
+      cur = n
+      at = n.from === at ? n.to : n.from
+    }
+  }
+
+  /*
+   * 並排但不同束的線互相讓開。
+   *
+   * 同一欄（或很近的兩欄）裡，沿線範圍重疊、橫向又壓在一起的兩束，次要的那束照真實的
+   * 左右位置往外推到不重疊，中間留一股空隙——跟分岔讓開的規則一樣。
+   *
+   * 放的順序：股數多的先，已經由分岔讓出去的（位置是分岔決定的）再來，其餘的照
+   * <strong>真實位置離已放好的線多近</strong>一條一條放——由內往外排，左右次序才跟現場
+   * 一樣。推的方向第一次決定後就不回頭，不然夾在兩條之間會來回彈。
+   * 新版路網左下的場區短線 road 50、51 原本疊在正線與入場線上。
+   */
+  {
+    type Slot = { key: string; e: GraphEdge; a0: number; a1: number; lo: number; hi: number; perp: number }
+    const gapPx = levelPx * DRAWING.bundleGapSteps
+    const slotOf = (e: GraphEdge): Slot | null => {
+      const a = byId.get(e.from)
+      const b = byId.get(e.to)
+      if (!a || !b) return null
+      const pa = P(a)
+      const pb = P(b)
+      const along = (p: Vec) => (e.orient === 'h' ? p.x : p.y)
+      const base = e.orient === 'h' ? pa.y : pa.x
+      const offs = (bundles.get(bundleKey(e)) ?? [e]).flatMap(offsetsOf)
+      return {
+        key: bundleKey(e),
+        e,
+        a0: Math.min(along(pa), along(pb)),
+        a1: Math.max(along(pa), along(pb)),
+        lo: base + Math.min(...offs) - bandW / 2,
+        hi: base + Math.max(...offs) + bandW / 2,
+        perp: perpOf(e),
+      }
+    }
+    for (const orient of ['h', 'v'] as const) {
+      const left = [...bundles.values()].map((list) => list[0]!).filter((e) => e.orient === orient)
+      const lanesOfB = (e: GraphEdge) => bundleCount.get(bundleKey(e)) ?? 1
+      const anchored = (e: GraphEdge) => (shift.get(e.id) ?? 0) !== 0 ? 1 : 0
+      const placed: Slot[] = []
+      /** 真實側位離已放好、沿線重疊的線最近多遠；沒有重疊的算無限遠 */
+      const nearness = (e: GraphEdge) => {
+        const me = slotOf(e)
+        if (!me) return Infinity
+        let best = Infinity
+        for (const f of placed) {
+          if (Math.min(me.a1, f.a1) - Math.max(me.a0, f.a0) <= bandW) continue
+          best = Math.min(best, Math.abs(me.perp - f.perp))
+        }
+        return best
+      }
+      const firstRank = (x: GraphEdge, y: GraphEdge) =>
+        lanesOfB(y) - lanesOfB(x) || anchored(y) - anchored(x) || wholeRoadLen(y) - wholeRoadLen(x)
+      while (left.length) {
+        left.sort(firstRank)
+        // 股數最多那一級、或已讓出去的先照長度放；其餘的挑離已放好的線最近的
+        let pickAt = 0
+        const top = left[0]!
+        if (lanesOfB(top) < 2 && !anchored(top)) {
+          let best = Infinity
+          left.forEach((e, i) => {
+            const n = nearness(e)
+            if (n < best) {
+              best = n
+              pickAt = i
+            }
+          })
+        }
+        const e = left.splice(pickAt, 1)[0]!
+        let dir = 0
+        for (let round = 0; round < 8; round += 1) {
+          const me = slotOf(e)
+          if (!me) break
+          // 只算真的並排的：沿線重疊超過一股寬，在節點上碰一下不算
+          const hit = placed.find(
+            (f) =>
+              Math.min(me.a1, f.a1) - Math.max(me.a0, f.a0) > bandW &&
+              Math.min(me.hi, f.hi) - Math.max(me.lo, f.lo) > 1,
+          )
+          if (!hit) break
+          if (!dir) dir = Math.sign(me.perp - hit.perp) || (me.lo + me.hi < hit.lo + hit.hi ? -1 : 1)
+          const by = dir < 0 ? me.hi - hit.lo + gapPx : hit.hi - me.lo + gapPx
+          for (const q of bundles.get(me.key) ?? []) shift.set(q.id, (shift.get(q.id) ?? 0) + dir * by)
+        }
+        const done = slotOf(e)
+        if (done) placed.push(done)
+      }
+    }
   }
 
   /*
@@ -582,7 +784,8 @@ function layoutOnce(
    */
   const cornerRadiusAt = new Map<string, number>()
   for (const [nodeId, pair] of cornerPair) {
-    const r = Math.min(cornerR, spanOf(pair.h) * 0.5 - 1, spanOf(pair.v) * 0.5 - 1)
+    const room = (e: GraphEdge) => spanOf(e) * (bendFreed.has(e.id) ? 1 : 0.5) - 1
+    const r = Math.min(cornerR, room(pair.h), room(pair.v))
     /*
      * 放不下就整組不畫圓角，讓兩條帶子交成直角。
      * 只跳過畫不出來的那一條，會變成同一個角有的車道有圓角、有的沒有，缺的那條開口。
@@ -607,6 +810,9 @@ function layoutOnce(
   /** 整條被兩頭路口包進去的邊；由下面那一輪填 */
   const swallowed = new Set<string>()
   const trimAt = (e: GraphEdge, nodeId: string, fullLen: number) => {
+    const bent = bendTrim.get(`${e.id}|${nodeId}`)
+    // 交叉已經量過另一頭讓掉多少，這裡不再夾半條
+    if (bent != null) return Math.min(bent, fullLen - 1)
     const pair = cornerPair.get(nodeId)
     const onPair = pair && (pair.h.id === e.id || pair.v.id === e.id)
     if (onPair && (cornerRadiusAt.get(nodeId) ?? cornerR) <= 0) {
@@ -617,7 +823,8 @@ function layoutOnce(
     const sw = switchTrim.get(`${e.id}|${nodeId}`) ?? 0
     const want = Math.max(corner, sw)
     // 被路口包進去的短邊不留那一像素：留了就是圖上一條縫
-    const cap = swallowed.has(e.id) ? fullLen : fullLen / 2 - 1
+    // 交叉搬走、另一頭沒有路口要分的短邊，轉角可以用到整條（見 bendFreed）
+    const cap = swallowed.has(e.id) ? fullLen : bendFreed.has(e.id) ? fullLen - 1 : fullLen / 2 - 1
     return want > 0 ? Math.min(want, cap) : 0
   }
   /**
@@ -722,7 +929,7 @@ function layoutOnce(
         switchTrim.set(key, (switchTrim.get(key) ?? 0) + by)
         return true
       }
-      const plan = crossPlans.find((c) => c.nodeId === nodeId)
+      const plan = crossPlans.find((c) => c.nodeId === nodeId && !c.bend)
       const side = plan ? plan.groups.findIndex((g) => g.some((x) => x.id === e.id)) : -1
       if (plan && side >= 0) {
         plan.halves[side] += by
@@ -750,7 +957,9 @@ function layoutOnce(
         (n) =>
           (cornerRadiusAt.get(n) ?? 0) > 0 ||
           switchJobs.some((j) => j.nodeId === n && j.stem.id === e.id) ||
-          crossPlans.some((c) => c.nodeId === n && c.groups.some((g) => g.some((x) => x.id === e.id))),
+          crossPlans.some(
+            (c) => !c.bend && c.nodeId === n && c.groups.some((g) => g.some((x) => x.id === e.id)),
+          ),
       )
       if (!ends.length) continue
       cands.push({ e, ends, rest: rest / ends.length })
@@ -1275,15 +1484,27 @@ function layoutOnce(
    */
   const trimFracAt = (e: GraphEdge, nodeId: string) => claimFracAt(e, nodeId)
   /** 這條邊在這個節點那一端、讓出去那一截所涵蓋的路網區間 */
-  const spanAtNode = (e: GraphEdge, nodeId: string, laneIdx: number, reversed = false): TrackSpan => {
+  /**
+   * win：只取讓出去那一截裡的一段（0 是節點端、1 是讓位的盡頭）。轉角上的交叉把長的
+   * 那一側讓出來的里程分成兩份，前一份給轉角、後一份給交叉。
+   */
+  const spanAtNode = (
+    e: GraphEdge,
+    nodeId: string,
+    laneIdx: number,
+    reversed = false,
+    win: [number, number] = [0, 1],
+  ): TrackSpan => {
     const frac = trimFracAt(e, nodeId)
     const total = e.sToM - e.sFromM
+    const f0 = frac * win[0]
+    const f1 = frac * win[1]
     const [a, b] =
       e.from === nodeId
-        ? [e.sFromM, e.sFromM + total * frac]
-        : [e.sToM - total * frac, e.sToM]
+        ? [e.sFromM + total * f0, e.sFromM + total * f1]
+        : [e.sToM - total * f1, e.sToM - total * f0]
     // 方向照那條腿自己的走向算，不要用整塊的頭尾連線
-    const tail = laneTailAt(e, nodeId, laneIdx)
+    const tail = laneTailAt(e, nodeId, laneIdx, win)
     const laneId = e.lanes[laneIdx]?.laneId ?? 0
     let along = 0
     if (tail.length >= 2) {
@@ -1354,10 +1575,17 @@ function layoutOnce(
    * 固定切幾段不行：分岔讓出去的可以長達整條邊的一半（287 公尺的路讓出 140），
    * 七個點等於用 23 公尺一段的折線代表會彎的路，里程差到 17 公尺。
    */
-  const laneTailAt = (e: GraphEdge, nodeId: string, laneIdx: number): Vec[] => {
+  const laneTailAt = (
+    e: GraphEdge,
+    nodeId: string,
+    laneIdx: number,
+    win: [number, number] = [0, 1],
+  ): Vec[] => {
     const pts = e.lanes[laneIdx]?.points ?? []
     if (pts.length < 2) return []
     const frac = Math.max(1e-3, trimFracAt(e, nodeId))
+    const w0 = win[0]
+    const w1 = win[1]
     const at = (u: number) => {
       const t = Math.max(0, Math.min(1, u)) * (pts.length - 1)
       const i = Math.min(pts.length - 2, Math.floor(t))
@@ -1368,10 +1596,10 @@ function layoutOnce(
       }
     }
     // 由節點往邊的內部走：節點在 from 就是 0→frac，在 to 就是 1→1-frac
-    const n = Math.max(2, Math.round(frac * (pts.length - 1)))
+    const n = Math.max(2, Math.round(frac * (w1 - w0) * (pts.length - 1)))
     const out: Vec[] = []
     for (let i = 0; i <= n; i += 1) {
-      const u = i / n
+      const u = w0 + (w1 - w0) * (i / n)
       out.push(at(e.from === nodeId ? u * frac : 1 - u * frac))
     }
     return out
@@ -1402,6 +1630,11 @@ function layoutOnce(
     const r = cornerRadiusAt.get(node.id) ?? cornerR
     if (r <= 0) continue
     const C = { x: N.x - sxDir * r, y: N.y + syDir * r }
+    const bend = crossPlans.find((c) => c.nodeId === node.id && c.bend)
+    const bentLong = (e: GraphEdge) =>
+      !!bend?.bend && bend.groups[bend.bend.long].some((x) => x.id === e.id)
+    const cornerWin = (e: GraphEdge): [number, number] =>
+      bentLong(e) ? [0, r / Math.max(r, bendTrim.get(`${e.id}|${node.id}`) ?? r)] : [0, 1]
     /*
      * 兩隻腳各用自己那條邊的偏移，再照離圓心的距離配對——外圈接外圈、內圈接內圈，弧同心。
      * 用一邊的偏移套到另一邊會落到別條車道甚至帶子外，軌道寬愈大差愈多。
@@ -1424,8 +1657,12 @@ function layoutOnce(
       // 橫的那條給的是「這一排的高度」，縱的那條給的是「這一欄的位置」；圓心由兩者交會
       const rowY = hEnd ? hEnd.y : N.y + h.o
       const colX = vEnd ? vEnd.x : N.x + v.o
-      const armX = hEnd ? hEnd.x : C.x
-      const armY = vEnd ? vEnd.y : C.y
+      /*
+       * 長的那一側讓給了「轉角＋交叉」，帶子停在交叉的另一頭；轉角自己只到半徑那裡，
+       * 剩下那一段是交叉的。
+       */
+      const armX = hEnd && !bentLong(eh) ? hEnd.x : C.x
+      const armY = vEnd && !bentLong(ev) ? vEnd.y : C.y
       const CC = { x: armX, y: armY }
       /*
        * 兩隻腳各自的半徑：縱的那隻量到橫向帶子的那一排，橫的那隻量到縱向帶子的那一欄。
@@ -1473,10 +1710,13 @@ function layoutOnce(
         realLatToM: 0,
         samples: arc,
         ...(() => {
-          const spans = [spanAtNode(eh, node.id, h.k, true), spanAtNode(ev, node.id, v.k)]
+          const spans = [
+            spanAtNode(eh, node.id, h.k, true, cornerWin(eh)),
+            spanAtNode(ev, node.id, v.k, false, cornerWin(ev)),
+          ]
           const realPath = joinLegs(
-            laneTailAt(eh, node.id, h.k).reverse(),
-            laneTailAt(ev, node.id, v.k),
+            laneTailAt(eh, node.id, h.k, cornerWin(eh)).reverse(),
+            laneTailAt(ev, node.id, v.k, cornerWin(ev)),
             spans,
           )
           return { realPath, spans }
@@ -1555,6 +1795,73 @@ function layoutOnce(
      * 那兩個口在右邊兩個的同一側，反了就變成自交，接合器會直接回絕。所以照兩側在
      * 行進軸上的位置決定誰是左。
      */
+    if (plan.bend) {
+      /*
+       * 轉角上的交叉：四個口都放在長的那一側。近的一對接轉角出口（半徑那裡），遠的一對
+       * 接帶子讓位的盡頭；里程是長的那一側讓出來、轉角沒拿走的那一份。
+       */
+      const longLanes = plan.bend.long === 0 ? lanesA : lanesB
+      const shortLanes = plan.bend.long === 0 ? lanesB : lanesA
+      const d = plan.bend.long === 0 ? dA : dB
+      const le = longLanes[0]!.e
+      const r = cornerRadiusAt.get(plan.nodeId) ?? cornerR
+      const near = r > 0 ? r : Math.max(...shortLanes.map((l) => halfSpanOf(l.e)))
+      const farTrim = bendTrim.get(`${le.id}|${plan.nodeId}`) ?? near + plan.bend.lenPx
+      const nearF = longLanes.map((l) => face(l.e, d, l.o, near))
+      const farF = longLanes.map((l) => face(l.e, d, l.o, farTrim))
+      const nearFirst = (le.orient === 'h' ? nearF[0]![0].x : nearF[0]![0].y) <=
+        (le.orient === 'h' ? farF[0]![0].x : farF[0]![0].y)
+      const left = nearFirst ? nearF : farF
+      const right = nearFirst ? farF : nearF
+      const built = buildCrossFromEndSegments({
+        lt: left[0]!,
+        lb: left[1]!,
+        rt: right[0]!,
+        rb: right[1]!,
+      })
+      if (!built) continue
+      const centre = { x: built.box.x + built.box.w / 2, y: built.box.y + built.box.h / 2 }
+      // 沒畫轉角（放不下、兩條帶子直角相交）時，前面那一截沒人認領，整份給交叉
+      const win: [number, number] = r > 0 ? [Math.min(1, near / Math.max(near, farTrim)), 1] : [0, 1]
+      const l0 = longLanes[0]!
+      const l1 = longLanes[1]!
+      const spans = [
+        spanAtNode(l0.e, plan.nodeId, l0.k, false, win),
+        spanAtNode(l1.e, plan.nodeId, l1.k, false, win),
+      ]
+      const realPath = laneTailAt(l0.e, plan.nodeId, l0.k, win)
+      const name0 = l0.e.lanes[l0.k]?.key ?? l0.e.roadId
+      const other = shortLanes[0]!
+      shapes.push({
+        kind: 'cross',
+        name: (() => {
+          // 跟一般交叉同一套取名：兩側各取側位排第一的那條
+          const [oA, oB] = plan.bend.origin ?? [plan.groups[0], plan.groups[1]]
+          const a = lanesOf(oA)[0]
+          const b = lanesOf(oB)[0]
+          return a && b
+            ? `${a.e.lanes[a.k]?.key ?? a.e.roadId}x${b.e.lanes[b.k]?.key ?? b.e.roadId}`
+            : `${name0}x${other.e.lanes[other.k]?.key ?? other.e.roadId}`
+        })(),
+        role: 'road',
+        lineKey: name0,
+        lineLengthM: l0.e.lengthM,
+        realLatFromM: 0,
+        realLatToM: 0,
+        samples: le.orient === 'h'
+          ? [{ x: built.box.x, y: centre.y }, { x: built.box.x + built.box.w, y: centre.y }]
+          : [{ x: centre.x, y: built.box.y }, { x: centre.x, y: built.box.y + built.box.h }],
+        realPath,
+        spans,
+        geometry: built.geometry,
+        box: { xM: built.box.x, yM: built.box.y, wM: built.box.w, hM: built.box.h },
+        sFrom: 0,
+        sTo: 0,
+      })
+      note({ x: built.box.x, y: built.box.y })
+      note({ x: built.box.x + built.box.w, y: built.box.y + built.box.h })
+      continue
+    }
     const alongOf = (v: Vec) => (sideA.orient === 'h' ? v.x : v.y)
     const fA = lanesA.map((l) => face(l.e, dA, l.o, plan.halves[0]))
     const fB = lanesB.map((l) => face(l.e, dB, l.o, plan.halves[1]))

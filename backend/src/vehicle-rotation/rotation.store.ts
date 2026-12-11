@@ -43,8 +43,12 @@ export type ActiveOrder = {
   vehicle: string;
   status: string;
   plannedStart: number;
+  /** 計畫結束（營運時刻）；沒有就是 null */
+  plannedEnd: number | null;
   /** 起訖同一處（停放、待命、整備）：車停著做，沒有在開 */
   stationary: boolean;
+  /** 車端回報開始的營運時刻；沒開始過是 null */
+  startedAt: number | null;
 };
 
 type OrderRow = {
@@ -110,7 +114,8 @@ export class RotationRuntimeStore {
   /** 這幾台車還沒結案、也還沒被要求取消的單（某時刻以後開始的） */
   async activeOrders(vehicles: readonly string[], since: number): Promise<ActiveOrder[]> {
     const rows: OrderRow[] = await this.dataSource.query(
-      `SELECT order_id, payload->>'plan_order_id' AS plan_order_id, vehicle_code, status, planned_start,
+      `SELECT order_id, payload->>'plan_order_id' AS plan_order_id, vehicle_code, status, planned_start, planned_end,
+              payload->>'op_started_at' AS started,
               COALESCE(payload->'origin'->>'name', '') = COALESCE(payload->'destination'->>'name', '-') AS stationary
        FROM operation_orders
        WHERE vehicle_code = ANY($1) AND status IN ('PENDING', 'PROCESSING')
@@ -123,6 +128,8 @@ export class RotationRuntimeStore {
       vehicle: row.vehicle_code,
       status: row.status,
       plannedStart: Number(row.planned_start ?? 0),
+      plannedEnd: num(row.planned_end),
+      startedAt: num(row.started),
       stationary: row.stationary === true,
     }));
   }
