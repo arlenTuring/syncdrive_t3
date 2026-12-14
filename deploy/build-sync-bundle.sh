@@ -21,10 +21,10 @@ export DOCKER DB_CONTAINER
 psql_in() {
   if [ -n "${DB_NAME_OVERRIDE:-}" ]; then
     $DOCKER exec -i -e "POSTGRES_DB=$DB_NAME_OVERRIDE" "$DB_CONTAINER" sh -c \
-      'psql -X -q -At -F "\t" -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+      'psql -X -q -At -F "$(printf "\t")" -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
   else
     $DOCKER exec -i "$DB_CONTAINER" sh -c \
-      'psql -X -q -At -F "\t" -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+      'psql -X -q -At -F "$(printf "\t")" -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
   fi
 }
 hash_file() {
