@@ -1,5 +1,6 @@
 import { Plus, X } from 'lucide-react';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { SiteDateTimeInput } from '../../components/SiteDateTimeInput';
 import { Dialog, ErrorLine, GhostButton, PrimaryButton } from '../media-groups/dialogs';
 import { Checkbox } from '../media-groups/widgets';
@@ -15,6 +16,7 @@ let nextKey = 1;
  * 在這裡的修改只存在這個對話框；取消全部丟掉，確定才回寫主表單（依時間排序）。
  */
 export function WeeklyTimesDialog({ value, onClose, onConfirm }: { value: Weekly; onClose: () => void; onConfirm: (weekly: Weekly) => void }) {
+  const { t } = useTranslation();
   const [days, setDays] = useState<Record<string, Row[] | undefined>>(() =>
     Object.fromEntries(WEEKDAYS.filter((day) => value[day]?.length).map((day) => [day, value[day].map((time) => ({ key: nextKey++, value: time }))])),
   );
@@ -33,28 +35,29 @@ export function WeeklyTimesDialog({ value, onClose, onConfirm }: { value: Weekly
 
   return (
     <Dialog
-      title="設定時間"
+      title={t('mediaSchedules.setTimesBtn')}
       width="max-w-2xl"
       onClose={onClose}
       footer={
         <>
-          <GhostButton onClick={onClose}>取消</GhostButton>
-          <PrimaryButton onClick={confirm} disabled={touched && hasError}>確定</PrimaryButton>
+          <GhostButton onClick={onClose}>{t('mediaGroups.cancel')}</GhostButton>
+          <PrimaryButton onClick={confirm} disabled={touched && hasError}>{t('mediaGroups.confirm')}</PrimaryButton>
         </>
       }
     >
-      <p className="mb-4 text-body-s text-text-tertiary">勾選播放的星期，每天至少一個時間；同一天的時間不可重複，確定後依時間排序。</p>
+      <p className="mb-4 text-body-s text-text-tertiary">{t('mediaSchedules.weeklyDialogHint')}</p>
       <div className="space-y-3">
         {WEEKDAYS.map((day) => {
           const rows = days[day];
+          const dayLabel = weekdayLabel(day);
           return (
             <div key={day} className="rounded-xl bg-surface-secondary px-4 py-3">
               <div className="flex items-center gap-3">
-                <Checkbox checked={Boolean(rows)} onChange={() => setDay(day, rows ? undefined : [{ key: nextKey++, value: '' }])} label={`${weekdayLabel(day)}播放`} />
-                <span className="w-12 text-text-primary">{weekdayLabel(day)}</span>
+                <Checkbox checked={Boolean(rows)} onChange={() => setDay(day, rows ? undefined : [{ key: nextKey++, value: '' }])} label={t('mediaSchedules.dayPlayAria', { day: dayLabel })} />
+                <span className="w-12 text-text-primary">{dayLabel}</span>
                 {rows ? (
-                  <Button variant="text" className="ml-auto" aria-label={`${weekdayLabel(day)}新增時間`} leadingIcon={<Plus />} onPress={() => setDay(day, [...rows, { key: nextKey++, value: '' }])}>
-                    新增時間
+                  <Button variant="text" className="ml-auto" aria-label={t('mediaSchedules.dayAddTimeAria', { day: dayLabel })} leadingIcon={<Plus />} onPress={() => setDay(day, [...rows, { key: nextKey++, value: '' }])}>
+                    {t('mediaSchedules.addTimeBtn')}
                   </Button>
                 ) : null}
               </div>
@@ -70,24 +73,24 @@ export function WeeklyTimesDialog({ value, onClose, onConfirm }: { value: Weekly
                             type="time"
                             step={60}
                             value={row.value}
-                            aria-label={`${weekdayLabel(day)}第 ${index + 1} 個時間`}
+                            aria-label={t('mediaSchedules.dayNthTimeAria', { day: dayLabel, index: index + 1 })}
                             onChange={(event) => setDay(day, rows.map((item) => (item.key === row.key ? { ...item, value: event.target.value.slice(0, 5) } : item)))}
                             className="h-9 w-24 text-text-primary"
                           />
-                          <IconButton size="small" hierarchy="subordinate" variant="standard" label={`刪除${weekdayLabel(day)}第 ${index + 1} 個時間`} icon={<X />} onPress={() => setDay(day, rows.filter((item) => item.key !== row.key))} />
+                          <IconButton size="small" hierarchy="subordinate" variant="standard" label={t('mediaSchedules.deleteDayNthTimeAria', { day: dayLabel, index: index + 1 })} icon={<X />} onPress={() => setDay(day, rows.filter((item) => item.key !== row.key))} />
                         </div>
                         {show ? <span className="mt-1 text-body-xs text-status-error-emphasis" role="alert">{error}</span> : null}
                       </div>
                     );
                   })}
-                  {!rows.length ? <span className="text-body-s text-status-error-emphasis">{touched ? '這天至少要有一個時間' : '尚未新增時間'}</span> : null}
+                  {!rows.length ? <span className="text-body-s text-status-error-emphasis">{touched ? t('mediaSchedules.dayNeedsAtLeastOneTime') : t('mediaSchedules.noTimeAddedYet')}</span> : null}
                 </div>
               ) : null}
             </div>
           );
         })}
       </div>
-      {touched && !enabled.length ? <ErrorLine text="請至少選擇一個星期" /> : null}
+      {touched && !enabled.length ? <ErrorLine text={t('mediaSchedules.chooseAtLeastOneDay')} /> : null}
     </Dialog>
   );
 }

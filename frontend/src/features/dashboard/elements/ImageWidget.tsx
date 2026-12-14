@@ -1,9 +1,9 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import type { ImageWidget } from '../types';
 import { Image } from 'lucide-react';
-import { useIsEditMode } from '../utils/widgetEditPreview';
-import { resolveWidgetEditPreview } from '../utils/widgetEditPreview';
-
+import { useIsEditMode, resolveWidgetEditPreview } from '../utils/widgetEditPreview';
+import { translateDashboardText } from '../utils/translateDashboardDisplay';
 
 /** 疊加位置 → CSS 定位 */
 function overlayPositionStyle(
@@ -22,6 +22,7 @@ function overlayPositionStyle(
 }
 
 export function ImageWidgetView({ widget }: { widget: ImageWidget }) {
+  const { t, i18n } = useTranslation();
   const isEditMode = useIsEditMode();
 
   const containerStyle: React.CSSProperties = {
@@ -41,7 +42,7 @@ export function ImageWidgetView({ widget }: { widget: ImageWidget }) {
   if (!widget.src) {
     const hint = isEditMode
       ? resolveWidgetEditPreview({ type: 'image' })
-      : '請在屬性面板設定圖片 URL';
+      : t('dashboardExt.widgetChrome.setImageUrlHint', { defaultValue: '請在屬性面板設定圖片 URL' });
     return (
       <div style={{
         ...containerStyle,
@@ -67,6 +68,9 @@ export function ImageWidgetView({ widget }: { widget: ImageWidget }) {
   const hasOverlay = !!widget.overlayText?.trim();
   const overlayPos = widget.overlayPosition ?? 'bottom-left';
   const posStyle = overlayPositionStyle(overlayPos);
+  const displayOverlayText = widget.overlayText
+    ? (!isEditMode ? translateDashboardText(widget.overlayText, i18n.language) : widget.overlayText)
+    : '';
 
   return (
     <div style={containerStyle}>
@@ -107,7 +111,7 @@ export function ImageWidgetView({ widget }: { widget: ImageWidget }) {
               wordBreak: 'break-word',
             }}
           >
-            {widget.overlayText}
+            {displayOverlayText}
           </span>
         </div>
       )}

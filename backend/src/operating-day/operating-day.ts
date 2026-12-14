@@ -37,16 +37,24 @@ export function operatingDayOf(at: number): string {
   return `${y}-${m}-${d}`;
 }
 
+/**
+ * 是不是真實存在的營運日（YYYY-MM-DD）。
+ * 只看格式不夠：2026-13-45 會被 Date 換算成 2027-02-14，輪替報告就曾因此產在錯的日子（BUG-035）。
+ */
 export function isOperatingDay(value: unknown): value is string {
-  return typeof value === 'string' && DAY_PATTERN.test(value);
+  return typeof value === 'string' && operatingDayStart(value) != null;
 }
 
 /** 營運日字串 → 當地零點；格式不對回 null */
 export function operatingDayStart(day: string): number | null {
   const match = DAY_PATTERN.exec(day);
   if (!match) return null;
-  const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]), 0, 0, 0, 0);
-  return Number.isFinite(date.getTime()) ? date.getTime() : null;
+  const [year, month, dayOfMonth] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  const date = new Date(year, month - 1, dayOfMonth, 0, 0, 0, 0);
+  if (!Number.isFinite(date.getTime())) return null;
+  // 月、日超出範圍時 Date 會進位到別天，換算回來對不上就是不存在的日期
+  if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== dayOfMonth) return null;
+  return date.getTime();
 }
 
 /**

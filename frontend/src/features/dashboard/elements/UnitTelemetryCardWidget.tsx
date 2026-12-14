@@ -18,8 +18,11 @@ import {
   shouldShowEditPreview,
   widgetHasDataBinding,
 } from '../utils/widgetEditPreview';
+import { useTranslation } from 'react-i18next';
 import { WidgetEditPreviewOutline } from '../components/EditPreviewChrome';
 import { FONT_FAMILY_PRIMARY } from '../../../styles/tokens';
+import { useVehicleOnline } from '../../vehicle-realtime/vehicleConnection';
+import { translateDashboardText } from '../utils/translateDashboardDisplay';
 
 const VEHICLE_STATUS_BORDER = '#00D492';
 const VEHICLE_STATUS_BG = '#18181B';
@@ -439,7 +442,7 @@ function DefaultTelemetryCardView({
         </div>
         {badge && (
           <span
-            className="rounded px-1 py-px text-[8px] font-bold"
+            className="rounded px-1 py-px text-caption-3 font-bold"
             style={{ backgroundColor: tripBg, color: tripColor }}
           >
             {badge}
@@ -472,7 +475,7 @@ function DefaultTelemetryCardView({
           return (
             <span
               key={f.key}
-              className="rounded px-1 py-px text-[7px] font-semibold"
+              className="rounded px-1 py-px text-caption-3 font-semibold"
               style={{ color: style.fg, backgroundColor: style.bg ?? 'transparent' }}
             >
               {f.label}
@@ -480,7 +483,7 @@ function DefaultTelemetryCardView({
           );
         })}
       </div>
-      <div className="mt-0.5 flex justify-center text-[8px] text-text-secondary">
+      <div className="mt-0.5 flex justify-center text-caption-3 text-text-secondary">
         <span className="flex items-center gap-0.5 rounded bg-surface-secondary px-1.5 py-px">
           <MapPin size={9} className="shrink-0 text-text-tertiary" />
           {String(segment)}
@@ -491,7 +494,9 @@ function DefaultTelemetryCardView({
 }
 
 export function UnitTelemetryCardWidgetView({ widget }: { widget: UnitTelemetryCardWidget }) {
+  const { t, i18n } = useTranslation();
   const isEditMode = useIsEditMode();
+  const tr = (s: string) => (!isEditMode ? translateDashboardText(s, i18n.language) : s);
   const variables = useVariables();
   const data = useWidgetData({
     dataSourceId: widget.dataSourceId,
@@ -504,6 +509,7 @@ export function UnitTelemetryCardWidgetView({ widget }: { widget: UnitTelemetryC
   const topicH = interpolateVariables(widget.mqttHealthTopic ?? '', variables);
   const topicO = interpolateVariables(widget.mqttOperationTopic ?? '', variables);
 
+  const online = useVehicleOnline();
   const tel = useMqttData({
     mqttDataSourceId: widget.mqttDataSourceId,
     mqttTopic: topicT || undefined,
@@ -565,7 +571,7 @@ export function UnitTelemetryCardWidgetView({ widget }: { widget: UnitTelemetryC
   const segFallback =
     formatMqttDisplayScalar(variables[segField])
     ?? formatMqttDisplayScalar(sqlRow?.[segField]);
-  const segDisplay = seg !== '—' ? seg : (segFallback ?? '—');
+  const lastSeg = seg !== '—' ? seg : (segFallback ?? '—');
 
   const title =
     variables.unit_display !== undefined
@@ -573,6 +579,11 @@ export function UnitTelemetryCardWidgetView({ widget }: { widget: UnitTelemetryC
       : variables.vehicle_display !== undefined
         ? String(variables.vehicle_display)
         : interpolateVariables(widget.unitLabel, variables);
+
+  // 通訊中斷（BUG-051）：位置是最後一次回報的，速度不再當作現況
+  const offline = online?.get(String(variables.vehicle_code ?? title)) === false;
+  const localizedLastSeg = tr(lastSeg);
+  const segDisplay = offline ? t('common.lastKnownPosition', { position: localizedLastSeg }) : localizedLastSeg;
 
   const badge = resolveVehicleMonitorBadge(variables, { operation: operPayload });
   const tripCode = badge.label;
@@ -591,7 +602,7 @@ export function UnitTelemetryCardWidgetView({ widget }: { widget: UnitTelemetryC
       ? (healthPayload[alertField] ?? '')
       : (variables[alertField] ?? ''),
   ).trim();
-  const speedDash = !speedFound;
+  const speedDash = !speedFound || offline;
   const borderColor =
     overall === 'ERROR' ? '#FB2C36' : overall === 'WARNING' ? '#FF8904' : 'rgba(0, 213, 190, 0.55)';
 
@@ -605,7 +616,7 @@ export function UnitTelemetryCardWidgetView({ widget }: { widget: UnitTelemetryC
       label: widget.unitLabel,
       type: 'unit-telemetry-card',
     })
-    : title;
+    : tr(title);
   const renderSpeed = isEditPreview
     ? resolveNumericEditPreview({ valueField: 'speed' })
     : speed;
@@ -614,11 +625,18 @@ export function UnitTelemetryCardWidgetView({ widget }: { widget: UnitTelemetryC
     : load;
   const renderTripCode = isEditPreview && !tripCode.trim()
     ? resolveWidgetEditPreview({ valueField: 'trip_code', type: 'unit-telemetry-card' })
-    : tripCode;
+    : tr(tripCode);
   const renderSeg = isEditPreview && segDisplay === '—'
     ? resolveWidgetEditPreview({ valueField: 'segment_label', type: 'unit-telemetry-card' })
     : segDisplay;
   const renderSpeedDash = speedDash;
+  const displayWidget: UnitTelemetryCardWidget = !isEditMode
+    ? {
+        ...widget,
+        statusFlags: widget.statusFlags.map((f) => ({ ...f, label: tr(f.label) })),
+      }
+    : widget;
+  const renderAlertMsg = tr(alertMessage);
   const previewWrap = (node: React.ReactNode) => (
     <WidgetEditPreviewOutline
       active={isEditPreview}
@@ -634,7 +652,7 @@ export function UnitTelemetryCardWidgetView({ widget }: { widget: UnitTelemetryC
   if (isInstrumentRow) {
     return previewWrap(
       <VehicleStatusCardView
-        widget={widget}
+        widget={displayWidget}
         title={renderTitle}
         tripCode={renderTripCode}
         tripBg={tripBg}
@@ -644,7 +662,7 @@ export function UnitTelemetryCardWidgetView({ widget }: { widget: UnitTelemetryC
         segment={renderSeg}
         healthPayload={healthPayload}
         overall={overall}
-        alertMessage={alertMessage}
+        alertMessage={renderAlertMsg}
         speedDash={renderSpeedDash}
       />,
     );
@@ -652,7 +670,7 @@ export function UnitTelemetryCardWidgetView({ widget }: { widget: UnitTelemetryC
 
   return previewWrap(
     <DefaultTelemetryCardView
-      widget={widget}
+      widget={displayWidget}
       title={renderTitle}
       badge={renderTripCode}
       tripBg={tripBg}

@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import {
   formatAttributeLegendBadgeText,
   formatAttributeLegendBadgeTitle,
@@ -21,8 +22,12 @@ export function AttributeLegendBadgeChip({
   /** 只顯示「名稱 班距」，運量與時段放在滑鼠提示（工具列空間不夠時用） */
   compact?: boolean;
 }) {
+  const { t } = useTranslation();
   const full = formatAttributeLegendBadgeText(item);
-  const headway = item.headwaySeconds != null && item.headwaySeconds > 0 ? ` ${item.headwaySeconds}秒` : '';
+  const headway =
+    item.headwaySeconds != null && item.headwaySeconds > 0
+      ? ` ${t('wizardsExt.timeTemplates.headwaySecCompact', { seconds: item.headwaySeconds })}`
+      : '';
   return (
     <span
       className={`${className} transition-[box-shadow] duration-150`}

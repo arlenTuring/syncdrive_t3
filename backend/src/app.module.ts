@@ -1,3 +1,5 @@
+import { NotificationModule } from './notification/notification.module';
+import { VirtualFenceModule } from './virtual-fence/virtual-fence.module';
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
@@ -252,6 +254,8 @@ import { ScheduledOrderEntry } from './database/entities/scheduled-order-entry.e
     DataAdminModule,
     VehicleRotationModule,
     VehicleRunScheduleModule,
+    NotificationModule,
+    VirtualFenceModule,
     DegradedOperationModule,
     OperationStatusModule,
     AccessControlModule,

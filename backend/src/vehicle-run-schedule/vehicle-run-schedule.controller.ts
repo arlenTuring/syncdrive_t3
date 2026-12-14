@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, Put, Query, Req } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Post, Put, Query, Req } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { type AuthenticatedRequest, RequirePermission } from '../access-control/access.guard';
 import { AuditAction } from '../audit/audit-action.decorator';
@@ -13,11 +13,17 @@ export class VehicleRunScheduleController {
   constructor(private readonly service: VehicleRunScheduleService) {}
 
   @Get()
+  // 班表部署管理的班次表格用同一份卡片列整天班次（deploy.html），所以部署檢視權限也能讀
+  @RequirePermission('operations.dispatch.view', 'operations.shift-deployment.view')
   @ApiOperation({
     summary: '車輛運行班表',
     description: '不帶 id 是此刻在用的那一張。卡片已對上現行計畫與現場訂單：flags 標出計畫變更與執行偏差。',
   })
   view(@Query('id') id?: string) {
+    // 班表編號是 UUID；格式不對直接回 400，不要讓資料庫拋 500（BUG-058）
+    if (id && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
+      throw new BadRequestException('班表編號格式不正確');
+    }
     return this.service.view(id || undefined);
   }
 

@@ -1,5 +1,6 @@
 import * as LucideIcons from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { AlertBannerWidget, AlertRule } from '../types';
 import { useWidgetData } from './useWidgetData';
 import { useMqttData } from './useMqttData';
@@ -13,19 +14,18 @@ import {
   pickPrimaryAlertRules,
 } from '../utils/alertTrigger';
 import { FONT_FAMILY_PRIMARY } from '../../../styles/tokens';
+import { translateDashboardText } from '../utils/translateDashboardDisplay';
 
 const BLINK_STYLE_ID = 'syncdrive-alert-blink-keyframes';
 const ROW_GAP = 2;
 const DEFAULT_CAROUSEL_MS = 3200;
 
-function resolveAlertDisplayText(content: string, variables: VariableMap, isEditMode: boolean): string {
+function resolveAlertDisplayText(content: string, variables: VariableMap, isEditMode: boolean, noAlertText: string): string {
   const interpolated = interpolateVariables(content, variables);
   if (!isEditMode) return interpolated;
-  // 編輯模式：有資料就顯示資料，沒有就留著 {欄位名}，不換成示範文字
-  return interpolated.trim() || '（無警示）';
+  return interpolated.trim() || noAlertText;
 }
 
-/** 依元件高度與列數推算字級，不超出每列可用高度 */
 export function computeAlertFontSize(
   boxHeight: number,
   rowCount: number,
@@ -61,6 +61,7 @@ function useBlinkKeyframes() {
 function AlertRuleRow({
   rule,
   text,
+  noTextSetText,
   isPreview,
   fontSize,
   fontWeight,
@@ -74,6 +75,7 @@ function AlertRuleRow({
 }: {
   rule: AlertRule;
   text: string;
+  noTextSetText: string;
   isPreview: boolean;
   fontSize: number;
   fontWeight: string;
@@ -137,7 +139,7 @@ function AlertRuleRow({
           flex: 1,
         }}
       >
-        {text || '（未設定文字）'}
+        {text || noTextSetText}
       </span>
     </div>
   );
@@ -145,6 +147,7 @@ function AlertRuleRow({
 
 export function AlertBannerWidgetView({ widget }: { widget: AlertBannerWidget }) {
   useBlinkKeyframes();
+  const { t, i18n } = useTranslation();
   const isEditMode = useEditMode();
   const variables = useVariables();
 
@@ -178,13 +181,17 @@ export function AlertBannerWidgetView({ widget }: { widget: AlertBannerWidget })
   const nowrap = widget.textWrap !== 'wrap';
   const carouselMs = Math.max(1200, widget.carouselIntervalMs ?? DEFAULT_CAROUSEL_MS);
 
+  const noAlertText = t('dashboardExt.widgetChrome.noAlertParen', { defaultValue: '（無警示）' });
+  const noTextSetText = t('dashboardExt.widgetChrome.noTextSetParen', { defaultValue: '（未設定文字）' });
+  const alertPreviewText = t('dashboardExt.widgetChrome.alertPreview', { defaultValue: '警示預覽' });
+
   const stackRows: { rule: AlertRule; text: string; isPreview: boolean }[] =
     activeRules.length > 0
       ? activeRules.map(rule => ({
         rule,
         text: isEditMode
-          ? resolveAlertDisplayText(rule.content || widget.content || '警示預覽', variables, true)
-          : interpolateVariables(rule.displayText, variables),
+          ? resolveAlertDisplayText(rule.content || widget.content || alertPreviewText, variables, true, noAlertText)
+          : translateDashboardText(interpolateVariables(rule.displayText, variables), i18n.language),
         isPreview: false,
       }))
       : isEditMode && allRules.length === 0
@@ -192,7 +199,7 @@ export function AlertBannerWidgetView({ widget }: { widget: AlertBannerWidget })
           rule: createEmptyAlertRule(),
           text: widget.content?.trim() && !isVariableTemplate(widget.content)
             ? widget.content.trim()
-            : '請在屬性面板新增警示規則',
+            : t('dashboardExt.widgetChrome.addAlertRulesHint', { defaultValue: '請在屬性面板新增警示規則' }),
           isPreview: true,
         }]
         : [];
@@ -206,10 +213,10 @@ export function AlertBannerWidgetView({ widget }: { widget: AlertBannerWidget })
 
   useEffect(() => {
     if (!isCarousel || carouselPool.length <= 1) return undefined;
-    const t = window.setInterval(() => {
+    const timer = window.setInterval(() => {
       setCarouselIndex(i => (i + 1) % carouselPool.length);
     }, carouselMs);
-    return () => window.clearInterval(t);
+    return () => window.clearInterval(timer);
   }, [isCarousel, carouselPool.length, carouselMs]);
 
   const displayRows = isCarousel
@@ -246,6 +253,7 @@ export function AlertBannerWidgetView({ widget }: { widget: AlertBannerWidget })
           key={isCarousel ? `${rule.id}-${carouselIndex}` : rule.id}
           rule={rule}
           text={text}
+          noTextSetText={noTextSetText}
           isPreview={isPreview}
           fontSize={fontSize}
           fontWeight={fontWeight}

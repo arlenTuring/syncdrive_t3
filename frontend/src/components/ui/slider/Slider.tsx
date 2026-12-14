@@ -1,4 +1,6 @@
 import { useCallback, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import '../../ensureAuthLogsI18n';
 import { cn } from '../cn';
 
 /**
@@ -84,6 +86,7 @@ function snap(value: number, min: number, max: number, step: number): number {
 }
 
 export function Slider(props: SliderProps) {
+  const { t } = useTranslation();
   const {
     min = 0,
     max = 100,
@@ -268,7 +271,7 @@ export function Slider(props: SliderProps) {
             aria-valuetext={getAriaValueText?.(value)}
             aria-orientation="horizontal"
             aria-disabled={disabled || undefined}
-            aria-label={props.range ? `${props['aria-label'] ?? ''}${index === 0 ? '（下限）' : '（上限）'}` : props['aria-label']}
+            aria-label={props.range ? `${props['aria-label'] ?? ''}${index === 0 ? t('datePicker.ui.lowerBoundSuffix') : t('datePicker.ui.upperBoundSuffix')}` : props['aria-label']}
             aria-labelledby={props['aria-labelledby']}
             onKeyDown={onKeyDown(index)}
             onKeyUp={onKeyUp}

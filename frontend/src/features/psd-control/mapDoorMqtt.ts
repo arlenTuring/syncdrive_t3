@@ -143,16 +143,3 @@ export function leafByUiId(
   if (!mqttId) return undefined;
   return payload?.doors?.find((d) => String(d.door_id).toUpperCase() === mqttId);
 }
-
-export function bodyStatusLabel(visual: DoorVisualState): string {
-  if (visual === 'open') return '常態開';
-  if (visual === 'closing') return '動作中關';
-  if (visual === 'opening') return '動作中開';
-  if (visual === 'alarm') return '對位告警';
-  if (visual === 'offline') return '失去連線';
-  return '常態關';
-}
-
-export function connectionLabel(raw?: string): string {
-  return String(raw ?? '').toUpperCase() === 'OFFLINE' ? '未連線' : '已連線';
-}

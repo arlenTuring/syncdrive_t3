@@ -29,6 +29,12 @@ export const SYSTEM_QUERY_HISTORY: ReadonlyArray<{ family: string; fingerprint: 
     "commit": "2cc2479"
   },
   {
+    "family": "event-center-list",
+    "fingerprint": "08d3c3aaea1d3b",
+    "firstSeen": "2026-12-14",
+    "commit": "未提交"
+  },
+  {
     "family": "mainline-fleet",
     "fingerprint": "0c886956767495",
     "firstSeen": "2026-06-25",
@@ -191,6 +197,18 @@ export const SYSTEM_QUERY_HISTORY: ReadonlyArray<{ family: string; fingerprint: 
     "commit": "968306c"
   },
   {
+    "family": "mainline-shifts",
+    "fingerprint": "0b1d741052cbe8",
+    "firstSeen": "2026-11-23",
+    "commit": "82da454"
+  },
+  {
+    "family": "mainline-shifts",
+    "fingerprint": "1315bb35c04aaf",
+    "firstSeen": "2026-12-14",
+    "commit": "未提交"
+  },
+  {
     "family": "maintenance-shifts",
     "fingerprint": "08882334305f5d",
     "firstSeen": "2026-06-25",
@@ -261,6 +279,12 @@ export const SYSTEM_QUERY_HISTORY: ReadonlyArray<{ family: string; fingerprint: 
     "fingerprint": "0acbea209374c6",
     "firstSeen": "2026-10-27",
     "commit": "16aac99"
+  },
+  {
+    "family": "maintenance-shifts",
+    "fingerprint": "093a61c29ba784",
+    "firstSeen": "2026-12-14",
+    "commit": "未提交"
   },
   {
     "family": "vehicle-status",

@@ -378,6 +378,15 @@ export class VideoConfigService {
     return id;
   }
 
+  /** 影像名稱不分大小寫不可重複（已刪除的不算；BUG-044：清單出現兩個同名來源，選格子時分不出來） */
+  private async assertNameFree(m: EntityManager, name: string, exceptId?: string) {
+    const rows: Array<{ id: string }> = await m.query(
+      `SELECT id FROM video_sources WHERE deleted_at IS NULL AND lower(name) = lower($1) AND ($2::uuid IS NULL OR id <> $2::uuid) LIMIT 1`,
+      [name, exceptId ?? null],
+    );
+    if (rows.length) throw new ConflictException(`影像名稱「${name}」已經有其他來源在用，請換一個名稱`);
+  }
+
   async createSource(input: SourceInput, actor: AuthUser, perm: RecordingPermission = { canManageRecording: true }, manager?: EntityManager) {
     // 新來源預設儲存錄影；沒有錄影管理權限就整個拒絕，不偷偷改成不錄
     const recordingEnabled = input.recordingEnabled === undefined ? true : input.recordingEnabled === true;
@@ -388,6 +397,7 @@ export class VideoConfigService {
       const count = await m.count(VideoSource, { where: { deletedAt: IsNull() } });
       if (count >= settings.maxSources) throw new BadRequestException(`影像來源已達上限 ${settings.maxSources} 個`);
       const name = text(input.name, '影像名稱', 120, true)!;
+      await this.assertNameFree(m, name);
       const conn = await this.resolveConnection(input.connection);
       const now = Date.now();
       const sourceId = randomUUID();
@@ -415,7 +425,10 @@ export class VideoConfigService {
       }
       const prev = source.currentRevisionId ? await m.findOne(VideoSourceRevision, { where: { id: source.currentRevisionId } }) : null;
       const patch: Partial<VideoSource> = { version: expected + 1, updatedAt: Date.now() };
-      if (input.name !== undefined) patch.name = text(input.name, '影像名稱', 120, true)!;
+      if (input.name !== undefined) {
+        patch.name = text(input.name, '影像名稱', 120, true)!;
+        await this.assertNameFree(m, patch.name, id);
+      }
       if (input.enabled !== undefined) patch.enabled = input.enabled === true;
       if (input.recordingProfile !== undefined) patch.recordingProfile = this.profile(input.recordingProfile);
       // 名稱、標籤、啟用、儲存錄影不建立新版本、不重啟串流
@@ -483,7 +496,7 @@ export class VideoConfigService {
 
   /**
    * 一鍵複製：新 sourceId、新 revision、新媒體路徑；連線、密碼（伺服器內重新加密）、標籤、啟用、儲存錄影與品質都相同，
-   * 名稱為「原名稱的複製」。不複製歷史、狀態、播放授權、工作與建立者。requestId 讓網路重試不會建立第二份。
+   * 名稱為「原名稱（複製）」，撞名往後編號。不複製歷史、狀態、播放授權、工作與建立者。requestId 讓網路重試不會建立第二份。
    */
   async duplicateSource(id: string, input: { expectedVersion?: unknown; requestId?: unknown }, actor: AuthUser, perm: RecordingPermission = { canManageRecording: true }) {
     const expected = versionOf(input.expectedVersion);
@@ -502,8 +515,12 @@ export class VideoConfigService {
       if (!rev) throw new BadRequestException('來源尚未設定連線，無法複製');
       const now = Date.now();
       const sourceId = randomUUID();
+      // 名稱不可重複（BUG-044）：連按兩次複製也要拿到不同名稱
+      const names = new Set((await m.find(VideoSource, { where: { deletedAt: IsNull() }, select: { name: true } })).map((row) => row.name.toLowerCase()));
+      let attempt = 1;
+      while (names.has(duplicateName(source.name, attempt).toLowerCase()) && attempt < 50) attempt += 1;
       await m.insert(VideoSource, {
-        id: sourceId, name: duplicateName(source.name), enabled: source.enabled, recordingEnabled: source.recordingEnabled, tags: [...(source.tags ?? [])],
+        id: sourceId, name: duplicateName(source.name, attempt), enabled: source.enabled, recordingEnabled: source.recordingEnabled, tags: [...(source.tags ?? [])],
         requestId, recordingProfile: source.recordingProfile, actualStatus: {}, version: 1, createdBy: actor.id, createdAt: now, updatedAt: now, deletedAt: null,
       });
       const revId = randomUUID();

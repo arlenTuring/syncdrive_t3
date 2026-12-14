@@ -38,7 +38,7 @@ export class DispatchController {
   })
   async dailyPlan(@Query('day') day?: string): Promise<Record<string, unknown>> {
     const target = day ?? this.operatingClock.operatingDay();
-    if (!isOperatingDay(target)) throw new BadRequestException('day 格式為 YYYY-MM-DD');
+    if (!isOperatingDay(target)) throw new BadRequestException('day 要是存在的日期（YYYY-MM-DD）');
     const adoption = await this.engine.ensureDailyPlan(target);
     if (!adoption) return { adopted: false, operating_day: target, message: '尚未部署每日計畫' };
     return { adopted: true, ...summarizeAdoption(adoption), history: adoption.history };
@@ -66,8 +66,16 @@ export class DispatchController {
     const shiftId = typeof body?.shift_id === 'string' ? body.shift_id.trim() : '';
     if (!shiftId) throw new BadRequestException('需要 shift_id');
     const day = body.operating_day ?? this.operatingClock.operatingDay();
-    if (!isOperatingDay(day)) throw new BadRequestException('operating_day 格式為 YYYY-MM-DD');
+    if (!isOperatingDay(day)) throw new BadRequestException('operating_day 要是存在的日期（YYYY-MM-DD）');
     const via = body.via === 'simulator' ? 'simulator' : body.via === 'deploy' ? 'deploy' : 'manual';
+    /*
+     * 已過去的營運日不能再改採用的班表（BUG-047）：那天的班次中心統計、完成數都以當時採用的
+     * 班表為準，事後切換會改寫歷史。模擬器重播過去的日子例外（它的營運時鐘就在那一天）。
+     */
+    const today = this.operatingClock.operatingDay();
+    if (via !== 'simulator' && day < today) {
+      throw new BadRequestException(`營運日 ${day} 已經過去（目前營運日 ${today}），不能再切換採用的班表`);
+    }
     try {
       const { previous, adoption } = await this.engine.adoptDailyPlan({
         shiftId,

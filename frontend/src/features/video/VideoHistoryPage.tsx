@@ -1,16 +1,17 @@
 import { ArrowRight, CalendarDays, Check, Maximize, Minimize, MoreHorizontal, Pause, Play, RotateCw, Search, Volume2, VolumeX } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useTranslation } from 'react-i18next';
 import { SiteDateTimeInput } from '../../components/SiteDateTimeInput';
 import { SiteMultiSelect } from '../../components/SiteMultiSelect';
 import { AnchoredPopover } from '../../lib/AnchoredPopover';
 import { useAuth } from '../access-control/AuthContext';
 import { ErrorLine, Toast } from '../media-groups/dialogs';
 import { formatDateTime, rangeToQuery, timeZoneLabel, toLocalInput, type RangeDraft } from '../event-log-shared/time';
-import { formatBytes, mediaUrl, videoApi, type Availability, type Job, type Manifest, type SourceOption, type TimelineItem } from './api';
+import { formatBytes, mediaUrl, translateVideoBackendText, videoApi, type Availability, type Job, type Manifest, type SourceOption, type TimelineItem } from './api';
 import { SegmentFollower } from './SegmentFollower';
 import { SourcePill } from './SourcePill';
 import type { HistoryRequest } from './history-link';
-import { OPTION_STATE_LABEL, pillLabelParts } from './status';
+import { optionStateLabel, pillLabelParts } from './status';
 import { segmentAt } from './sync';
 import { Button, cn, Dialog, fieldClass, IconButton, MENU_CHECK_CLASS, MENU_GROUP_LABEL_CLASS, MENU_PANEL_CLASS, menuItemClass, TRIGGER_ICON_CLASS } from '../../components/ui';
 
@@ -68,12 +69,13 @@ function useMasterClock(from: number, to: number) {
 
 /** 時間區間：一個外框裝「開始 → 結束」兩個欄位，右邊一個日曆圖示（設計稿 2026-11-20） */
 function RangeField({ value, onChange, timeZone, error }: { value: RangeDraft; onChange: (v: RangeDraft) => void; timeZone: string; error?: string | null }) {
+  const { t } = useTranslation();
   return (
     <div className="flex w-full max-w-[31rem] flex-col gap-1">
-      <div className={cn(fieldClass({ fullWidth: true, invalid: Boolean(error) }), 'flex items-center gap-3')} title={`時間區間（${timeZoneLabel(timeZone)}；含結束那一秒）`}>
-        <SiteDateTimeInput type="datetime-local" step={1} aria-label="開始時間" placeholder="開始" hideIcon value={value.from} onChange={(e) => onChange({ ...value, from: e.target.value })} className="flex-1" />
+      <div className={cn(fieldClass({ fullWidth: true, invalid: Boolean(error) }), 'flex items-center gap-3')} title={t('video.history.rangeTitle', { tz: timeZoneLabel(timeZone) })}>
+        <SiteDateTimeInput type="datetime-local" step={1} aria-label={t('video.history.startTimeAria')} placeholder={t('video.history.startPlaceholder')} hideIcon value={value.from} onChange={(e) => onChange({ ...value, from: e.target.value })} className="flex-1" />
         <ArrowRight className={TRIGGER_ICON_CLASS} aria-hidden />
-        <SiteDateTimeInput type="datetime-local" step={1} aria-label="結束時間" placeholder="結束" hideIcon value={value.to} onChange={(e) => onChange({ ...value, to: e.target.value })} className="flex-1" />
+        <SiteDateTimeInput type="datetime-local" step={1} aria-label={t('video.history.endTimeAria')} placeholder={t('video.history.endPlaceholder')} hideIcon value={value.to} onChange={(e) => onChange({ ...value, to: e.target.value })} className="flex-1" />
         <CalendarDays className={TRIGGER_ICON_CLASS} aria-hidden />
       </div>
       {error ? <span role="alert" className="text-body-xs text-status-error-emphasis">{error}</span> : null}
@@ -85,27 +87,28 @@ function RangeField({ value, onChange, timeZone, error }: { value: RangeDraft; o
  * 播放進度：細軌道＋藍色圓鈕。軌道上較亮的區段＝有錄影；拖曳時只更新游標顯示，停下 150ms 才真的定位（不為每次移動產生一次載入）。
  */
 function PlaybackSlider({ items, from, to, cursor, timeZone, onSeek }: { items: TimelineItem[]; from: number; to: number; cursor: number; timeZone: string; onSeek: (t: number) => void }) {
+  const { t } = useTranslation();
   const ref = useRef<HTMLDivElement>(null);
   const [hover, setHover] = useState<number | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const span = Math.max(1, to - from);
-  const pct = (t: number) => `${Math.max(0, Math.min(1, (t - from) / span)) * 100}%`;
+  const pct = (time: number) => `${Math.max(0, Math.min(1, (time - from) / span)) * 100}%`;
   const at = (e: ReactPointerEvent) => {
     const rect = ref.current!.getBoundingClientRect();
     return from + Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width)) * span;
   };
   const drag = (e: ReactPointerEvent) => {
     if (!(e.buttons & 1)) return setHover(at(e));
-    const t = at(e);
-    setHover(t);
+    const targetTime = at(e);
+    setHover(targetTime);
     if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => onSeek(t), 150);
+    timer.current = setTimeout(() => onSeek(targetTime), 150);
   };
   return (
     <div
       ref={ref}
       role="slider"
-      aria-label="播放進度"
+      aria-label={t('video.history.playbackProgressAria')}
       aria-valuemin={from}
       aria-valuemax={to}
       aria-valuenow={cursor}
@@ -158,6 +161,7 @@ function HistoryTile({
   onAudio: () => void;
   onJump: (t: number) => void;
 }) {
+  const { t } = useTranslation();
   const ref = useRef<HTMLDivElement>(null);
   const [fullscreen, setFullscreen] = useState(false);
   useEffect(() => {
@@ -177,10 +181,10 @@ function HistoryTile({
         <SegmentFollower manifest={manifest} cursor={cursor} playing={playing} speed={speed} muted={!audio} fit="cover" onJump={onJump} />
       </div>
       <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start gap-2 p-3">
-        <SourcePill code={code} label={label} tone={hasFootage ? 'green' : 'zinc'} statusText={hasFootage ? '有錄影' : '此時段沒有錄影'} />
+        <SourcePill code={code} label={label} tone={hasFootage ? 'green' : 'zinc'} statusText={hasFootage ? t('video.history.hasFootage') : t('video.history.noFootageInSlot')} />
         <div className="pointer-events-auto ml-auto flex shrink-0 items-center gap-1">
-          <IconButton size="small" hierarchy="subordinate" variant="standard" onPress={onAudio} label={audio ? `關閉 ${title} 聲音` : `開啟 ${title} 聲音`} icon={audio ? <Volume2 /> : <VolumeX />} />
-          <IconButton size="small" hierarchy="subordinate" variant="standard" onPress={toggleFullscreen} label={fullscreen ? `${title} 離開全螢幕` : `${title} 全螢幕`} icon={fullscreen ? <Minimize /> : <Maximize />} />
+          <IconButton size="small" hierarchy="subordinate" variant="standard" onPress={onAudio} label={audio ? t('video.history.muteAria', { title }) : t('video.history.unmuteAria', { title })} icon={audio ? <Volume2 /> : <VolumeX />} />
+          <IconButton size="small" hierarchy="subordinate" variant="standard" onPress={toggleFullscreen} label={fullscreen ? t('video.history.exitFullscreenAria', { title }) : t('video.history.fullscreenAria', { title })} icon={fullscreen ? <Minimize /> : <Maximize />} />
         </div>
       </div>
     </div>
@@ -201,6 +205,7 @@ function MoreMenu({
   onProtect: () => void;
   onDelete: () => void;
 }) {
+  const { t } = useTranslation();
   const anchorRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const run = (fn: () => void) => () => {
@@ -210,27 +215,27 @@ function MoreMenu({
   return (
     <>
       <div ref={anchorRef}>
-        <IconButton size="small" hierarchy="subordinate" variant="standard" label="更多播放操作" icon={<MoreHorizontal />} pressed={open} onPress={() => setOpen((v) => !v)} />
+        <IconButton size="small" hierarchy="subordinate" variant="standard" label={t('video.history.morePlaybackActionsAria')} icon={<MoreHorizontal />} pressed={open} onPress={() => setOpen((v) => !v)} />
       </div>
-      <AnchoredPopover open={open} anchorRef={anchorRef} onClose={() => setOpen(false)} role="menu" ariaLabel="播放操作" align="end" className={cn(MENU_PANEL_CLASS, 'w-52 max-h-[70vh]')}>
-        <div className={MENU_GROUP_LABEL_CLASS}>播放速度</div>
+      <AnchoredPopover open={open} anchorRef={anchorRef} onClose={() => setOpen(false)} role="menu" ariaLabel={t('video.history.playbackActionsMenuAria')} align="end" className={cn(MENU_PANEL_CLASS, 'w-52 max-h-[70vh]')}>
+        <div className={MENU_GROUP_LABEL_CLASS}>{t('video.history.playbackSpeedGroup')}</div>
         {SPEEDS.map((s) => (
           <button key={s} type="button" role="menuitemradio" aria-checked={s === speed} className={menuItemClass(s === speed)} onClick={run(() => onSpeed(s))}>
             <span className="flex-1">{s}×</span>
             {s === speed ? <Check className={MENU_CHECK_CLASS} aria-hidden /> : null}
           </button>
         ))}
-        <div className={cn(MENU_GROUP_LABEL_CLASS, 'border-t border-border-quaternary')}>從目前位置下載</div>
+        <div className={cn(MENU_GROUP_LABEL_CLASS, 'border-t border-border-quaternary')}>{t('video.history.downloadFromCursorGroup')}</div>
         {EXPORT_MINUTES.map((m) => (
           <button key={m} type="button" role="menuitem" className={menuItemClass()} onClick={run(() => onExport(m))}>
-            下載 {m} 分鐘
+            {t('video.history.downloadMinutes', { minutes: m })}
           </button>
         ))}
         <button type="button" role="menuitem" className={cn(menuItemClass(), 'border-t border-border-quaternary')} onClick={run(onProtect)}>
-          保護此區間 30 天
+          {t('video.history.protect30Days')}
         </button>
         <button type="button" role="menuitem" className={cn(menuItemClass(), 'text-status-error-emphasis')} onClick={run(onDelete)}>
-          刪除此區間的錄影
+          {t('video.history.deleteRangeRecordings')}
         </button>
       </AnchoredPopover>
     </>
@@ -243,6 +248,7 @@ function MoreMenu({
  * 可查停用或已刪除但仍有錄影的來源；來源清單只用安全摘要，不需要也拿不到連線資訊。
  */
 export function VideoHistoryPage({ request }: { request?: HistoryRequest | null }) {
+  const { t, i18n } = useTranslation();
   const auth = useAuth();
   const [timeZone, setTimeZone] = useState(DEFAULT_TZ);
   const [sources, setSources] = useState<SourceOption[]>([]);
@@ -282,7 +288,7 @@ export function VideoHistoryPage({ request }: { request?: HistoryRequest | null 
   }, [notice]);
 
   const query = useCallback(async (ids: string[], win: { from: number; to: number }, at?: number) => {
-    if (!ids.length) return setError('請選擇影像來源');
+    if (!ids.length) return setError(t('video.history.pleaseSelectSource'));
     queryAbort.current?.abort();
     const controller = new AbortController();
     queryAbort.current = controller;
@@ -314,7 +320,7 @@ export function VideoHistoryPage({ request }: { request?: HistoryRequest | null 
     }
     // clock.reset 是穩定的動作
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [t]);
 
   // 外部條件只預填。即使事件／來源帶入完整條件，也必須由使用者按搜尋。
   useEffect(() => {
@@ -343,7 +349,7 @@ export function VideoHistoryPage({ request }: { request?: HistoryRequest | null 
 
   const search = () => {
     const r = rangeToQuery(range, timeZone);
-    if ('error' in r) return setRangeError(r.error);
+    if ('error' in r) return setRangeError(translateVideoBackendText(r.error));
     setRangeError(null);
     void (async () => {
       const candidateVersion = ++requestVersion.current;
@@ -361,7 +367,7 @@ export function VideoHistoryPage({ request }: { request?: HistoryRequest | null 
         setSelected(ids);
       }
       if (candidateAbort.signal.aborted || candidateVersion !== requestVersion.current) return;
-      if (!ids.length) return setError(prefillVehicleCode.trim() ? `找不到 ${prefillVehicleCode.trim()} 在這段期間的影像來源` : '請選擇影像來源');
+      if (!ids.length) return setError(prefillVehicleCode.trim() ? t('video.history.noVehicleSourcesInRange', { code: prefillVehicleCode.trim() }) : t('video.history.pleaseSelectSource'));
       await query(ids, r, request?.at);
     })();
   };
@@ -393,9 +399,10 @@ export function VideoHistoryPage({ request }: { request?: HistoryRequest | null 
     () => sources.map((source) => ({
       value: source.id,
       label: source.name,
-      badge: source.deleted ? '已刪除' : !source.enabled ? '已停用' : source.state === 'online' ? undefined : OPTION_STATE_LABEL[source.state],
+      badge: source.deleted ? t('video.status.deleted') : !source.enabled ? t('video.status.disabled') : source.state === 'online' ? undefined : optionStateLabel(source.state),
     })),
-    [sources],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 語言切換時重新計算來源狀態標籤
+    [sources, t, i18n.language],
   );
   const playing = useMemo(() => appliedIds.filter((id) => manifests[id]), [appliedIds, manifests]);
   const selectedNames = selected.map((id) => sources.find((source) => source.id === id)?.name ?? id);
@@ -424,7 +431,7 @@ export function VideoHistoryPage({ request }: { request?: HistoryRequest | null 
     if (!auth.require('events.video.recording-manage') || !playing.length) return;
     try {
       const r = await videoApi.protect({ sourceIds: playing, from: window_.from, to: window_.to, until: Date.now() + 30 * 24 * HOUR });
-      notify(`已保護 ${r.updated} 個片段 30 天（不會被自動回收）`, 'success');
+      notify(t('video.history.protectedSegmentsNotice', { count: r.updated }), 'success');
       void query(playing, window_, clock.t);
     } catch (reason) {
       notify((reason as Error).message, 'error');
@@ -436,23 +443,23 @@ export function VideoHistoryPage({ request }: { request?: HistoryRequest | null 
       <div className="flex flex-wrap items-start gap-3">
         <RangeField value={range} onChange={setRange} timeZone={timeZone} error={rangeError} />
         <SiteMultiSelect
-          ariaLabel="選擇影像來源"
+          ariaLabel={t('video.history.selectSourceLabel')}
           values={selected}
           options={sourceOptions}
           onChange={(values) => {
             setSelected(values);
             setPrefillVehicleCode('');
           }}
-          allLabel="選擇影像來源"
+          allLabel={t('video.history.selectSourceLabel')}
           hideAllOption
           maxSelections={12}
-          filterPlaceholder="搜尋影像來源"
-          emptyLabel="沒有可查詢的影像來源"
-          triggerLabel={selectedNames.length ? selectedNames.join('、') : prefillVehicleCode ? `${prefillVehicleCode} 的影像來源` : undefined}
+          filterPlaceholder={t('video.history.searchSourcesPlaceholder')}
+          emptyLabel={t('video.history.noQueryableSources')}
+          triggerLabel={selectedNames.length ? selectedNames.join(t('common.listSeparator')) : prefillVehicleCode ? t('video.history.vehicleSourcesTrigger', { code: prefillVehicleCode }) : undefined}
           className="w-[15.5rem]"
         />
-        <IconButton label="搜尋" icon={<Search />} disabled={!canSearch} onPress={search} />
-        <Button variant="outlined" leadingIcon={<RotateCw />} disabled={!canReset} onPress={reset}>重置</Button>
+        <IconButton label={t('video.history.searchLabel')} icon={<Search />} disabled={!canSearch} onPress={search} />
+        <Button variant="outlined" leadingIcon={<RotateCw />} disabled={!canReset} onPress={reset}>{t('video.history.reset')}</Button>
       </div>
       {error ? <ErrorLine text={error} /> : null}
 
@@ -478,13 +485,17 @@ export function VideoHistoryPage({ request }: { request?: HistoryRequest | null 
             })}
           </div>
           <div className="flex shrink-0 items-center gap-3 px-5">
-            <IconButton hierarchy="subordinate" variant="tonal" label={clock.playing ? '暫停' : '播放'} icon={clock.playing ? <Pause /> : <Play />} onPress={() => clock.setPlaying(!clock.playing)} />
+            <IconButton hierarchy="subordinate" variant="tonal" label={clock.playing ? t('video.history.pause') : t('video.history.play')} icon={clock.playing ? <Pause /> : <Play />} onPress={() => clock.setPlaying(!clock.playing)} />
             <span className="shrink-0 text-body-m tabular-nums" title={formatDateTime(clock.t, timeZone)}>{elapsedText(clock.t - window_.from)}</span>
             <PlaybackSlider items={footage} from={window_.from} to={window_.to} cursor={clock.t} timeZone={timeZone} onSeek={clock.seek} />
             {clock.speed !== 1 ? <span className="shrink-0 text-body-s text-text-tertiary">{clock.speed}×</span> : null}
             {job ? (
-              <span className="shrink-0 text-body-xs text-text-secondary" role="status" title={job.note ?? undefined}>
-                {job.status === 'succeeded' && job.downloadUrl ? <a href={mediaUrl(job.downloadUrl)} className="text-text-theme underline">下載檔案（{formatBytes(Number(job.result?.bytes ?? 0))}）</a> : job.status === 'failed' ? `下載失敗：${job.error}` : '下載準備中…'}
+              <span className="shrink-0 text-body-xs text-text-secondary" role="status" title={job.note ? translateVideoBackendText(job.note) : undefined}>
+                {job.status === 'succeeded' && job.downloadUrl
+                  ? <a href={mediaUrl(job.downloadUrl)} className="text-text-theme underline">{t('video.history.downloadFileReady', { size: formatBytes(Number(job.result?.bytes ?? 0)) })}</a>
+                  : job.status === 'failed'
+                    ? t('video.history.downloadFailed', { error: translateVideoBackendText(job.error) })
+                    : t('video.history.preparingDownload')}
               </span>
             ) : null}
             <MoreMenu speed={clock.speed} onSpeed={clock.setSpeed} onExport={(m) => void startExport(m)} onProtect={() => void protect()} onDelete={() => void previewDelete()} />
@@ -493,22 +504,22 @@ export function VideoHistoryPage({ request }: { request?: HistoryRequest | null 
       ) : availability ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-2 text-center text-text-secondary">
           <p className="text-headline-4">( ˘-˘ )ง</p>
-          <p className="text-body-m">這段時間沒有可播放的錄影</p>
+          <p className="text-body-m">{t('video.history.noPlayableInPeriod')}</p>
         </div>
       ) : (
         <div className="flex flex-1 flex-col items-center justify-center gap-2 text-center text-text-secondary">
           <p className="text-headline-4">( ¯ㄴ¯ )ง</p>
-          <p className="text-body-m">尚未條件篩選</p>
+          <p className="text-body-m">{t('video.history.notFilteredYet')}</p>
         </div>
       )}
 
       {deletePreview ? (
         <Dialog
-          title="刪除錄影"
+          title={t('video.history.deleteRecordingTitle')}
           onClose={() => setDeletePreview(null)}
           footer={
             <>
-              <Button hierarchy="subordinate" variant="standard" onPress={() => setDeletePreview(null)}>取消</Button>
+              <Button hierarchy="subordinate" variant="standard" onPress={() => setDeletePreview(null)}>{t('video.history.cancel')}</Button>
               <Button
                 hierarchy="danger"
                 disabled={!deletePreview.segments}
@@ -516,18 +527,22 @@ export function VideoHistoryPage({ request }: { request?: HistoryRequest | null 
                   setDeletePreview(null);
                   void videoApi.deleteRecordings({ sourceIds: playing, from: window_.from, to: window_.to, confirm: true }).then((j) => {
                     setJob(null);
-                    notify(`已建立刪除工作（${j.status}）`, 'success');
+                    const statusText = i18n.exists(`video.history.jobStatus.${j.status}`) ? t(`video.history.jobStatus.${j.status}`) : j.status;
+                    notify(t('video.history.deleteJobCreatedNotice', { status: statusText }), 'success');
                     setTimeout(() => void query(playing, window_, clock.t), 3000);
                   }, (e: Error) => notify(e.message, 'error'));
                 }}
               >
-                刪除 {deletePreview.segments} 個片段
+                {t('video.history.deleteSegmentsBtn', { count: deletePreview.segments })}
               </Button>
             </>
           }
         >
-          <p className="text-body-s text-text-secondary">{formatDateTime(window_.from, timeZone)} 至 {formatDateTime(window_.to, timeZone)}：將刪除 {deletePreview.segments} 個片段（{formatBytes(deletePreview.bytes)}）。{deletePreview.protectedSegments ? `受保護的 ${deletePreview.protectedSegments} 個片段不會刪除。` : ''}</p>
-          <p className="mt-2 text-body-xs text-text-quaternary">{deletePreview.note}</p>
+          <p className="text-body-s text-text-secondary">
+            {t('video.history.deletePreviewSummary', { from: formatDateTime(window_.from, timeZone), to: formatDateTime(window_.to, timeZone), segments: deletePreview.segments, size: formatBytes(deletePreview.bytes) })}
+            {deletePreview.protectedSegments ? t('video.history.deletePreviewProtectedNote', { count: deletePreview.protectedSegments }) : ''}
+          </p>
+          <p className="mt-2 text-body-xs text-text-quaternary">{translateVideoBackendText(deletePreview.note)}</p>
         </Dialog>
       ) : null}
       {notice ? <Toast key={notice.id} text={notice.text} tone={notice.tone} /> : null}

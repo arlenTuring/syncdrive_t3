@@ -1,3 +1,5 @@
+import { i18n } from '../../components/ensureAuthLogsI18n';
+
 /**
  * 時間：後端一律 UTC epoch 毫秒；畫面以網站時區（系統設定，預設 Asia/Taipei）顯示與輸入，不看瀏覽器所在地。
  * 區間定義為起點含、終點不含：使用者選的結束時刻（到秒）會被包含，所以查詢終點是「結束時刻 + 1 秒」。
@@ -50,9 +52,9 @@ export type RangeDraft = { from: string; to: string };
 export function rangeToQuery(draft: RangeDraft, tz: string): { from: number; to: number } | { error: string } {
   const from = localInputToEpoch(draft.from, tz);
   const to = localInputToEpoch(draft.to, tz);
-  if (from === null) return { error: '請選擇開始時間' };
-  if (to === null) return { error: '請選擇結束時間' };
-  if (to < from) return { error: '結束時間不能早於開始時間' };
+  if (from === null) return { error: i18n.t('eventLog.shared.selectStartTime') };
+  if (to === null) return { error: i18n.t('eventLog.shared.selectEndTime') };
+  if (to < from) return { error: i18n.t('eventLog.shared.endBeforeStart') };
   return { from, to: to + 1_000 };
 }
 
@@ -60,10 +62,33 @@ export function recentRange(ms: number, tz: string, now = Date.now()): RangeDraf
   return { from: toLocalInput(now - ms, tz), to: toLocalInput(now, tz) };
 }
 
+const TZ_CITY_KEY: Record<string, string> = {
+  'Asia/Taipei': 'eventLog.shared.tzTaipei',
+  'Asia/Tokyo': 'eventLog.shared.tzTokyo',
+  'Asia/Shanghai': 'eventLog.shared.tzShanghai',
+  'Asia/Hong_Kong': 'eventLog.shared.tzHongKong',
+  'Asia/Singapore': 'eventLog.shared.tzSingapore',
+};
+
+function compactUtcOffset(rawOffset: string | undefined): string {
+  const normalized = (rawOffset ?? 'GMT').replace('GMT', 'UTC') || 'UTC';
+  const m = /^UTC([+-])0?(\d+)(?::(00|\d{2}))?$/.exec(normalized);
+  if (!m) return normalized;
+  return m[3] && m[3] !== '00' ? `UTC${m[1]}${m[2]}:${m[3]}` : `UTC${m[1]}${m[2]}`;
+}
+
 export function timeZoneLabel(tz: string, now = Date.now()) {
+  if (tz === 'UTC') return 'UTC';
   try {
-    const offset = new Intl.DateTimeFormat('en-US', { timeZone: tz, timeZoneName: 'longOffset' }).formatToParts(new Date(now)).find((p) => p.type === 'timeZoneName')?.value;
-    return `${tz}（${(offset ?? 'GMT').replace('GMT', 'UTC') || 'UTC'}）`;
+    const rawOffset = new Intl.DateTimeFormat('en-US', { timeZone: tz, timeZoneName: 'longOffset' })
+      .formatToParts(new Date(now))
+      .find((p) => p.type === 'timeZoneName')?.value;
+    const offset = compactUtcOffset(rawOffset);
+    const cityKey = TZ_CITY_KEY[tz];
+    if (cityKey) {
+      return i18n.t('eventLog.shared.tzWithOffset', { city: i18n.t(cityKey), offset });
+    }
+    return i18n.t('eventLog.shared.tzFallback', { tz, offset });
   } catch {
     return tz;
   }

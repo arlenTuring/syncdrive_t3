@@ -1,6 +1,7 @@
 import { Search } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { ApiError, type Candidate } from './api';
+import { useTranslation } from 'react-i18next';
+import { ApiError, formatMemberUnavailable, type Candidate } from './api';
 import { Dialog, ErrorLine, GhostButton, PrimaryButton } from './dialogs';
 import { EMPTY_SELECTION, pageState, toggle, togglePage, type PageItem } from './selection';
 import { Checkbox, Pagination, TypeBadge } from './widgets';
@@ -32,6 +33,7 @@ export function MediaPickerDialog({
   targetLabel: string;
   reloadKey?: unknown;
 }) {
+  const { t } = useTranslation();
   const [draft, setDraft] = useState('');
   const [keyword, setKeyword] = useState('');
   const [page, setPage] = useState(1);
@@ -88,18 +90,20 @@ export function MediaPickerDialog({
     setKeyword(draft.trim());
   };
 
+  const selectedNames = selection.order.map((id) => selection.names[id]).join(t('common.listSeparator'));
+
   return (
     <Dialog
-      title="加入媒體"
+      title={t('mediaGroups.pickerTitle')}
       width="max-w-3xl"
       onClose={saving ? undefined : onClose}
       footer={
         <>
           <span className="mr-auto self-center text-body-s text-text-tertiary" aria-live="polite">
-            已選 {count} 個{count ? `：${selection.order.map((id) => selection.names[id]).join('、')}` : ''}
+            {count ? t('mediaGroups.selectedCountWithNames', { count, names: selectedNames }) : t('mediaGroups.selectedCount', { count })}
           </span>
-          <GhostButton onClick={onClose} disabled={saving}>取消</GhostButton>
-          <PrimaryButton disabled={!count || overLimit || saving} onClick={() => void submit()}>{saving ? '加入中…' : '確定'}</PrimaryButton>
+          <GhostButton onClick={onClose} disabled={saving}>{t('mediaGroups.cancel')}</GhostButton>
+          <PrimaryButton disabled={!count || overLimit || saving} onClick={() => void submit()}>{saving ? t('mediaGroups.adding') : t('mediaGroups.confirm')}</PrimaryButton>
         </>
       }
     >
@@ -110,8 +114,8 @@ export function MediaPickerDialog({
           maxLength={120}
           onChange={(event) => setDraft(event.target.value)}
           onKeyDown={(event) => event.key === 'Enter' && search()}
-          placeholder="請輸入關鍵字"
-          aria-label="搜尋媒體名稱或內容描述"
+          placeholder={t('mediaGroups.keywordPlaceholder')}
+          aria-label={t('mediaGroups.searchMediaAria')}
           className={cn(fieldClass({ size: 'md', fullWidth: true }), 'pr-4 pl-12')}
         />
       </div>
@@ -124,12 +128,12 @@ export function MediaPickerDialog({
                 checked={header === 'all'}
                 disabled={header === 'disabled'}
                 onChange={() => setSelection((current) => togglePage(current, items))}
-                label="全選本頁可加入的媒體"
+                label={t('mediaGroups.selectAllPageAria')}
               />
             </th>
-            <th className="py-4">媒體名稱</th>
-            <th className="w-32 py-4">檔案類型</th>
-            <th className="py-4">檔案內容</th>
+            <th className="py-4">{t('mediaGroups.mediaNameCol')}</th>
+            <th className="w-32 py-4">{t('mediaGroups.fileTypeCol')}</th>
+            <th className="py-4">{t('mediaGroups.fileContentCol')}</th>
           </tr>
         </thead>
         <tbody>
@@ -143,12 +147,12 @@ export function MediaPickerDialog({
                     checked={checked || item.included}
                     disabled={!selectable}
                     onChange={() => setSelection((current) => toggle(current, { id: item.id, name: item.name ?? item.id }))}
-                    label={`選取 ${item.name}`}
+                    label={t('mediaGroups.selectItemAria', { name: item.name ?? item.id })}
                   />
                 </td>
                 <td className="py-4 pr-3">
                   <div className="truncate text-text-primary">{item.name}</div>
-                  {item.included ? <span className="text-body-xs text-text-theme">已加入</span> : !item.available ? <span className="text-body-xs text-status-warning">無法加入：{item.unavailable_label}</span> : null}
+                  {item.included ? <span className="text-body-xs text-text-theme">{t('mediaGroups.alreadyAdded')}</span> : !item.available ? <span className="text-body-xs text-status-warning">{t('mediaGroups.cannotAddReason', { reason: formatMemberUnavailable(item) })}</span> : null}
                 </td>
                 <td className="py-4">
                   <TypeBadge type={item.media_type} />
@@ -162,12 +166,12 @@ export function MediaPickerDialog({
           })}
         </tbody>
       </table>
-      {loadError ? <ErrorLine text={`媒體清單載入失敗：${loadError}`} /> : !data ? <p className="py-10 text-center text-text-quaternary">載入中…</p> : !data.items.length ? <p className="py-10 text-center text-text-quaternary">{keyword ? '沒有符合的媒體' : '尚無媒體內容'}</p> : null}
+      {loadError ? <ErrorLine text={t('mediaGroups.mediaListLoadFailed', { error: loadError })} /> : !data ? <p className="py-10 text-center text-text-quaternary">{t('mediaGroups.loading')}</p> : !data.items.length ? <p className="py-10 text-center text-text-quaternary">{keyword ? t('mediaGroups.noMatchingMedia') : t('mediaGroups.noMediaContent')}</p> : null}
       {data && data.total > data.pageSize ? <Pagination page={page} total={data.total} pageSize={data.pageSize} onChange={setPage} /> : null}
       <p className="mt-3 text-body-xs text-text-quaternary">
-        表頭勾選只作用於本頁可加入的媒體。依勾選順序加入{targetLabel}末端，加入後可拖曳調整順序。{limitHint}
+        {t('mediaGroups.pickerFooterHint', { target: targetLabel, limitHint })}
       </p>
-      {overLimit ? <ErrorLine text={`超過上限：${limitHint}`} /> : null}
+      {overLimit ? <ErrorLine text={t('mediaGroups.overLimit', { limitHint })} /> : null}
       {error ? <ErrorLine text={error} /> : null}
       {needsRefresh ? (
         <Button
@@ -179,7 +183,7 @@ export function MediaPickerDialog({
             setReload((value) => value + 1);
           }}
         >
-          重新取得媒體清單（保留目前選取）
+          {t('mediaGroups.reloadKeepSelection')}
         </Button>
       ) : null}
     </Dialog>

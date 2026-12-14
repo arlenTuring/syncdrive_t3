@@ -9,6 +9,8 @@ import {
   type ReactNode,
   type SelectHTMLAttributes,
 } from 'react';
+import { useTranslation } from 'react-i18next';
+import './ensureAuthLogsI18n';
 import { AnchoredPopover } from '../lib/AnchoredPopover';
 import { cn, fieldClass, type FieldSize, MENU_BADGE_CLASS, MENU_EMPTY_CLASS, MENU_GROUP_LABEL_CLASS, MENU_OFFSET, MENU_PANEL_CLASS, menuItemClass, PLACEHOLDER_TEXT_CLASS, TRIGGER_ICON_CLASS } from './ui';
 
@@ -55,7 +57,7 @@ export function SiteSelect({
   options,
   groups,
   panelWidth,
-  placeholder = '請選擇',
+  placeholder,
   value,
   defaultValue,
   onChange,
@@ -71,6 +73,8 @@ export function SiteSelect({
   'aria-label': ariaLabel,
   'aria-labelledby': ariaLabelledBy,
 }: Props) {
+  const { t } = useTranslation();
+  const resolvedPlaceholder = placeholder ?? t('datePicker.placeholder');
   const anchorRef = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [uncontrolledValue, setUncontrolledValue] = useState(String(defaultValue ?? ''));
@@ -118,7 +122,7 @@ export function SiteSelect({
         }}
       >
         <span className={cn('min-w-0 flex-1 truncate', !selected && (open ? 'text-text-primary' : PLACEHOLDER_TEXT_CLASS))}>
-          {selected?.label ?? (selectedValue || placeholder)}
+          {selected?.label ?? (selectedValue || resolvedPlaceholder)}
         </span>
         <ChevronDown className={cn(TRIGGER_ICON_CLASS, 'transition-transform', open && 'rotate-180')} aria-hidden />
       </button>
@@ -156,7 +160,7 @@ export function SiteSelect({
             })}
           </div>
         ))}
-        {flatOptions.length === 0 ? <div className={MENU_EMPTY_CLASS}>無可用選項</div> : null}
+        {flatOptions.length === 0 ? <div className={MENU_EMPTY_CLASS}>{t('datePicker.ui.noOptions')}</div> : null}
       </AnchoredPopover>
       {name ? <input type="hidden" name={name} value={selectedValue} /> : null}
     </>

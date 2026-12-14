@@ -1,5 +1,8 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import '../../components/ensureAuthLogsI18n';
 import { fetchMe, login as loginApi, logout as logoutApi, type AuthUser } from './api';
+import { clearSessionDataCache, rememberAccount } from '../../lib/sessionCacheReset';
 
 type AuthState = {
   user: AuthUser | null;
@@ -13,9 +16,10 @@ type AuthState = {
 const Context = createContext<AuthState | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const { t } = useTranslation();
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
-  const [notice, setNotice] = useState('');
+  const [deniedNotice, setDeniedNotice] = useState(false);
   const refresh = async () => {
     try { setUser((await fetchMe()).user); } catch { setUser(null); } finally { setLoading(false); }
   };
@@ -43,7 +47,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const authError = (event: Event) => {
       const detail = (event as CustomEvent<{ status: number }>).detail;
       if (detail?.status === 401) void refresh();
-      if (detail?.status === 403) setNotice('權限不足');
+      if (detail?.status === 403) setDeniedNotice(true);
     };
     window.addEventListener('focus', focus);
     window.addEventListener('syncdrive-auth-error', authError);
@@ -51,18 +55,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
   const value = useMemo<AuthState>(() => ({
     user, loading,
-    login: async (accountName, password) => setUser(await loginApi(accountName, password)),
-    logout: async () => { await logoutApi(); setUser(null); },
+    login: async (accountName, password) => {
+      const next = await loginApi(accountName, password);
+      // 換人登入：前一位的儀表板、地圖等快取（含記憶體中的狀態）一律清掉重新載入
+      if (rememberAccount(next.id)) {
+        clearSessionDataCache();
+        window.location.reload();
+        return;
+      }
+      setUser(next);
+    },
+    logout: async () => {
+      try { await logoutApi(); } finally {
+        clearSessionDataCache();
+        setUser(null);
+        window.location.reload();
+      }
+    },
     refresh,
     can: (permission) => Boolean(user?.permissions.includes(permission)),
     require: (permission) => {
       if (user?.permissions.includes(permission)) return true;
-      setNotice('權限不足');
+      setDeniedNotice(true);
       return false;
     },
   }), [user, loading]);
-  useEffect(() => { if (!notice) return; const timer = window.setTimeout(() => setNotice(''), 2600); return () => window.clearTimeout(timer); }, [notice]);
-  return <Context.Provider value={value}>{children}{notice ? <div role="alert" className="fixed bottom-8 left-1/2 z-[200] -translate-x-1/2 rounded-xl bg-link-danger-filled px-5 py-3 text-body-s text-text-primary shadow-2xl">{notice}</div> : null}</Context.Provider>;
+  useEffect(() => { if (!deniedNotice) return; const timer = window.setTimeout(() => setDeniedNotice(false), 2600); return () => window.clearTimeout(timer); }, [deniedNotice]);
+  return <Context.Provider value={value}>{children}{deniedNotice ? <div role="alert" className="fixed bottom-8 left-1/2 z-[200] -translate-x-1/2 rounded-xl bg-link-danger-filled px-5 py-3 text-body-s text-text-primary shadow-2xl">{t('authAccess.insufficientPermissions')}</div> : null}</Context.Provider>;
 }
 
 export function useAuth() {

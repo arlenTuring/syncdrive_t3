@@ -84,7 +84,8 @@ export class MediaLibraryService implements OnApplicationBootstrap {
     if (input.expectedUpdatedAt !== current.updatedAt) throw new ConflictException('媒體已被其他使用者修改，請重新載入');
     const oldBody = current.body as MediaBody;
     const data = this.validate({ name: input.name ?? current.name, description: input.description ?? oldBody.description, mediaType: input.mediaType ?? oldBody.mediaType, textContent: input.textContent ?? oldBody.textContent }, file, true, oldBody);
-    if (data.mediaType !== oldBody.mediaType && (await this.referenceImpact(id)).hasReferences) throw new ConflictException('媒體已被分組或排程引用，不能變更檔案類型');
+    // 原本還沒設定類型（舊的預設媒體）時是第一次補上，不算變更類型，已被分組引用也可以補（BUG-031）
+    if (oldBody.mediaType && data.mediaType !== oldBody.mediaType && (await this.referenceImpact(id)).hasReferences) throw new ConflictException('媒體已被分組或排程引用，不能變更檔案類型');
     let stored: StoredMediaFile | undefined;
     try {
       if (file && data.mediaType !== 'text') stored = await this.storage.store(file, data.mediaType);

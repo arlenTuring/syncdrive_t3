@@ -2,6 +2,7 @@ import { cn, fieldClass } from '../../../components/ui';
 import { SiteSelect } from '../../../components/SiteSelect';
 import { AlertTriangle, Lightbulb, Loader2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { fetchMaintenanceTaskDetail, fetchMaintenanceTaskList } from '../../maintenance-tasks/api/maintenanceTasksApi';
 import { MaintenanceTaskPreviewContent } from '../../maintenance-tasks/components/MaintenanceTaskPreviewContent';
 import { buildMaintenanceTaskDraftFromStored } from '../../maintenance-tasks/types/create';
@@ -35,14 +36,23 @@ const CODE_INPUT_CLASS =
 /** 機動的整備代號（使用者指定 F，避開保養的 M） */
 const MANEUVER_DEFAULT_CODE = 'F';
 
-const SECTION_TITLE: Record<MaintenanceSectionCodeKey, string> = {
-  charging: '充電任務',
-  carWash: '洗車任務',
-  maintenance: '保養任務',
-  preTrip: '行檢任務',
-  mobile: '待命任務',
-  maneuver: '機動任務',
+const SECTION_STEP_MAP: Record<MaintenanceSectionCodeKey, number> = {
+  charging: 2,
+  carWash: 3,
+  maintenance: 4,
+  preTrip: 5,
+  mobile: 6,
+  maneuver: 7,
 };
+
+const SECTION_KEYS: readonly MaintenanceSectionCodeKey[] = [
+  'charging',
+  'carWash',
+  'maintenance',
+  'preTrip',
+  'mobile',
+  'maneuver',
+];
 
 type StepShiftMaintenanceTaskProps = {
   draft: ShiftScheduleMaintenanceTaskDraft;
@@ -76,6 +86,7 @@ export function StepShiftMaintenanceTask({
   lockedRotationSeconds = null,
   onAllowanceBlockingCountChange,
 }: StepShiftMaintenanceTaskProps) {
+  const { t } = useTranslation();
   const [items, setItems] = useState<MaintenanceTaskListItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -84,6 +95,9 @@ export function StepShiftMaintenanceTask({
   const [previewDraft, setPreviewDraft] = useState(
     () => buildMaintenanceTaskDraftFromStored('', {}),
   );
+
+  const sectionTitle = (key: MaintenanceSectionCodeKey) =>
+    t(`maintenanceTasks.createWizard.steps.${SECTION_STEP_MAP[key]}`);
 
   const entrySlackBySection = normalizeMaintenanceEntrySlackBySectionInput(
     draft.entrySlackBySection,
@@ -243,17 +257,17 @@ export function StepShiftMaintenanceTask({
   const cardLabelField = (key: MaintenanceSectionCodeKey) => (
     <div className="grid gap-x-6 gap-y-1 md:grid-cols-2">
       <label className="block">
-        <span className="mb-2 block px-1 text-body-s text-text-secondary">班次卡標籤</span>
+        <span className="mb-2 block px-1 text-body-s text-text-secondary">{t('wizardsExt.shiftWizard.stepMaint.cardLabel')}</span>
         <input
           type="text"
           value={sectionCardLabelBySection[key]}
           onChange={(e) => patchCardLabel(key, e.target.value)}
-          placeholder="儀表板顯示文字"
+          placeholder={t('wizardsExt.shiftWizard.stepMaint.cardLabelPlaceholder')}
           maxLength={12}
           className={SELECT_CLASS}
         />
       </label>
-      <p className="self-end pb-2.5 text-body-xs text-text-tertiary">顯示在即時數據儀表板的班次卡左上角。</p>
+      <p className="self-end pb-2.5 text-body-xs text-text-tertiary">{t('wizardsExt.shiftWizard.stepMaint.cardLabelHint')}</p>
     </div>
   );
 
@@ -264,24 +278,26 @@ export function StepShiftMaintenanceTask({
         <label className="block">
           <span className="mb-2 flex items-center px-1 text-body-s text-text-secondary">
             <span className="text-status-error">*</span>
-            整備代號
+            {t('wizardsExt.shiftWizard.stepMaint.sectionCode')}
           </span>
           <input
             type="text"
             value={sectionCodeBySection[key]}
             onChange={(e) => patchSectionCode(key, e.target.value)}
-            placeholder={key === 'maneuver' ? `例：${MANEUVER_DEFAULT_CODE}` : '例：M'}
+            placeholder={t('wizardsExt.shiftWizard.stepMaint.codeExample', {
+              code: key === 'maneuver' ? MANEUVER_DEFAULT_CODE : 'M',
+            })}
             maxLength={2}
             className={`${CODE_INPUT_CLASS} ${issue ? 'border-status-error focus:border-status-error focus:ring-status-error-light' : ''}`}
             autoComplete="off"
             spellCheck={false}
           />
-          <span className="mt-1.5 block px-1 text-body-xs text-text-quaternary">最長 2 字元，僅限英文字母</span>
+          <span className="mt-1.5 block px-1 text-body-xs text-text-quaternary">{t('wizardsExt.shiftWizard.stepMaint.codeRuleHint')}</span>
           {issue ? <span className="mt-1 block px-1 text-body-xs text-status-error-emphasis">{issue}</span> : null}
         </label>
         <p className="flex items-center gap-1.5 self-start pt-[2.1rem] text-body-xs text-text-tertiary">
           <Lightbulb className="size-3.5 shrink-0" aria-hidden />
-          預覽班次代號 {'{整備代號}{列碼}{開始時刻}'}
+          {t('wizardsExt.shiftWizard.stepMaint.codePreviewFormat')}
         </p>
       </div>
     );
@@ -291,26 +307,28 @@ export function StepShiftMaintenanceTask({
     <div>
       <span className="mb-2 flex items-center px-1 text-body-s text-text-secondary">
         <span className="text-status-error">*</span>
-        正線優先讓渡餘裕
+        {t('wizardsExt.shiftWizard.stepMaint.prioritySlackLabel')}
       </span>
       <div className="grid items-center gap-x-6 gap-y-2 md:grid-cols-2">
         <label className="flex items-center gap-3 text-body-s text-text-secondary">
-          <span className="shrink-0">正線可壓縮整備開頭，最多</span>
+          <span className="shrink-0">{t('wizardsExt.shiftWizard.stepMaint.compressPrefix')}</span>
           <span className="relative min-w-0 flex-1">
             <input
               type="text"
               inputMode="numeric"
               value={entrySlackBySection[key]}
               onChange={(e) => patchEntrySlack(key, sanitizeIntegerInput(e.target.value))}
-              aria-label={`${SECTION_TITLE[key]}正線可壓縮整備開頭秒數`}
+              aria-label={t('wizardsExt.shiftWizard.stepMaint.compressAria', { section: sectionTitle(key) })}
               className={`${SELECT_CLASS} pr-10`}
             />
-            <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-body-s text-text-tertiary">秒</span>
+            <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-body-s text-text-tertiary">
+              {t('wizardsExt.shiftWizard.stepMaint.secondsUnit')}
+            </span>
           </span>
         </label>
         <p className="flex items-center gap-1.5 text-body-xs text-status-warning">
           <AlertTriangle className="size-3.5 shrink-0" aria-hidden />
-          超出此秒數上限時，系統將判定衝突不予排班
+          {t('wizardsExt.shiftWizard.stepMaint.exceedConflictHint')}
         </p>
       </div>
     </div>
@@ -364,18 +382,18 @@ export function StepShiftMaintenanceTask({
   return (
     <div className="flex min-h-0 w-full flex-1 flex-col">
       <div className="mb-5 flex shrink-0 flex-wrap items-center justify-between gap-4">
-        <h2 className="text-headline-5 text-text-primary">選擇要套用的整備計畫</h2>
+        <h2 className="text-headline-5 text-text-primary">{t('wizardsExt.shiftWizard.stepMaint.heading')}</h2>
       </div>
 
       <label className="block shrink-0">
         <span className="mb-2 flex items-center px-1 text-body-s text-text-secondary">
           <span className="text-status-error">*</span>
-          整備任務
+          {t('wizardsExt.shiftWizard.stepMaint.selectLabel')}
         </span>
         {loading ? (
           <div className="flex h-[42px] items-center gap-2 text-body-s text-text-quaternary">
             <Loader2 className="size-4 animate-spin" />
-            載入整備任務中…
+            {t('wizardsExt.shiftWizard.stepMaint.loading')}
           </div>
         ) : (
           <SiteSelect
@@ -384,7 +402,7 @@ export function StepShiftMaintenanceTask({
             className={SELECT_CLASS}
             disabled={Boolean(error) || items.length === 0}
           >
-            <option value="">請選擇</option>
+            <option value="">{t('wizardsExt.shiftWizard.stepMaint.pleaseSelect')}</option>
             {items.map((item) => (
               <option key={item.task_id} value={item.task_id}>
                 {item.name}
@@ -395,7 +413,7 @@ export function StepShiftMaintenanceTask({
         {error && <p className="mt-2 text-body-s text-status-error-emphasis">{error}</p>}
         {!loading && !error && items.length === 0 && (
           <p className="mt-2 text-body-s text-text-quaternary">
-            尚無整備任務可選，請先至「整備任務管理」建立。
+            {t('wizardsExt.shiftWizard.stepMaint.emptyList')}
           </p>
         )}
       </label>
@@ -406,7 +424,7 @@ export function StepShiftMaintenanceTask({
         ) : previewLoading ? (
           <div className="flex min-h-[280px] items-center justify-center gap-2 text-body-s text-text-quaternary">
             <Loader2 className="size-4 animate-spin" />
-            載入整備任務預覽中…
+            {t('wizardsExt.shiftWizard.stepMaint.loadingPreview')}
           </div>
         ) : previewError ? (
           <div className="flex min-h-[280px] items-center justify-center px-6 text-body-s text-status-error-emphasis">
@@ -426,10 +444,10 @@ export function StepShiftMaintenanceTask({
                 lockedRotationSeconds={lockedRotationSeconds}
                 onBlockingCountChange={onAllowanceBlockingCountChange}
                 appearance="report"
-                sections={(Object.keys(SECTION_TITLE) as MaintenanceSectionCodeKey[])
+                sections={SECTION_KEYS
                   .filter((key) => sectionEnabled[key])
                   .map((key) => ({
-                    label: SECTION_TITLE[key],
+                    label: sectionTitle(key),
                     filled: Boolean(sectionCodeBySection[key]) && !codeIssueByKey.has(key)
                       && (creationMode !== 'parametric' || String(entrySlackBySection[key as MaintenanceEntrySlackSectionKey] ?? '').trim() !== ''),
                   }))}

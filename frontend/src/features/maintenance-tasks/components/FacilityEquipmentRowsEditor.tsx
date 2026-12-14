@@ -149,7 +149,7 @@ export function FacilityEquipmentRowsEditor<TRow extends MaintenanceFacilityEqui
               >
                 <option value="">{t('maintenanceTasks.facilityRows.selectFacility')}</option>
                 {row.unresolved && !equipmentIdOf(row) ? (
-                  <option value="" disabled>{`${row.mapCode}（地圖上找不到這個設施）`}</option>
+                  <option value="" disabled>{t('wizardsExt.maintenanceTasks.missingFacilityOption', { code: row.mapCode })}</option>
                 ) : null}
                 {optionsForRow(row).map((item) => (
                   <option key={item.equipmentId} value={item.equipmentId}>

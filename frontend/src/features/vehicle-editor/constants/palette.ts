@@ -1,15 +1,36 @@
+import i18n from '../../../i18n';
 import type { VehicleElementType } from '../types';
 
 export const VEHICLE_PALETTE: {
   type: VehicleElementType;
-  label: string;
+  readonly label: string;
   color: string;
-  description: string;
+  readonly description: string;
 }[] = [
-  { type: 'body', label: '車體', color: '#3B67AC', description: 'vehicle_body.svg' },
-  { type: 'text', label: '文字', color: '#f59e0b', description: '顯示資料欄位文字' },
-  { type: 'light', label: '車燈', color: '#fbbf24', description: 'lights.png · MQTT/SQL 欄位開關' },
-  { type: 'door', label: '車門', color: '#38bdf8', description: 'door.svg 雙門片開合' },
+  {
+    type: 'body',
+    get label() { return i18n.t('mapFenceExt.vehicleEditorExt.palette.body'); },
+    color: '#3B67AC',
+    description: 'vehicle_body.svg',
+  },
+  {
+    type: 'text',
+    get label() { return i18n.t('mapFenceExt.vehicleEditorExt.palette.text'); },
+    color: '#f59e0b',
+    get description() { return i18n.t('mapFenceExt.vehicleEditorExt.palette.textDesc'); },
+  },
+  {
+    type: 'light',
+    get label() { return i18n.t('mapFenceExt.vehicleEditorExt.palette.light'); },
+    color: '#fbbf24',
+    get description() { return i18n.t('mapFenceExt.vehicleEditorExt.palette.lightDesc'); },
+  },
+  {
+    type: 'door',
+    get label() { return i18n.t('mapFenceExt.vehicleEditorExt.palette.door'); },
+    color: '#38bdf8',
+    get description() { return i18n.t('mapFenceExt.vehicleEditorExt.palette.doorDesc'); },
+  },
 ];
 
 export const DEFAULT_BODY_IMAGE = 'body/vehicle_body.svg';

@@ -1,12 +1,13 @@
 import { AlertTriangle, PanelRightOpen, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
+import { useTranslation } from "react-i18next";
 import { fetchActiveMapId } from "../degraded-operation/api";
 import { MapViewport } from "../degraded-operation/MapViewport";
 import { fetchPublishedMapDocument } from "../map-editor/api/mapLibraryApi";
 import { investigatedPositionReason, mergeDisplayState } from "../replay-core/investigation";
 import { PlaybackControls } from "../replay-core/PlaybackControls";
-import { GAP_REASON } from "../replay-core/replayLabels";
+import { gapReasonLabel } from "../replay-core/replayLabels";
 import { ReplayMapLayer, type ReplayVehicleModelSnapshot } from "../replay-core/ReplayMapLayer";
 import { gapAt, typicalTelemetryInterval, visibleVehicles, type TimelineGap } from "../replay-core/replayState";
 import { formatDateTime } from "../replay-core/time";
@@ -28,6 +29,7 @@ import { Button, IconButton, Tabs } from '../../components/ui';
  * - 整頁唯讀：不改營運時鐘、不送 MQTT、不寫訂單、不注入即時 Hub；沒錄到的標「未錄製」。
  */
 export function RunHistoryPage() {
+  const { t } = useTranslation();
   const [resolved, setResolved] = useState<Resolved | null>(null);
   const [tab, setTab] = useState<"query" | "vehicle">("query");
   const [drawerOpen, setDrawerOpen] = useState(true);
@@ -46,7 +48,7 @@ export function RunHistoryPage() {
           leadingIcon={<PanelRightOpen />}
           onPress={() => setDrawerOpen(true)}
         >
-          條件與車輛資料
+          {t("vehicleRunHistory.drawerToggle")}
         </Button>
         {/* 以查詢 id（含調查載具）為 key：換一次查詢就整個重建，舊播放、請求、緩衝、游標一起丟掉 */}
         <ReplayStage key={resolved?.id ?? "none"} resolved={resolved} panelSlot={panelSlot} />
@@ -56,7 +58,7 @@ export function RunHistoryPage() {
         className={`fixed inset-y-0 right-0 z-40 flex w-[min(420px,92vw)] flex-col border-l border-border-quaternary bg-surface-primary shadow-2xl transition-transform xl:static xl:z-auto xl:min-h-0 xl:w-auto xl:translate-x-0 xl:shadow-none ${
           drawerOpen ? "translate-x-0" : "translate-x-full"
         }`}
-        aria-label="回放條件與車輛資料"
+        aria-label={t("vehicleRunHistory.asideAria")}
       >
         <div className="flex shrink-0 items-center border-b border-border-quaternary px-3">
           <Tabs
@@ -67,8 +69,8 @@ export function RunHistoryPage() {
             onChange={setTab}
             items={(
               [
-                ["query", "播放條件"],
-                ["vehicle", "車輛資料"],
+                ["query", t("vehicleRunHistory.tabQuery")],
+                ["vehicle", t("vehicleRunHistory.tabVehicle")],
               ] as const
             ).map(([id, label]) => ({
               id,
@@ -80,7 +82,7 @@ export function RunHistoryPage() {
               ),
             }))}
           />
-          <IconButton label="收合" size="small" hierarchy="subordinate" variant="standard" className="ml-auto xl:hidden" icon={<X />} onPress={() => setDrawerOpen(false)} />
+          <IconButton label={t("vehicleRunHistory.collapse")} size="small" hierarchy="subordinate" variant="standard" className="ml-auto xl:hidden" icon={<X />} onPress={() => setDrawerOpen(false)} />
         </div>
         <div role="tabpanel" id="run-history-panel-query" aria-labelledby="run-history-tab-query" className={`min-h-0 flex-1 flex-col ${tab === "query" ? "flex" : "hidden"}`}>
           <QueryPanel resolved={resolved} onResolved={onResolved} />
@@ -121,6 +123,7 @@ export function ReplayStage({
   /** 選用：回報回放時間游標（事件回放的影像用同一時間軸對齊） */
   onClock?: (clock: { t: number | null; playing: boolean; speed: number }) => void;
 }) {
+  const { t, i18n } = useTranslation();
   const vehicle = appliedVehicle(resolved);
   const window_ = useMemo(() => replayWindow(resolved), [resolved]);
   const coverage = coverageOf(resolved);
@@ -188,10 +191,10 @@ export function ReplayStage({
       // 沒有錄到當時的地圖版本：暫用目前啟用的地圖，畫面上標示
       const activeId = await fetchActiveMapId();
       const document = await fetchPublishedMapDocument(activeId);
-      if (!document) throw new Error("沒有當時的地圖版本，也讀不到目前啟用的地圖");
+      if (!document) throw new Error(t("vehicleRunHistory.noMapError"));
       return { map_id: activeId, document };
     },
-    [mapHash],
+    [mapHash, t],
   );
   const vehicleId = vehicle?.id ?? null;
   const loadRelated = useCallback(
@@ -200,28 +203,39 @@ export function ReplayStage({
     [vehicleId, window_?.from],
   );
 
+  const shiftStateText =
+    resolved?.kind === "shift"
+      ? (i18n.language.startsWith("en")
+          ? t(`vehicleRunHistory.shiftState.${resolved.value.state}`, { defaultValue: resolved.value.state_label })
+          : resolved.value.state_label)
+      : null;
+
   let body: React.ReactNode;
   if (!resolved) {
-    body = <StageMessage>請在右側「播放條件」選擇調查載具與時間區間，或輸入班次唯一碼</StageMessage>;
+    body = <StageMessage>{t("vehicleRunHistory.stageIdle")}</StageMessage>;
   } else if (!vehicle) {
-    body = <StageMessage tone="warn">{resolved.kind === "shift" ? resolved.value.state_label : "尚未固定調查載具"}</StageMessage>;
+    body = <StageMessage tone="warn">{shiftStateText ?? t("vehicleRunHistory.vehicleNotFixed")}</StageMessage>;
   } else if (!window_) {
-    body = <StageMessage tone="warn">{resolved.kind === "shift" ? resolved.value.state_label : "沒有可回放的範圍"}</StageMessage>;
+    body = <StageMessage tone="warn">{shiftStateText ?? t("vehicleRunHistory.noReplayRange")}</StageMessage>;
   } else if (nothingRecorded) {
-    body = (
-      <StageMessage tone="warn">
-        未錄製：這段期間沒有保存運行紀錄（功能上線前，或後端當時沒有運作）。不以目前狀態或班表推算。
-      </StageMessage>
-    );
+    body = <StageMessage tone="warn">{t("vehicleRunHistory.nothingRecorded")}</StageMessage>;
   } else if (noVehicleRecords) {
     body = (
       <StageMessage tone="warn">
-        {vehicle.display_name}（{vehicle.vehicle_code}）在這段範圍內沒有任何保存的紀錄，沒有可逐幀的資料。
-        {records?.last_before_real != null ? `範圍前最後一筆在 ${formatDateTime(records.last_before_real)}。` : ""}
+        {t("vehicleRunHistory.noVehicleRecords", { name: vehicle.display_name, code: vehicle.vehicle_code })}
+        {records?.last_before_real != null
+          ? t("vehicleRunHistory.lastBeforeSentence", { time: formatDateTime(records.last_before_real) })
+          : ""}
       </StageMessage>
     );
   } else if (!player.state) {
-    body = <StageMessage>{player.error ? `回放資料載入失敗：${player.error}` : "載入起點狀態…"}</StageMessage>;
+    body = (
+      <StageMessage>
+        {player.error
+          ? t("vehicleRunHistory.loadFailedPrefix", { error: player.error })
+          : t("vehicleRunHistory.loadingInitial")}
+      </StageMessage>
+    );
   } else {
     body = (
       <MapViewport storageKey="run-history">
@@ -252,11 +266,11 @@ export function ReplayStage({
       healthKeepaliveMs={coverage?.health_keepalive_ms}
       hidden={investigatedVisible.hidden}
       loadRelated={source ? loadRelated : undefined}
-      timelineLabel="後端收到時間"
+      timelineLabel={t("vehicleRunHistory.timelineReceivedAt")}
     />
   ) : (
     <div className="flex flex-1 items-center justify-center px-6 text-center text-body-s text-text-quaternary">
-      查詢成功後，這裡只顯示該次調查載具的資料
+      {t("vehicleRunHistory.panelIdle")}
     </div>
   );
 
@@ -270,10 +284,18 @@ export function ReplayStage({
             <span
               className="inline-block rounded-lg border border-status-warning bg-black-50 px-3 py-1.5 text-status-warning"
               data-testid="stage-investigated"
-              title={position.state === "missing" ? `調查載具無有效位置：${position.reason}` : undefined}
+              title={
+                position.state === "missing"
+                  ? t("vehicleRunHistory.missingPosTitle", { reason: position.reason })
+                  : undefined
+              }
             >
-              調查載具：<VehicleName vehicle={vehicle} />
-              {position.state === "missing" ? <span className="ml-2 text-status-error-emphasis">（無有效位置：{position.reason}）</span> : null}
+              {t("vehicleRunHistory.investigatedPrefix")}<VehicleName vehicle={vehicle} />
+              {position.state === "missing" ? (
+                <span className="ml-2 text-status-error-emphasis">
+                  {t("vehicleRunHistory.missingPosInline", { reason: position.reason })}
+                </span>
+              ) : null}
             </span>
           </div>
         ) : null}
@@ -284,24 +306,31 @@ export function ReplayStage({
             >
               <div className="flex items-center justify-center gap-2 text-headline-5">
                 <AlertTriangle className="size-5" />
-                {inGap.reason === "not_recorded" ? "未錄製" : `資料缺段：${GAP_REASON[inGap.reason] ?? inGap.reason}`}
+                {inGap.reason === "not_recorded"
+                  ? t("vehicleRunHistory.notRecordedTitle")
+                  : t("vehicleRunHistory.dataGapTitle", { reason: gapReasonLabel(inGap.reason) })}
               </div>
               <p className="mt-1 text-body-xs opacity-80">
                 {inGap.from != null ? formatDateTime(inGap.from) : "—"}～{inGap.to != null ? formatDateTime(inGap.to) : "—"}
-                {inGap.count ? `・遺失 ${inGap.count} 筆` : ""}・此段沒有車輛資料，不補畫
+                {inGap.count ? t("vehicleRunHistory.gapLostCount", { count: inGap.count }) : ""}
+                {t("vehicleRunHistory.gapNoInterpolate")}
               </p>
             </div>
           </div>
         ) : null}
       </div>
       <PlaybackControls
-        heading={vehicle ? `運行管理紀錄回放・${vehicle.display_name}` : "運行管理紀錄回放"}
+        heading={
+          vehicle
+            ? t("vehicleRunHistory.playbackHeadingWithVehicle", { name: vehicle.display_name })
+            : t("vehicleRunHistory.playbackHeading")
+        }
         subtitle={shift ? `${shift.trip_code ?? ""}`.trim() || null : null}
         window_={source?.window ?? null}
         player={player}
         gaps={gaps}
-        timelineLabel="後端收到時間・逐幀只走調查載具的紀錄"
-        emptyMessage="選擇調查載具並查詢到有紀錄的範圍後可以播放"
+        timelineLabel={t("vehicleRunHistory.playbackTimelineLabel")}
+        emptyMessage={t("vehicleRunHistory.playbackEmpty")}
       />
       {panelSlot ? createPortal(panel, panelSlot) : null}
     </>

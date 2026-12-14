@@ -1,3 +1,5 @@
+import i18n from "../../i18n";
+
 /**
  * 回放畫面的時間顯示：一律標明時區（預設 Asia/Taipei），不依瀏覽器所在時區。
  */
@@ -85,7 +87,7 @@ export function formatDuration(ms: number): string {
   const h = Math.floor(total / 3600);
   const m = Math.floor((total % 3600) / 60);
   const s = total % 60;
-  if (h) return `${h} 小時 ${m} 分`;
-  if (m) return `${m} 分 ${s} 秒`;
-  return `${s} 秒`;
+  if (h) return i18n.t("replayCore.duration.hm", { h, m });
+  if (m) return i18n.t("replayCore.duration.ms", { m, s });
+  return i18n.t("replayCore.duration.s", { s });
 }

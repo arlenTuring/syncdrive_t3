@@ -1,12 +1,16 @@
+import { useTranslation } from 'react-i18next';
 import type { EmptyStateWidget } from '../types';
 import { useWidgetData } from './useWidgetData';
 import { useIsEditMode, shouldShowEditPreview } from '../utils/widgetEditPreview';
 import { FONT_FAMILY_PRIMARY } from '../../../styles/tokens';
+import { translateDashboardText } from '../utils/translateDashboardDisplay';
 
 const FONT_UI = FONT_FAMILY_PRIMARY;
 
 export function EmptyStateWidgetView({ widget }: { widget: EmptyStateWidget }) {
+  const { i18n } = useTranslation();
   const isEditMode = useIsEditMode();
+  const tr = (s: string) => (!isEditMode ? translateDashboardText(s, i18n.language) : s);
   const { data, loading } = useWidgetData({
     dataSourceId: widget.dataSourceId,
     sqlQuery: widget.sqlQuery,
@@ -38,6 +42,8 @@ export function EmptyStateWidgetView({ widget }: { widget: EmptyStateWidget }) {
   const subFs = widget.subLabelFontSize ?? 10;
 
   const ghostStyle = editGhost ? { opacity: 0.45, outline: '1px dashed rgba(173, 70, 255, 0.4)' } : {};
+  const displayLabel = tr(widget.label);
+  const displaySubLabel = widget.subLabel ? tr(widget.subLabel) : '';
 
   if (isMinimalCenter) {
     return (
@@ -75,7 +81,7 @@ export function EmptyStateWidgetView({ widget }: { widget: EmptyStateWidget }) {
           ◡
         </div>
         <div style={{ fontSize: labelFs, fontWeight: 600, color: '#99A1AF', letterSpacing: '0.02em' }}>
-          {widget.label}
+          {displayLabel}
         </div>
       </div>
     );
@@ -117,10 +123,10 @@ export function EmptyStateWidgetView({ widget }: { widget: EmptyStateWidget }) {
       >
         ◡
       </div>
-      <div style={{ fontSize: labelFs, fontWeight: 600, color: '#99A1AF' }}>{widget.label}</div>
-      {widget.subLabel && (
+      <div style={{ fontSize: labelFs, fontWeight: 600, color: '#99A1AF' }}>{displayLabel}</div>
+      {displaySubLabel && (
         <div style={{ fontSize: subFs, color: '#6A7282', textAlign: 'center', padding: '0 12px' }}>
-          {widget.subLabel}
+          {displaySubLabel}
         </div>
       )}
     </div>

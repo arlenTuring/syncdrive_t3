@@ -1,5 +1,6 @@
 import { Map as MapIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { MapPlatformCanvas } from "../dashboard/elements/MapPlatformLayer";
 import { createMapMqttIngestPipeline } from "../dashboard/elements/mapMqttIngestPipeline";
 import { OrderRouteOverrideContext } from "../dashboard/elements/useOrderRouteStations";
@@ -81,8 +82,9 @@ export function ReplayMapLayer({
   /** 不給就沒有點選：點地圖上的車不會有任何作用 */
   onSelectVehicle?: (code: string | null) => void;
 }) {
+  const { t } = useTranslation();
   const [map, setMap] = useState<{ key: string; parsed: ParsedMap } | null>(null);
-  const [failure, setFailure] = useState<{ key: string; message: string } | null>(null);
+  const [failure, setFailure] = useState<{ key: string; message?: string; errorKey?: "missingTrackBounds" | "loadFailed" } | null>(null);
   const loadRef = useRef(loadMap);
   useEffect(() => {
     loadRef.current = loadMap;
@@ -96,7 +98,7 @@ export function ReplayMapLayer({
         const parsed = await parseMapDocumentForPlatform(body.map_id, body.document);
         if (controller.signal.aborted) return;
         if (buildTrackNetwork(parsed.areas).segments.length === 0) {
-          setFailure({ key: mapKey, message: "當時的地圖缺少軌道場域範圍，無法定位車輛" });
+          setFailure({ key: mapKey, errorKey: "missingTrackBounds" });
           return;
         }
         setMap({
@@ -113,14 +115,19 @@ export function ReplayMapLayer({
         if (controller.signal.aborted) return;
         setFailure({
           key: mapKey,
-          message: reason instanceof Error ? reason.message : "無法載入當時的地圖",
+          ...(reason instanceof Error ? { message: reason.message } : { errorKey: "loadFailed" }),
         });
       });
     return () => controller.abort();
   }, [mapKey]);
 
   const parsed = map?.key === mapKey ? map.parsed : null;
-  const error = failure?.key === mapKey ? failure.message : null;
+  const error =
+    failure?.key === mapKey
+      ? failure.errorKey
+        ? t(`replayCore.mapLayer.${failure.errorKey}`)
+        : (failure.message ?? null)
+      : null;
   const { areaVehicles, liveById } = useReplayPipeline(parsed?.areas ?? null, state, vehicles, jumped);
   const displayVehicles = useMemo(
     () =>
@@ -179,7 +186,7 @@ export function ReplayMapLayer({
     return (
       <div className="flex h-full items-center justify-center text-text-quaternary">
         <MapIcon className="mr-2 size-5 animate-pulse" />
-        載入當時的地圖…
+        {t("replayCore.mapLayer.loadingMap")}
       </div>
     );
   return (

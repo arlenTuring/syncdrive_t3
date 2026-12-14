@@ -1,9 +1,10 @@
 import { Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Button, cn, Dialog, TextInput } from '../../components/ui';
 import type { SourceOption } from './api';
 import { groupSources } from './layout';
-import { OPTION_STATE_LABEL } from './status';
+import { optionStateLabel } from './status';
 
 const STATE_TONE: Partial<Record<SourceOption['state'], string>> = {
   online: 'text-status-success',
@@ -37,31 +38,33 @@ export function SourceSelectDialog({
   /** 給了就顯示「清除綁定」 */
   onClear?: () => void;
 }) {
+  const { t, i18n } = useTranslation();
   const [query, setQuery] = useState('');
   const [picked, setPicked] = useState<string | null>(value);
-  const items = useMemo(() => groupSources(options.filter((o) => !o.deleted), query).flatMap((g) => g.items), [options, query]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- 語言切換時更新分組標籤
+  const items = useMemo(() => groupSources(options.filter((o) => !o.deleted), query).flatMap((g) => g.items), [options, query, i18n.language]);
   const empty = options.every((o) => o.deleted);
 
   return (
     <Dialog
-      title={onClear ? '切換影像來源' : '選擇影像來源'}
+      title={onClear ? t('video.sourceSelect.switchSourceTitle') : t('video.sourceSelect.selectSourceTitle')}
       onClose={onClose}
       padded={false}
       footer={
         <>
-          {onClear ? <Button variant="outlined" className="mr-auto" onPress={onClear}>清除綁定</Button> : null}
-          <Button hierarchy="subordinate" variant="standard" onPress={onClose}>取消</Button>
-          <Button disabled={!picked} onPress={() => (picked && picked !== value ? onPick(picked) : onClose())}>{onClear ? '套用' : '確定'}</Button>
+          {onClear ? <Button variant="outlined" className="mr-auto" onPress={onClear}>{t('video.sourceSelect.clearBinding')}</Button> : null}
+          <Button hierarchy="subordinate" variant="standard" onPress={onClose}>{t('video.sourceSelect.cancel')}</Button>
+          <Button disabled={!picked} onPress={() => (picked && picked !== value ? onPick(picked) : onClose())}>{onClear ? t('video.sourceSelect.apply') : t('video.sourceSelect.confirm')}</Button>
         </>
       }
     >
       <div className="shrink-0 px-6 pb-4">
         <div className="relative">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-5 -translate-y-1/2 text-text-quaternary" aria-hidden />
-          <TextInput value={query} onChange={(e) => setQuery(e.target.value)} placeholder="請輸入關鍵字" aria-label="搜尋影像來源" className="pl-10" />
+          <TextInput value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('video.sourceSelect.keywordPlaceholder')} aria-label={t('video.sourceSelect.searchSourcesAria')} className="pl-10" />
         </div>
       </div>
-      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-6 pb-5" role="listbox" aria-label="影像來源">
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-6 pb-5" role="listbox" aria-label={t('video.sourceSelect.sourcesListboxAria')}>
         {items.map((o) => {
           const active = o.id === picked;
           const blocked = !o.enabled;
@@ -85,12 +88,12 @@ export function SourceSelectDialog({
                 <span className="block truncate text-body-m text-text-primary">{o.name}</span>
                 {sub ? <span className="mt-0.5 block truncate text-body-s text-text-tertiary">{sub}</span> : null}
               </span>
-              <span className={cn('shrink-0 text-body-s', STATE_TONE[o.state] ?? 'text-text-tertiary')}>{OPTION_STATE_LABEL[o.state]}</span>
+              <span className={cn('shrink-0 text-body-s', STATE_TONE[o.state] ?? 'text-text-tertiary')}>{optionStateLabel(o.state)}</span>
             </button>
           );
         })}
         {items.length === 0 ? (
-          <p className="py-6 text-center text-body-s text-text-quaternary">{empty ? '還沒有影像來源，請先到「影像來源管理」新增' : '找不到符合的來源'}</p>
+          <p className="py-6 text-center text-body-s text-text-quaternary">{empty ? t('video.sourceSelect.noSourcesGoCreate') : t('video.sourceSelect.noMatchingSources')}</p>
         ) : null}
       </div>
     </Dialog>

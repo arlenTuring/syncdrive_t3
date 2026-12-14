@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Image, Plus } from 'lucide-react'
 import type { OpenDrivePlan } from '../opendrive'
 import type { BasemapWorldBounds } from '../utils/basemapGrid'
@@ -38,6 +39,7 @@ export function BasemapGraphic({
   hideContent = false,
   onPickClick,
 }: Props) {
+  const { t } = useTranslation()
   const buttonSize = Math.max(28, Math.min(width, height) * 0.14)
   const hasContent = !!imageUrl || !!xodrPlan
   const showContent = hasContent && !hideContent
@@ -59,12 +61,12 @@ export function BasemapGraphic({
       <div className="relative size-full overflow-hidden rounded-sm">
         {grid}
         <div className="relative z-[1] flex size-full flex-col items-center justify-center gap-2 border border-dashed border-border-danger-light bg-status-error-light px-3 text-center">
-          <span className="text-body-xs text-status-error-emphasis">OpenDRIVE 解析失敗</span>
+          <span className="text-body-xs text-status-error-emphasis">{t('mapFenceExt.basemap.parseFailed')}</span>
           {!readOnly ? (
             <Button variant="text" data-basemap-pick onPress={(e) => {
                 e.stopPropagation()
                 onPickClick()
-              }}>重新選擇檔案</Button>
+              }}>{t('mapFenceExt.basemap.reselectFile')}</Button>
           ) : null}
         </div>
       </div>
@@ -91,7 +93,7 @@ export function BasemapGraphic({
           <button
             type="button"
             data-basemap-pick
-            title="更換底圖"
+            title={t('mapFenceExt.basemap.replaceTitle')}
             onPointerDown={(e) => e.stopPropagation()}
             onMouseDown={(e) => e.stopPropagation()}
             onClick={(e) => {
@@ -100,12 +102,15 @@ export function BasemapGraphic({
             }}
             className="absolute bottom-2 right-2 z-[2] rounded-md border border-zinc-500/80 bg-surface-primary px-2 py-1 text-body-xs text-text-primary shadow-md transition hover:border-border-theme-light hover:text-text-theme-light"
           >
-            更換底圖
+            {t('mapFenceExt.basemap.replaceTitle')}
           </button>
         ) : null}
         {xodrPlan && selected ? (
           <div className="pointer-events-none absolute left-2 top-2 z-[2] rounded-md border border-zinc-600/70 bg-zinc-900/85 px-2 py-1 text-caption-2 text-text-tertiary">
-            OpenDRIVE · {xodrPlan.roadCount} 道路 · {xodrPlan.laneCount} 車道
+            {t('mapFenceExt.basemap.openDriveSummary', {
+              roads: xodrPlan.roadCount,
+              lanes: xodrPlan.laneCount,
+            })}
           </div>
         ) : null}
       </div>
@@ -120,7 +125,7 @@ export function BasemapGraphic({
           <button
             type="button"
             data-basemap-pick
-            title="載入底圖"
+            title={t('mapFenceExt.basemap.loadTitle')}
             onPointerDown={(e) => e.stopPropagation()}
             onMouseDown={(e) => e.stopPropagation()}
             onClick={(e) => {
@@ -131,7 +136,7 @@ export function BasemapGraphic({
             style={{ width: buttonSize, height: buttonSize }}
           >
             <Plus className="size-[55%]" strokeWidth={2.25} aria-hidden />
-            <span className="sr-only">載入底圖</span>
+            <span className="sr-only">{t('mapFenceExt.basemap.loadTitle')}</span>
           </button>
         ) : (
           <Image
@@ -141,7 +146,7 @@ export function BasemapGraphic({
           />
         )}
         <span className="pointer-events-none select-none text-center text-body-xs text-text-quaternary">
-          {readOnly ? '尚未設定底圖' : '點擊載入圖片或 .xodr'}
+          {readOnly ? t('mapFenceExt.basemap.unsetReadOnly') : t('mapFenceExt.basemap.clickToLoad')}
         </span>
       </div>
     </div>

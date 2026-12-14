@@ -1,7 +1,8 @@
 import { AlertTriangle, Trash2 } from 'lucide-react';
 import { useEffect, useId, useState, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Button, Dialog as UiDialog, fieldClass } from '../../components/ui';
-import { ApiError, deleteGroup, GROUP_NAME_MAX, getGroup, getGroupDeleteImpact, createGroup, renameGroup, type GroupDeleteImpact, type MediaGroup } from './api';
+import { ApiError, createGroup, deleteGroup, formatReferenceKind, getGroup, getGroupDeleteImpact, GROUP_NAME_MAX, renameGroup, type GroupDeleteImpact, type MediaGroup } from './api';
 
 /**
  * 媒體、影像、事件、日誌、訂單紀錄共用的對話框與按鈕：全部改由系統元件（components/ui）實作，
@@ -70,6 +71,7 @@ export function ErrorLine({ text }: { text: string }) {
  * 後端也只改名稱，所以不會把別人剛加入的成員覆蓋掉。
  */
 export function GroupNameDialog({ groupId, onClose, onSaved }: { groupId?: string; onClose: () => void; onSaved: (group: MediaGroup, created: boolean) => void }) {
+  const { t } = useTranslation();
   const [name, setName] = useState('');
   const [original, setOriginal] = useState<MediaGroup | null>(null);
   const [loading, setLoading] = useState(Boolean(groupId));
@@ -87,7 +89,7 @@ export function GroupNameDialog({ groupId, onClose, onSaved }: { groupId?: strin
       .finally(() => setLoading(false));
   }, [groupId]);
   const trimmed = name.trim();
-  const invalid = !trimmed ? '請輸入分組名稱' : trimmed.length > GROUP_NAME_MAX ? `最多 ${GROUP_NAME_MAX} 字` : null;
+  const invalid = !trimmed ? t('mediaGroups.nameRequired') : trimmed.length > GROUP_NAME_MAX ? t('mediaGroups.nameTooLong', { max: GROUP_NAME_MAX }) : null;
   const unchanged = Boolean(original) && trimmed === original!.name;
   const canSubmit = !invalid && !unchanged && !saving && !loading && (!groupId || Boolean(original));
   const submit = async () => {
@@ -99,23 +101,23 @@ export function GroupNameDialog({ groupId, onClose, onSaved }: { groupId?: strin
       onSaved(saved, !groupId);
     } catch (reason) {
       // 失敗保留輸入
-      setError(reason instanceof ApiError && reason.status === 409 && groupId ? `${reason.message}（請關閉後重新開啟編輯）` : (reason as Error).message);
+      setError(reason instanceof ApiError && reason.status === 409 && groupId ? t('mediaGroups.conflictReopenHint', { message: reason.message }) : (reason as Error).message);
       setSaving(false);
     }
   };
   return (
     <Dialog
-      title={groupId ? '編輯分組' : '建立分組'}
+      title={groupId ? t('mediaGroups.editGroupTitle') : t('mediaGroups.createGroup')}
       onClose={saving ? undefined : onClose}
       footer={
         <>
-          <GhostButton onClick={onClose} disabled={saving}>取消</GhostButton>
-          <PrimaryButton disabled={!canSubmit} onClick={() => void submit()}>{saving ? '處理中…' : groupId ? '儲存' : '建立'}</PrimaryButton>
+          <GhostButton onClick={onClose} disabled={saving}>{t('mediaGroups.cancel')}</GhostButton>
+          <PrimaryButton disabled={!canSubmit} onClick={() => void submit()}>{saving ? t('mediaGroups.processing') : groupId ? t('mediaGroups.save') : t('mediaGroups.create')}</PrimaryButton>
         </>
       }
     >
       <label htmlFor={fieldId} className="mb-2 block text-headline-5 text-text-secondary">
-        <span className="text-status-error-emphasis">*</span>分組名稱
+        <span className="text-status-error-emphasis">*</span>{t('mediaGroups.groupNameColumn')}
       </label>
       <input
         id={fieldId}
@@ -124,7 +126,7 @@ export function GroupNameDialog({ groupId, onClose, onSaved }: { groupId?: strin
         maxLength={GROUP_NAME_MAX + 20}
         onChange={(event) => setName(event.target.value)}
         onKeyDown={(event) => event.key === 'Enter' && void submit()}
-        placeholder={loading ? '載入中…' : '請輸入'}
+        placeholder={loading ? t('mediaGroups.loading') : t('mediaGroups.inputPlaceholder')}
         aria-invalid={Boolean(name) && Boolean(invalid)}
         className={fieldClass({ size: 'md', fullWidth: true })}
       />
@@ -139,6 +141,7 @@ export function GroupNameDialog({ groupId, onClose, onSaved }: { groupId?: strin
 
 /** 刪除分組：先查引用，有引用就列出位置並阻擋；確認時後端再檢查一次 */
 export function DeleteGroupDialog({ groupId, onClose, onDeleted }: { groupId: string; onClose: () => void; onDeleted: () => void }) {
+  const { t } = useTranslation();
   const [impact, setImpact] = useState<GroupDeleteImpact | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -161,24 +164,30 @@ export function DeleteGroupDialog({ groupId, onClose, onDeleted }: { groupId: st
   };
   return (
     <Dialog
-      title="確定刪除此分組？"
+      title={t('mediaGroups.deleteConfirmTitle')}
       icon={<Trash2 className="mb-4 size-10 text-status-error" aria-hidden />}
       onClose={busy ? undefined : onClose}
       footer={
         <>
-          <GhostButton onClick={onClose} disabled={busy}>取消</GhostButton>
-          <PrimaryButton danger disabled={!impact?.allowed || busy} onClick={() => void remove()}>{busy ? '刪除中…' : '刪除'}</PrimaryButton>
+          <GhostButton onClick={onClose} disabled={busy}>{t('mediaGroups.cancel')}</GhostButton>
+          <PrimaryButton danger disabled={!impact?.allowed || busy} onClick={() => void remove()}>{busy ? t('mediaGroups.deleting') : t('mediaGroups.delete')}</PrimaryButton>
         </>
       }
     >
-      {impact ? <p className="mb-2 text-headline-5 text-text-primary">「{impact.name}」{impact.member_count ? `（${impact.member_count} 個媒體）` : '（空分組）'}</p> : <p className="text-text-tertiary">正在檢查引用…</p>}
-      <p className="text-headline-5 text-text-tertiary">刪除後無法復原，但不會影響原始媒體檔案。</p>
+      {impact ? (
+        <p className="mb-2 text-headline-5 text-text-primary">
+          {impact.member_count ? t('mediaGroups.deleteTargetWithCount', { name: impact.name, count: impact.member_count }) : t('mediaGroups.deleteTargetEmpty', { name: impact.name })}
+        </p>
+      ) : (
+        <p className="text-text-tertiary">{t('mediaGroups.checkingReferences')}</p>
+      )}
+      <p className="text-headline-5 text-text-tertiary">{t('mediaGroups.deleteWarning')}</p>
       {impact && impact.references.length ? (
         <div className="mt-4 rounded-xl bg-status-error-light px-4 py-3 text-body-s text-status-error-emphasis" role="alert">
-          <p className="mb-1">此分組仍被以下設定引用，請先解除引用再刪除：</p>
+          <p className="mb-1">{t('mediaGroups.referencedBlockingIntro')}</p>
           <ul className="list-disc space-y-0.5 pl-5">
             {impact.references.map((ref) => (
-              <li key={`${ref.kind}:${ref.id}`}>{ref.kind_label}：{ref.name}</li>
+              <li key={`${ref.kind}:${ref.id}`}>{t('mediaGroups.referenceItem', { kind: formatReferenceKind(ref), name: ref.name })}</li>
             ))}
           </ul>
         </div>

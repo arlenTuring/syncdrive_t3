@@ -7,20 +7,11 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { useTranslation } from "react-i18next";
+import "../../i18n";
 import { stepPlaneZoom } from "../dashboard/utils/planeViewScaleLock";
 import { IconButton } from '../../components/ui';
 
-/**
- * 降級頁的地圖視角：縮放、平移、適配、鎖定。
- *
- * 地圖本身照舊用嵌入模式等比塞進容器（圖台、車輛、標記在同一個座標系），這裡只在外面
- * 多套一層 translate＋scale——所有東西跟著同一個變換走，縮放後不會分離。比例 1 就是
- * 「適配」。視角用相對於適配狀態的比例與位移保存，容器大小改變不會把使用者調好的
- * 視角洗掉。
- *
- * 鎖定只鎖視角（不能拖、不能縮放），地圖內容照常即時更新；控制列仍可按，才能解鎖。
- * 每個 storageKey 各存各的，不碰其他儀表板的縮放設定（換 storageKey 請一併換 key 重建）。
- */
 type ViewState = { zoom: number; x: number; y: number; locked: boolean };
 
 const DEFAULT_VIEW: ViewState = { zoom: 1, x: 0, y: 0, locked: false };
@@ -50,11 +41,10 @@ function writeView(key: string, view: ViewState) {
   try {
     window.localStorage.setItem(STORAGE_PREFIX + key, JSON.stringify(view));
   } catch {
-    /* 存不進去只是下次回到適配 */
+    // ignore storage quota errors
   }
 }
 
-/** 以容器內某點為中心改變比例：該點底下的地圖位置不動 */
 export function zoomAround(
   view: ViewState,
   nextZoom: number,
@@ -77,6 +67,7 @@ export function MapViewport({
   storageKey: string;
   children: ReactNode;
 }) {
+  const { t } = useTranslation();
   const containerRef = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<ViewState>(() => readView(storageKey));
   const viewRef = useRef(view);
@@ -105,7 +96,6 @@ export function MapViewport({
   const toggleLock = () =>
     setView((current) => ({ ...current, locked: !current.locked }));
 
-  // 觸控板雙指＝平移；捏合（瀏覽器送 ctrl＋wheel）＝縮放。要能 preventDefault，所以自己掛
   useEffect(() => {
     const element = containerRef.current;
     if (!element) return undefined;
@@ -179,7 +169,6 @@ export function MapViewport({
     drag.current = null;
   }, []);
 
-
   return (
     <div
       ref={containerRef}
@@ -208,13 +197,13 @@ export function MapViewport({
           variant="standard"
           disabled={view.locked}
           onPress={() => step(-1)}
-          label="縮小"
-          title={view.locked ? "視角已鎖定" : "縮小 5%"}
+          label={t("degradedOp.viewport.zoomOut")}
+          title={view.locked ? t("degradedOp.viewport.viewLocked") : t("degradedOp.viewport.zoomOut5")}
           icon={<ZoomOut />}
         />
         <span
           className="min-w-12 text-center font-mono text-body-xs text-text-secondary"
-          aria-label="目前縮放比例"
+          aria-label={t("degradedOp.viewport.zoomRatioAria")}
         >
           {Math.round(view.zoom * 100)}%
         </span>
@@ -224,8 +213,8 @@ export function MapViewport({
           variant="standard"
           disabled={view.locked}
           onPress={() => step(1)}
-          label="放大"
-          title={view.locked ? "視角已鎖定" : "放大 5%"}
+          label={t("degradedOp.viewport.zoomIn")}
+          title={view.locked ? t("degradedOp.viewport.viewLocked") : t("degradedOp.viewport.zoomIn5")}
           icon={<ZoomIn />}
         />
         <IconButton
@@ -234,8 +223,8 @@ export function MapViewport({
           variant="standard"
           disabled={view.locked}
           onPress={fit}
-          label="適配視角"
-          title={view.locked ? "視角已鎖定" : "適配並重置視角"}
+          label={t("degradedOp.viewport.fitView")}
+          title={view.locked ? t("degradedOp.viewport.viewLocked") : t("degradedOp.viewport.fitAndReset")}
           icon={<Crosshair />}
         />
         <IconButton
@@ -245,8 +234,8 @@ export function MapViewport({
           className={view.locked ? "text-status-warning" : undefined}
           pressed={view.locked}
           onPress={toggleLock}
-          label={view.locked ? "解鎖視角" : "鎖定視角"}
-          title={view.locked ? "解鎖視角" : "鎖定視角（內容照常更新）"}
+          label={view.locked ? t("degradedOp.viewport.unlockView") : t("degradedOp.viewport.lockView")}
+          title={view.locked ? t("degradedOp.viewport.unlockView") : t("degradedOp.viewport.lockViewHint")}
           icon={view.locked ? <Lock /> : <LockOpen />}
         />
       </div>

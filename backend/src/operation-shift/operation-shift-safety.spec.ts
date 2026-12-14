@@ -1,3 +1,4 @@
+import { NotFoundException } from '@nestjs/common';
 import { OperationShiftService } from './operation-shift.service';
 import {
   buildPlanFingerprint,
@@ -306,6 +307,16 @@ describe('對外班表讀哪一份', () => {
     const result = await service.getTimetableTrips({});
     expect(result.meta.shift_id).toBe('saved');
     expect(result.meta.source).toBe('latest_saved');
+  });
+
+  it('一份班表都沒有：404 帶固定代碼 NO_TIMETABLE（BUG-052）', async () => {
+    const repo = { findOne: jest.fn().mockResolvedValue(null), find: jest.fn().mockResolvedValue([]) };
+    const service = new OperationShiftService(repo as never, { getPublishedMapLibrary: jest.fn() } as never);
+    for (const call of [() => service.getTimetableTrips({}), () => service.getStationEtas({})]) {
+      const error = await call().catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(NotFoundException);
+      expect((error as NotFoundException).getResponse()).toMatchObject({ statusCode: 404, error: 'NO_TIMETABLE', detail: expect.stringContaining('找不到可讀取的班表') });
+    }
   });
 });
 

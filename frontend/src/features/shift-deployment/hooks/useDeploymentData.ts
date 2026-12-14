@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import i18n from '../../../i18n';
+import { zhOperations } from '../../../i18n/locales/sections/operations.zh';
 import {
   DEPLOYMENT_CURRENT_MODE_SQL,
-  DEPLOYMENT_DATA_STATS_SQL,
   DEPLOYMENT_EXECUTING_SCHEDULE_SQL,
   DEPLOYMENT_MAJOR_EVENTS_SQL,
   DEPLOYMENT_VEHICLE_LIST_SQL,
@@ -11,6 +12,8 @@ import {
 import { executeDatasourceQuery, getDataSourceById } from '../../dashboard/store/useDataSourceStore';
 import { parseLegDistanceMax } from '../../dashboard/route-progress/legProgress';
 import { subscribeDatasourceInvalidation } from '../../dashboard/utils/datasourceInvalidationBus';
+import { fetchView, type ScheduleView } from '../../vehicle-run-schedule/runScheduleData';
+import { buildDayRows } from '../buildDayRows';
 import {
   fetchOperationShiftDetail,
   fetchOperationShiftList,
@@ -47,6 +50,32 @@ const LIVE_TAGS = new Set([
 ]);
 /** 兩次清單重查至少隔多久（後端本身也限每秒一次） */
 const LIVE_MIN_GAP_MS = 1_000;
+/** 整天班次（車輛運行班表）多久重抓一次；即時通知每秒都可能來，班表本身不用那麼勤 */
+const DAY_VIEW_MAX_AGE_MS = 5_000;
+
+const dayView = { data: null as ScheduleView | null, at: 0, pending: null as Promise<ScheduleView | null> | null };
+
+/** 車輛運行班表（整天的卡片＋狀態）。抓不到（沒權限、還沒產出）就回 null，表格退回即時查詢 */
+async function loadDayView(force = false): Promise<ScheduleView | null> {
+  if (!force && Date.now() - dayView.at < DAY_VIEW_MAX_AGE_MS) return dayView.data;
+  if (dayView.pending) return dayView.pending;
+  dayView.pending = fetchView()
+    .then((view) => view)
+    .catch(() => null)
+    .then((view) => {
+      dayView.data = view;
+      dayView.at = Date.now();
+      dayView.pending = null;
+      return view;
+    });
+  return dayView.pending;
+}
+
+/** 班次表格：有運行班表就列整天（deploy.html），沒有就是即時查詢那幾列 */
+function tableRows(view: ScheduleView | null, liveRows: Record<string, unknown>[], lane: 'line' | 'yard'): ShiftRow[] {
+  const live = liveRows.map(mapShiftRow);
+  return buildDayRows(view, live, lane) ?? live;
+}
 
 function str(row: Record<string, unknown> | undefined, key: string, fallback = ''): string {
   const v = row?.[key];
@@ -85,13 +114,17 @@ function routeStationsOf(row: Record<string, unknown>): string {
   return JSON.stringify(sameSpot ? [ends[0]] : ends);
 }
 
+const CANON = zhOperations.shiftDeploymentExt.canonicalStatus;
+
 function mapShiftRow(row: Record<string, unknown>): ShiftRow {
   const delay = num(row, 'delay_minutes');
   let statusLabel = str(row, 'status_label', '—');
-  if (delay > 0 && !statusLabel.includes('+')) {
-    statusLabel = `${statusLabel === '延誤' ? '延遲' : statusLabel}+${delay}分`;
+  if (statusLabel === CANON.pendingBackend) statusLabel = CANON.notDeparted;
+  if (statusLabel === CANON.inProgress) statusLabel = CANON.onTime;
+  if (statusLabel === CANON.endedBackend) statusLabel = CANON.completed;
+  if (delay > 0 && (statusLabel === CANON.onTime || statusLabel === CANON.delayedBackend) && !statusLabel.includes('+')) {
+    statusLabel = `${CANON.delayPrefix}${delay}${CANON.delaySuffix}`;
   }
-  if (statusLabel === '準時') statusLabel = '準點';
   return {
     shiftKey: str(row, 'shift_key', str(row, 'trip_code')),
     tripCode: str(row, 'trip_code', '—'),
@@ -106,7 +139,10 @@ function mapShiftRow(row: Record<string, unknown>): ShiftRow {
     statusLabel,
     statusBg: str(row, 'status_bg', 'rgba(34,197,94,0.2)'),
     statusColor: str(row, 'status_color', '#4ADE80'),
-    departTime: str(row, 'depart_time', '—'),
+    // deploy.html「實際發車時間」：發車了寫「預計 → 實際」（09:54 → 09:59），還沒發車只寫預計（10:42）
+    departTime: row?.actual_depart_time
+      ? `${str(row, 'depart_time', '—')} → ${str(row, 'actual_depart_time')}`
+      : str(row, 'depart_time', '—'),
     maintTypeLabel: str(row, 'maint_type_label') || undefined,
     orderStatus: str(row, 'order_status'),
   };
@@ -136,7 +172,7 @@ export async function cancelShiftOrder(orderId: string): Promise<void> {
   });
   if (!res.ok) {
     const body = await res.json().catch(() => null);
-    throw new Error(body?.message ?? `取消失敗（HTTP ${res.status}）`);
+    throw new Error(body?.message ?? i18n.t('shiftDeployment.errors.cancelFailed', { status: res.status }));
   }
 }
 
@@ -147,6 +183,39 @@ export async function cancelShiftOrder(orderId: string): Promise<void> {
  * 拉不到（後端沒開、網路問題）回 null，畫面上顯示「狀態未知」而不是猜一個值——
  * 猜錯的話，行控人員會以為引擎已經停了，其實還在照常發車。
  */
+/**
+ * 數據統計：跟總控大屏「班次中心」同一支後端計算（BUG-007）。分母是今天採用的每日計畫裡的
+ * 載客班次，不是「已經下發的訂單」——原本只數已下發的單，晚上看會只有幾十班，跟大屏對不起來。
+ * 準點率＝完成且沒延誤／完成。讀不到回 null，由呼叫端維持原值。
+ */
+export async function fetchShiftCenterStats(): Promise<DataStatsData | null> {
+  try {
+    const ds = getDataSourceById(DS);
+    const backendUrl = ds?.backendUrl ?? '';
+    const res = await fetch(`${backendUrl}/syncdrive-api/operation-metrics/shift-center`, { credentials: 'include' });
+    if (!res.ok) return null;
+    const body = await res.json() as {
+      total_shifts?: number; completed_shifts?: number; delayed_shifts?: number; achievement_pct?: number;
+      unachieved?: { faulted?: number; cancelled?: number } | null;
+      trips?: Array<{ completed?: boolean; delayed?: boolean }>;
+    };
+    if (typeof body?.total_shifts !== 'number') return null;
+    const completed = body.completed_shifts ?? 0;
+    const ontime = (body.trips ?? []).filter((trip) => trip.completed && !trip.delayed).length;
+    return {
+      ontimePct: completed > 0 ? Math.round((ontime * 1000) / completed) / 10 : 0,
+      achievementPct: body.total_shifts > 0 ? Math.round((completed * 1000) / body.total_shifts) / 10 : 0,
+      totalCount: body.total_shifts,
+      completedCount: completed,
+      delayedCount: body.delayed_shifts ?? 0,
+      abnormalCount: body.unachieved?.faulted ?? 0,
+      cancelledCount: body.unachieved?.cancelled ?? 0,
+    };
+  } catch {
+    return null;
+  }
+}
+
 export async function fetchDispatchEnabled(): Promise<boolean | null> {
   try {
     const ds = getDataSourceById(DS);
@@ -175,7 +244,7 @@ export async function setDispatchEnabled(enabled: boolean): Promise<void> {
   });
   if (!res.ok) {
     const body = await res.json().catch(() => null);
-    throw new Error(body?.message ?? `設定失敗（HTTP ${res.status}）`);
+    throw new Error(body?.message ?? i18n.t('shiftDeployment.errors.settingFailed', { status: res.status }));
   }
 }
 
@@ -205,16 +274,17 @@ export function useDeploymentData() {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const [modeRows, statsRows, scheduleRows, eventRows, vehicleRows, mainRows, maintRows, dispatchEnabledValue] =
+      const [modeRows, centerStats, scheduleRows, eventRows, vehicleRows, mainRows, maintRows, dispatchEnabledValue, view] =
         await Promise.all([
           querySql(DEPLOYMENT_CURRENT_MODE_SQL),
-          querySql(DEPLOYMENT_DATA_STATS_SQL),
+          fetchShiftCenterStats(),
           querySql(DEPLOYMENT_EXECUTING_SCHEDULE_SQL),
           querySql(DEPLOYMENT_MAJOR_EVENTS_SQL),
           querySql(DEPLOYMENT_VEHICLE_LIST_SQL),
           querySql(MAINLINE_SHIFTS_SQL),
           querySql(MAINTENANCE_SHIFTS_SQL),
           fetchDispatchEnabled(),
+          loadDayView(true),
         ]);
       if (cancelled) return;
       setDispatchEnabledState(dispatchEnabledValue);
@@ -227,18 +297,7 @@ export function useDeploymentData() {
         });
       }
 
-      const statsRow = statsRows[0];
-      if (statsRow) {
-        setStats({
-          ontimePct: num(statsRow, 'ontime_pct', FALLBACK_STATS.ontimePct),
-          achievementPct: num(statsRow, 'achievement_pct', FALLBACK_STATS.achievementPct),
-          totalCount: num(statsRow, 'total_count', FALLBACK_STATS.totalCount),
-          completedCount: num(statsRow, 'completed_count', FALLBACK_STATS.completedCount),
-          delayedCount: num(statsRow, 'delayed_count', FALLBACK_STATS.delayedCount),
-          abnormalCount: num(statsRow, 'abnormal_count', FALLBACK_STATS.abnormalCount),
-          cancelledCount: num(statsRow, 'cancelled_count', FALLBACK_STATS.cancelledCount),
-        });
-      }
+      if (centerStats) setStats(centerStats);
 
       // 執行班表卡只採用主系統「使用中」的班表；示範 SQL 的班表名、審核人與時段說明不是真資料，不用
       void scheduleRows;
@@ -261,8 +320,8 @@ export function useDeploymentData() {
           }
           nextSchedule = {
             ...nextSchedule,
-            scheduleMeta: '當前班表 使用中',
-            statusLabel: '進行中',
+            scheduleMeta: CANON.currentScheduleActive,
+            statusLabel: CANON.inProgress,
             scheduleName: deployed.name,
             reviewerName: deployedBy || nextSchedule.reviewerName,
             pending: false,
@@ -272,21 +331,13 @@ export function useDeploymentData() {
         // keep SQL / fallback executing card
       }
 
-      /**
-       * 待核准請求要<strong>先跟後端對過</strong>再讀。
-       *
-       * 送出申請的排班人員與核准的主管通常不是同一台電腦；只讀本機快取的話，主管
-       * 這一端永遠看不到別人送出的申請。拉不到就沿用快取，畫面不會因為後端暫時
-       * 不可用而空掉。
-       */
       await refreshPendingScheduleAdjust();
       const pending = readPendingScheduleAdjust();
       if (pending) {
-        // 當前班表照舊顯示；申請另外列在下面（設計稿「變更請求」列）
         nextSchedule = {
           ...nextSchedule,
           pending: true,
-          request: { name: pending.shiftName || pending.shiftId, statusLabel: '審核階段' },
+          request: { name: pending.shiftName || pending.shiftId, statusLabel: CANON.inReview },
         };
       }
       if (!cancelled) setSchedule(nextSchedule);
@@ -302,8 +353,8 @@ export function useDeploymentData() {
         : null);
 
       setVehicles(vehicleRows.map((row) => str(row, 'vehicle_code')).filter(Boolean));
-      setMainline(mainRows.map(mapShiftRow));
-      setMaintenance(maintRows.map(mapShiftRow));
+      setMainline(tableRows(view, mainRows, 'line'));
+      setMaintenance(tableRows(view, maintRows, 'yard'));
     })();
     return () => {
       cancelled = true;
@@ -328,26 +379,16 @@ export function useDeploymentData() {
       live.running = true;
       live.lastAt = Date.now();
       try {
-        const [statsRows, mainRows, maintRows] = await Promise.all([
-          querySql(DEPLOYMENT_DATA_STATS_SQL),
+        const [centerStats, mainRows, maintRows, view] = await Promise.all([
+          fetchShiftCenterStats(),
           querySql(MAINLINE_SHIFTS_SQL),
           querySql(MAINTENANCE_SHIFTS_SQL),
+          loadDayView(),
         ]);
         if (disposed) return;
-        const statsRow = statsRows[0];
-        if (statsRow) {
-          setStats({
-            ontimePct: num(statsRow, 'ontime_pct', FALLBACK_STATS.ontimePct),
-            achievementPct: num(statsRow, 'achievement_pct', FALLBACK_STATS.achievementPct),
-            totalCount: num(statsRow, 'total_count', FALLBACK_STATS.totalCount),
-            completedCount: num(statsRow, 'completed_count', FALLBACK_STATS.completedCount),
-            delayedCount: num(statsRow, 'delayed_count', FALLBACK_STATS.delayedCount),
-            abnormalCount: num(statsRow, 'abnormal_count', FALLBACK_STATS.abnormalCount),
-            cancelledCount: num(statsRow, 'cancelled_count', FALLBACK_STATS.cancelledCount),
-          });
-        }
-        setMainline(mainRows.map(mapShiftRow));
-        setMaintenance(maintRows.map(mapShiftRow));
+        if (centerStats) setStats(centerStats);
+        setMainline(tableRows(view, mainRows, 'line'));
+        setMaintenance(tableRows(view, maintRows, 'yard'));
       } finally {
         live.running = false;
         if (live.again && !disposed) {

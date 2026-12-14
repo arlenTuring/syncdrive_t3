@@ -21,6 +21,7 @@ import {
 import { StatusTag } from '../../../components/StatusTag';
 import { CreateTimeTemplateModal } from './CreateTimeTemplateModal';
 import { TimeTemplatePreviewModal } from './TimeTemplatePreviewModal';
+import { TIME_TEMPLATE_UNTITLED_NAME } from '../types/editor';
 import {
   USAGE_TAG_STYLE,
   type TimeTemplateListItem,
@@ -98,8 +99,16 @@ export function TimeTemplateListPage({ onBackToHome, embedded = false }: TimeTem
         setOpenMenuId(null);
       }
     };
+    // Esc 也要能關掉選單（BUG-023）
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpenMenuId(null);
+    };
     document.addEventListener('mousedown', onDocClick);
-    return () => document.removeEventListener('mousedown', onDocClick);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDocClick);
+      document.removeEventListener('keydown', onKey);
+    };
   }, [openMenuId]);
 
 
@@ -251,7 +260,7 @@ export function TimeTemplateListPage({ onBackToHome, embedded = false }: TimeTem
             ) : items.length === 0 ? (
               <tr>
                 <td colSpan={7} className="py-16 text-center text-text-quaternary">
-                  {t('timeTemplates.empty')}
+                  {error ? t('common.listUnavailable') : t('timeTemplates.empty')}
                 </td>
               </tr>
             ) : (
@@ -264,7 +273,11 @@ export function TimeTemplateListPage({ onBackToHome, embedded = false }: TimeTem
                   <td className="py-3 pr-2">
                     <Checkbox checked={selected.has(row.template_id)} onCheckedChange={() => toggleRow(row.template_id)} />
                   </td>
-                  <td className="py-3 pr-4 font-medium text-text-primary">{row.name}</td>
+                  <td className="py-3 pr-4 font-medium text-text-primary">
+                    {row.name === TIME_TEMPLATE_UNTITLED_NAME
+                      ? t('wizardsExt.timeTemplates.untitledName')
+                      : row.name}
+                  </td>
                   <td className="py-3 pr-4">
                     <Button variant="text" onPress={() => setPreviewTarget({ id: row.template_id, name: row.name })}>{t('timeTemplates.preview')}</Button>
                   </td>

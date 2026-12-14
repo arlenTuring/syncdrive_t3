@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import i18n from "../../i18n";
 import { cursorOf, cursorOrder, type ReplayCursor } from "./cursor";
 import { stateAt, stateFromSnapshot, type ReplayFrame, type ReplayState } from "./replayState";
 import type { ReplaySource } from "./useReplayPlayer";
@@ -79,7 +80,7 @@ export function useBackgroundState(source: BackgroundSource | null, cursor: Repl
           setError(null);
         })
         .catch((reason) => {
-          if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : "背景資料載入失敗");
+          if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : i18n.t("replayCore.errors.backgroundLoadFailed"));
         })
         .finally(() => {
           if (loadController.current === controller) loadController.current = null;
@@ -119,7 +120,7 @@ export function useBackgroundState(source: BackgroundSource | null, cursor: Repl
         });
       })
       .catch((reason) => {
-        if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : "背景資料載入失敗");
+        if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : i18n.t("replayCore.errors.backgroundLoadFailed"));
       })
       .finally(() => {
         if (prefetchController.current === controller) prefetchController.current = null;

@@ -1,5 +1,6 @@
-import { AuditAction } from '../audit/audit-action.decorator';
-import { Body, Controller, Get, Put } from '@nestjs/common';
+import { AuditAction, setAuditContext } from '../audit/audit-action.decorator';
+import { Body, Controller, Get, Put, Req } from '@nestjs/common';
+import type { Request } from 'express';
 import { ApiBody, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { RequirePermission } from '../access-control/access.guard';
 import {
@@ -8,6 +9,19 @@ import {
 } from './https-certificate.service';
 import { SystemFoundationSettingsService } from './system-foundation-settings.service';
 import type { SystemFoundationSettings } from './system-foundation-settings';
+
+/** 比對改前改後時拿掉量測值與版本（每次都會變，不是使用者改的） */
+function comparable(settings: unknown): unknown {
+  if (!settings || typeof settings !== 'object') return settings;
+  const { runtime: _runtime, revision: _revision, ...rest } = settings as Record<string, unknown>;
+  const ntp = rest.ntp && typeof rest.ntp === 'object' ? { ...(rest.ntp as Record<string, unknown>) } : undefined;
+  if (ntp) {
+    delete ntp.lastSyncAt;
+    delete ntp.currentOffsetMs;
+    rest.ntp = ntp;
+  }
+  return rest;
+}
 
 class RotateHttpsCertificateDto {
   /** PEM 憑證（可含憑證鏈） */
@@ -27,8 +41,23 @@ export class SystemFoundationController {
 
   @Get('settings')
   @ApiOperation({ summary: '取得系統基礎設定（全系統共用；密碼已遮罩）' })
-  async getSettings(): Promise<SystemFoundationSettings> {
-    return this.foundationSettings.get();
+  async getSettings(): Promise<SystemFoundationSettings & { revision: string }> {
+    return this.foundationSettings.getWithRevision();
+  }
+
+  /**
+   * 車輛最高設計車速（BUG-036）。降級、虛擬圍籬的表單用它當上限，
+   * 有那兩頁檢視權限、但沒有系統設定權限的人也要讀得到，所以另開一支只回這個值。
+   */
+  @Get('vehicle-speed-limits')
+  @RequirePermission('system.foundation.view', 'operations.degraded.view', 'site.virtual-fence.view')
+  @ApiOperation({ summary: '車輛最高設計車速與解除後恢復車速（全域參數）' })
+  async getVehicleSpeedLimits(): Promise<{ vehicle_max_speed_kmh: number; default_vehicle_speed_limit_kmh: number }> {
+    const { globalParams } = await this.foundationSettings.get();
+    return {
+      vehicle_max_speed_kmh: globalParams.vehicleMaxSpeedKmh,
+      default_vehicle_speed_limit_kmh: globalParams.defaultVehicleSpeedLimitKmh,
+    };
   }
 
   @AuditAction('SYSTEM_SETTINGS_UPDATE')
@@ -38,8 +67,12 @@ export class SystemFoundationController {
   @ApiBody({ description: '系統基礎設定完整物件' })
   async putSettings(
     @Body() body: SystemFoundationSettings,
+    @Req() request: Request,
   ): Promise<SystemFoundationSettings> {
-    return this.foundationSettings.save(body);
+    const before = await this.foundationSettings.getWithRevision();
+    const saved = await this.foundationSettings.save(body);
+    setAuditContext(request, { id: 'system-foundation', name: '系統基礎設定', before: comparable(before), after: comparable(saved) });
+    return saved;
   }
 
   @Get('ssl/certificate')
@@ -59,7 +92,9 @@ export class SystemFoundationController {
   @ApiBody({ type: RotateHttpsCertificateDto })
   rotateCertificate(
     @Body() body: RotateHttpsCertificateDto,
+    @Req() request: Request,
   ): HttpsCertificateStatus {
+    setAuditContext(request, { id: 'https-certificate', name: 'HTTPS 傳輸憑證' });
     return this.httpsCertificates.rotate(
       body?.certificatePem ?? '',
       body?.privateKeyPem ?? '',

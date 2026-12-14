@@ -1,9 +1,14 @@
 import { createHash } from 'crypto';
+import { CLOSE_LABELS, closeKind } from './order-close-reason';
+import { RedisService } from '../redis/redis.service';
+import { DISPATCH_EXECUTOR_LOCK } from '../common/dispatch-executor-lock';
+import { BUILT_IN_EVENT_LABEL } from '../event-log/event-types.service';
 import {
   BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Between, In, IsNull, LessThan, Like, Repository } from 'typeorm';
@@ -17,7 +22,7 @@ import { OperationRouteStation } from '../database/entities/operation-route-stat
 import { ScheduledOrderEntry } from '../database/entities/scheduled-order-entry.entity';
 import { SystemSetting } from '../database/entities/system-setting.entity';
 import { Vehicle } from '../database/entities/vehicle.entity';
-import type { DailyPlanAdoption, DailyPlanTask } from '../dispatch/daily-plan';
+import { orderMatchesAdoption, type DailyPlanAdoption, type DailyPlanTask } from '../dispatch/daily-plan';
 import { DatasourceInvalidationService } from '../events/datasource-invalidation.service';
 import { MapService } from '../map/map.service';
 import { OperatingClockService } from '../operating-day/operating-clock.service';
@@ -76,7 +81,52 @@ export class ScheduledOrderService {
     private readonly settings: SystemFoundationSettingsService,
     private readonly invalidation: DatasourceInvalidationService,
     private readonly operatingClock: OperatingClockService,
+    @Optional() private readonly redis?: RedisService,
   ) {}
+
+  /**
+   * 車輛此刻不能接單的原因（BUG-073）：離線、車端回報故障、健康度 ERROR。只用來提示，
+   * 不改派車，也不擋下發——排班與調度照原本規則走。
+   */
+  private async vehicleUnavailableHints(codes: string[]): Promise<Map<string, string>> {
+    const hints = new Map<string, string>();
+    if (!this.redis) return hints;
+    const now = Date.now();
+    await Promise.all([...new Set(codes.filter(Boolean))].map(async (code) => {
+      try {
+        if (await this.redis!.isOffline(code, now)) {
+          hints.set(code, `${code} 離線，這張單可能無法執行`);
+          return;
+        }
+        const operation = await this.redis!.getOperationUpdate(code);
+        if (String(operation?.vehicle_phase ?? '').toUpperCase() === 'FAULTED') {
+          hints.set(code, `${code} 故障中，可能無法接單`);
+          return;
+        }
+        const health = await this.redis!.getHealth(code);
+        if (String(health?.overall_health ?? '').toUpperCase() === 'ERROR') {
+          hints.set(code, `${code} 健康狀態異常，可能無法接單`);
+        }
+      } catch {
+        // 讀不到即時狀態就不提示
+      }
+    }));
+    return hints;
+  }
+
+  /** 還沒開始的單（含未下發的計畫與排程）加上車輛不可用的提示 */
+  private async annotateVehicleAvailability<T extends { category: string; vehicle_code: string | null; planned_start: number; status_hint: string | null }>(items: T[]): Promise<T[]> {
+    const now = Date.now();
+    const upcoming = items.filter((item) => item.category === 'pending' && item.vehicle_code && item.planned_start >= now - 10 * 60_000);
+    if (!upcoming.length) return items;
+    const hints = await this.vehicleUnavailableHints(upcoming.map((item) => item.vehicle_code!));
+    if (!hints.size) return items;
+    return items.map((item) => {
+      const hint = item.vehicle_code ? hints.get(item.vehicle_code) : undefined;
+      if (!hint || !upcoming.includes(item)) return item;
+      return { ...item, status_hint: item.status_hint ? `${item.status_hint}・${hint}` : hint };
+    });
+  }
 
   private async timeZone() {
     return (await this.settings.get()).locale.timeZone || 'Asia/Taipei';
@@ -169,6 +219,9 @@ export class ScheduledOrderService {
       throw new BadRequestException('指派載具與路線皆為必填');
     if (!Number.isSafeInteger(plannedStart) || plannedStart <= Date.now())
       throw new BadRequestException('計畫開始時間必須晚於目前時間');
+    // 最遠只能排到一年後，避免打錯年份（例如 5138 年）的排程一直留在清單裡（BUG-059）
+    if (plannedStart > Date.now() + 366 * 86_400_000)
+      throw new BadRequestException('計畫開始時間最多只能排到一年內');
 
     const requestHash = this.hash({
       displayName,
@@ -349,7 +402,7 @@ export class ScheduledOrderService {
         )
         .map((task) => this.projectPlanTask(plan, task)),
     );
-    const items = [
+    const items = await this.annotateVehicleAvailability([
       ...orders.map((order) =>
         this.projectOrder(
           order,
@@ -369,7 +422,7 @@ export class ScheduledOrderService {
       (a, b) =>
         a.planned_start - b.planned_start ||
         a.source_id.localeCompare(b.source_id),
-    );
+    ));
     const dayKey = (value: number) =>
       new Intl.DateTimeFormat('en-CA', {
         timeZone,
@@ -582,7 +635,13 @@ export class ScheduledOrderService {
     const payload = (order.payload ?? {}) as Record<string, unknown>;
     return (
       payload.operating_day === plan.operating_day &&
-      payload.plan_digest === plan.plan_digest &&
+      orderMatchesAdoption(
+        {
+          planDigest: typeof payload.plan_digest === 'string' ? payload.plan_digest : null,
+          planVersion: typeof payload.plan_version === 'string' ? payload.plan_version : null,
+        },
+        plan,
+      ) &&
       (payload.plan_block_id === task.id ||
         payload.plan_trip_code === task.code)
     );
@@ -709,7 +768,9 @@ export class ScheduledOrderService {
         buildRouteLabel(order),
       category: orderCalendarCategory(order),
       status: order.status,
-      status_hint: payload.cancel_requested_at
+      // 已結案（FAULTED／END）的單不再是「請求中」：取消或逾時結案的原因看 reason（BUG-070）
+      status_hint: payload.cancel_requested_at &&
+        (order.status === OrderStatus.PENDING || order.status === OrderStatus.PROCESSING)
         ? '取消請求中／待車端確認'
         : hasPendingVehicleFault(order)
           ? '結案待確認'
@@ -721,7 +782,11 @@ export class ScheduledOrderService {
       actual_start:
         Number(payload.actual_started_at ?? progress.PROCESSING) || null,
       actual_end: Number(order.completedAt ?? progress.END) || null,
-      reason: payload.fault_reason || payload.closed_reason || null,
+      // 中心端收掉的單寫短名稱（已改派／逾時結案／已取消），不顯示程式代碼
+      // 車端故障回報（vehicle_fault.reason 是事件代碼）翻成事件名稱，不留空白（BUG-069）
+      reason: payload.fault_reason || closeLabel(payload) || vehicleFaultLabel(payload.vehicle_fault) || payload.closed_reason || null,
+      // 完成時間比計畫結束晚一分鐘以上，寫延誤分鐘（BUG-069）
+      delay_minutes: orderDelayMinutes(order),
       stations:
         snapshot?.stations ??
         (payloadStations.length
@@ -734,6 +799,40 @@ export class ScheduledOrderService {
             }))
           : (templateSnapshot?.stations ?? [])),
     };
+  }
+
+  /**
+   * 取消還沒下發的人工排程（BUG-005：原本沒有任何取消入口）。拿下單執行權的同一把 advisory lock，
+   * 這段時間調度那一拍會略過，不會一邊取消一邊被發布成訂單。已下發的排程要到派遣調度取消那張訂單。
+   */
+  async cancel(id: string, operatorId: string | null) {
+    const runner = this.schedules.manager.connection.createQueryRunner();
+    await runner.connect();
+    try {
+      await runner.query('SELECT pg_advisory_lock($1)', [DISPATCH_EXECUTOR_LOCK]);
+      try {
+        const schedule = await this.schedules.findOne({ where: { id } });
+        if (!schedule) throw new NotFoundException('找不到排程');
+        if (schedule.state !== 'PENDING') {
+          throw new ConflictException(
+            schedule.state === 'PUBLISHED'
+              ? '這筆排程已下發成訂單，請到派遣調度取消那張訂單'
+              : `這筆排程目前是「${schedule.state}」，不能取消`,
+          );
+        }
+        const result = await this.schedules.update(
+          { id, state: 'PENDING' },
+          { state: 'CANCELLED', lastError: `人工取消${operatorId ? `（${operatorId}）` : ''}`, lastAttemptAt: String(Date.now()) },
+        );
+        if (!result.affected) throw new ConflictException('這筆排程剛剛狀態改變了，請重新整理');
+        this.invalidation.emit(['table:scheduled_order_entries'], 'scheduled_order_cancelled');
+        return this.projectSchedule({ ...schedule, state: 'CANCELLED' } as ScheduledOrderEntry);
+      } finally {
+        await runner.query('SELECT pg_advisory_unlock($1)', [DISPATCH_EXECUTOR_LOCK]);
+      }
+    } finally {
+      await runner.release();
+    }
   }
 
   /** 在既有 dispatch advisory lock 內呼叫；沒有班表時也能發布人工計畫。 */
@@ -838,4 +937,21 @@ export class ScheduledOrderService {
       );
     return { checked: due.length, published };
   }
+}
+
+function vehicleFaultLabel(fault: unknown): string | null {
+  const code = (fault as { reason?: unknown } | null | undefined)?.reason;
+  if (typeof code !== 'string' || !code) return null;
+  return BUILT_IN_EVENT_LABEL[code] ? `車輛回報：${BUILT_IN_EVENT_LABEL[code]}` : `車輛回報：${code}`;
+}
+
+export function orderDelayMinutes(order: Pick<OperationOrder, 'status' | 'plannedEnd' | 'completedAt'>): number | null {
+  if (order.status !== OrderStatus.END || order.plannedEnd == null || order.completedAt == null) return null;
+  const late = Number(order.completedAt) - Number(order.plannedEnd);
+  return Number.isFinite(late) && late >= 60_000 ? Math.round(late / 60_000) : null;
+}
+
+function closeLabel(payload: unknown): string | null {
+  const kind = closeKind(payload);
+  return kind ? CLOSE_LABELS[kind] : null;
 }

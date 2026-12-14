@@ -1,4 +1,5 @@
 import { memo, useLayoutEffect, useMemo, useRef } from 'react'
+import { useTranslation } from 'react-i18next'
 import type { ParsedTrajectory } from '../types/trajectoryFile'
 
 type TrajectoryRawDataListProps = {
@@ -25,6 +26,7 @@ export const TrajectoryRawDataList = memo(function TrajectoryRawDataList({
   replayHeadIndex,
   onSeekToIndex,
 }: TrajectoryRawDataListProps) {
+  const { t } = useTranslation()
   const containerRef = useRef<HTMLDivElement>(null)
   const rowRefs = useRef<Map<number, HTMLElement>>(new Map())
 
@@ -54,7 +56,7 @@ export const TrajectoryRawDataList = memo(function TrajectoryRawDataList({
       ref={containerRef}
       className="min-h-0 flex-1 overflow-y-auto px-2 pb-3"
       role="list"
-      aria-label="軌跡原始數據（新到舊），點選可跳到該點"
+      aria-label={t('mapFenceExt.trajectoryRawAria')}
     >
       {indicesNewestFirst.map((originalIndex) => {
         const p = points[originalIndex]

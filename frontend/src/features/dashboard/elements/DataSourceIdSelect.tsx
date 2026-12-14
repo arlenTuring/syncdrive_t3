@@ -1,5 +1,6 @@
 import { SiteSelect } from '../../../components/SiteSelect';
 import { Database, Radio } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import {
   getDataSourcesForBinding,
   getDataSourceById,
@@ -18,6 +19,7 @@ interface Props {
 }
 
 export function DataSourceIdSelect({ kind, value, onChange, emptyLabel }: Props) {
+  const { t } = useTranslation();
   const sources = getDataSourcesForBinding(kind);
   const invalid =
     Boolean(value) && !isDataSourceAllowedForBinding(value, kind);
@@ -25,12 +27,17 @@ export function DataSourceIdSelect({ kind, value, onChange, emptyLabel }: Props)
   const Icon = kind === 'mqtt' ? Radio : Database;
   const placeholder =
     emptyLabel ??
-    (kind === 'sql' ? '— 選擇 SQL 資料來源 —' : '— 選擇 MQTT 資料來源 —');
+    (kind === 'sql'
+      ? t('dashboardExt.dataSourceSelect.chooseSql', { defaultValue: '— 選擇 SQL 資料來源 —' })
+      : t('dashboardExt.dataSourceSelect.chooseMqtt', { defaultValue: '— 選擇 MQTT 資料來源 —' }));
 
   return (
     <div>
       <label className="block text-text-quaternary text-body-xs mb-1 flex items-center gap-1">
-        <Icon size={10} /> {kind === 'sql' ? 'SQL 資料來源' : 'MQTT 資料來源'}
+        <Icon size={10} />{' '}
+        {kind === 'sql'
+          ? t('dashboardExt.dataSourceSelect.sqlLabel', { defaultValue: 'SQL 資料來源' })
+          : t('dashboardExt.dataSourceSelect.mqttLabel', { defaultValue: 'MQTT 資料來源' })}
       </label>
       <SiteSelect
         value={invalid ? '' : value}
@@ -46,14 +53,16 @@ export function DataSourceIdSelect({ kind, value, onChange, emptyLabel }: Props)
       </SiteSelect>
       {invalid && (
         <p className="mt-1 text-caption-2 text-status-warning">
-          目前綁定的「{invalidName ?? value}」不是此類型，請改選
-          {kind === 'sql' ? ' SQL ' : ' MQTT '}
-          資料來源（設定 → 資料來源可管理分類）。
+          {t('dashboardExt.dataSourceSelect.invalidType', {
+            name: invalidName ?? value,
+            kind: kind === 'sql' ? 'SQL' : 'MQTT',
+            defaultValue: `目前綁定的「${invalidName ?? value}」不是此類型，請改選 ${kind === 'sql' ? 'SQL' : 'MQTT'} 資料來源（設定 → 資料來源可管理分類）。`,
+          })}
         </p>
       )}
       {sources.length === 0 && (
         <p className="mt-1 text-caption-2 text-text-quaternary">
-          尚無此類資料來源，請至設定 → 資料來源新增。
+          {t('dashboardExt.dataSourceSelect.emptyHint', { defaultValue: '尚無此類資料來源，請至設定 → 資料來源新增。' })}
         </p>
       )}
     </div>

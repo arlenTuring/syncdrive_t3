@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import i18n from "../../i18n";
 import { cursorOf, cursorOrder, type ReplayCursor } from "./cursor";
 import {
   nextFrameCursor,
@@ -155,7 +156,7 @@ export function useReplayPlayer(source: ReplaySource | null): ReplayPlayer {
         setError(null);
       } catch (reason) {
         if (controller.signal.aborted || ticket !== generation.current) return;
-        setError(reason instanceof Error ? reason.message : "回放資料載入失敗");
+        setError(reason instanceof Error ? reason.message : i18n.t("replayCore.errors.replayLoadFailed"));
         setPlaying(false);
       } finally {
         if (ticket === generation.current && seekController.current === controller) {
@@ -271,7 +272,7 @@ export function useReplayPlayer(source: ReplaySource | null): ReplayPlayer {
           await load(targetCursor, true);
       } catch (reason) {
         if (controller.signal.aborted || ticket !== generation.current) return;
-        setError(reason instanceof Error ? reason.message : "逐幀資料載入失敗");
+        setError(reason instanceof Error ? reason.message : i18n.t("replayCore.errors.stepLoadFailed"));
       } finally {
         if (stepController.current === controller) {
           stepController.current = null;
@@ -316,7 +317,7 @@ export function useReplayPlayer(source: ReplaySource | null): ReplayPlayer {
       })
       .catch((reason) => {
         if (controller.signal.aborted || ticket !== generation.current) return;
-        setError(reason instanceof Error ? reason.message : "回放資料載入失敗");
+        setError(reason instanceof Error ? reason.message : i18n.t("replayCore.errors.replayLoadFailed"));
         setPlaying(false);
       })
       .finally(() => {

@@ -146,19 +146,19 @@ export const SCHEDULE_NAV_ITEMS: ShellNavItem[] = [
 export const VEHICLE_NAV_ITEMS: ShellNavItem[] = [
   {
     id: "vehicle-realtime",
-    label: "載具即時清單",
+    label: "nav.items.vehicle-realtime",
     enabled: true,
     requiredPermission: "vehicle.realtime.view",
   },
   {
     id: "vehicle-run-history",
-    label: "運行管理紀錄",
+    label: "nav.items.vehicle-run-history",
     enabled: true,
     requiredPermission: "vehicle.log.view",
   },
   {
     id: "vehicle-registry",
-    label: "載具註冊管理",
+    label: "nav.items.vehicle-registry",
     enabled: true,
     requiredPermission: "vehicle.registry.view",
   },
@@ -167,13 +167,13 @@ export const VEHICLE_NAV_ITEMS: ShellNavItem[] = [
 export const PERMISSION_NAV_ITEMS: ShellNavItem[] = [
   {
     id: "account-management",
-    label: "帳號管理中心",
+    label: "nav.items.account-management",
     enabled: true,
     requiredPermission: "access.accounts.view",
   },
   {
     id: "role-management",
-    label: "角色管理設定",
+    label: "nav.items.role-management",
     enabled: true,
     requiredPermission: "access.roles.view",
   },

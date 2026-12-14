@@ -1,3 +1,4 @@
+import i18n from '../../../i18n';
 import type { VehicleDefinition } from '../types';
 import { newVehicleId } from './id';
 
@@ -13,7 +14,7 @@ export function cloneVehicleDefinition(
   return {
     ...structuredClone(source),
     id: newVehicleId(),
-    name: opts?.name ?? `${source.name}（複本）`,
+    name: opts?.name ?? i18n.t('mapFenceExt.vehicleEditorExt.copySuffix', { name: source.name }),
     elements,
     createdAt: now,
     updatedAt: now,

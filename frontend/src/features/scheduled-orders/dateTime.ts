@@ -25,8 +25,8 @@ export const formatDateTime = (value: number | null, timeZone: string) => {
   const p = parts(value, timeZone);
   return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}:${p.second}`;
 };
-export const formatWeekday = (key: string, timeZone: string) =>
-  new Intl.DateTimeFormat("zh-TW", { timeZone, weekday: "long" }).format(
+export const formatWeekday = (key: string, timeZone: string, locale = "zh-TW") =>
+  new Intl.DateTimeFormat(locale, { timeZone, weekday: "long" }).format(
     new Date(civilToEpoch(key, timeZone)),
   );
 export const addCivilDays = (key: string, amount: number) => {

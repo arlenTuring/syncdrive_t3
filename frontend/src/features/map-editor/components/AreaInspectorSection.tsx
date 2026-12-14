@@ -1,5 +1,6 @@
 import { SiteColorInput } from '../../../components/SiteColorInput';
 import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import type { MapAreaObject } from '../types/area'
 import type { MapAreaPatch } from '../utils/areaCoords'
 import { resolveAreaFillStyle } from '../utils/areaLayoutStyle'
@@ -75,6 +76,7 @@ export function AreaInspectorSection({
   onFieldFocus,
   onFieldBlur,
 }: Props) {
+  const { t } = useTranslation()
   const { layout } = area
   const areaFill = resolveAreaFillStyle(layout)
   const fillEnabled = areaFill.backgroundColor !== 'transparent'
@@ -91,17 +93,17 @@ export function AreaInspectorSection({
       className="flex h-full min-h-0 w-72 flex-col border-l border-border-quaternary bg-surface-primary"
     >
       <div className="border-b border-border-quaternary px-3 py-2 text-body-xs-bold uppercase text-text-quaternary">
-        Area 屬性
+        {t('mapFenceExt.areaInspector.title')}
         {readOnly && (
           <span className="ml-2 rounded bg-surface-secondary px-1.5 py-0.5 text-caption-2 font-normal normal-case text-text-tertiary">
-            檢視
+            {t('mapFenceExt.areaInspector.viewBadge')}
           </span>
         )}
       </div>
       <div className="flex flex-col gap-3 overflow-y-auto p-3 text-body-s text-text-primary">
         <section className="space-y-2.5 rounded-lg border border-border-quaternary bg-zinc-950/45 p-3">
           <h3 className="text-caption-2 uppercase text-text-quaternary">
-            識別
+            {t('mapFenceExt.areaInspector.identity')}
           </h3>
           <div>
             <label htmlFor="area-id" className="mb-1 block text-caption-2 text-text-quaternary">
@@ -119,7 +121,7 @@ export function AreaInspectorSection({
           </div>
           <div>
             <label htmlFor="area-name" className="mb-1 block text-caption-2 text-text-quaternary">
-              顯示名稱
+              {t('mapFenceExt.areaInspector.displayName')}
             </label>
             <input
               id="area-name"
@@ -135,18 +137,18 @@ export function AreaInspectorSection({
 
         <section className="space-y-2.5 rounded-lg border border-border-quaternary bg-zinc-950/45 p-3">
           <h3 className="text-caption-2 uppercase text-text-quaternary">
-            畫布布局（px）
+            {t('mapFenceExt.areaInspector.canvasLayout')}
           </h3>
           <p className="text-caption-2 text-text-disabled">
-            選取 Area 後：拖曳頂部／左側刻度帶可移動 Area；邊界約 10px 內可縮放。中央區域用於放置與拖曳元件。
+            {t('mapFenceExt.areaInspector.canvasLayoutHint')}
           </p>
           <div className="grid grid-cols-2 gap-2">
             {(
               [
-                ['xPx', '橫向位置 (px)', layout.xPx],
-                ['yPx', '縱向位置 (px)', layout.yPx],
-                ['wPx', '橫向尺寸 (px)', layout.wPx],
-                ['hPx', '縱向尺寸 (px)', layout.hPx],
+                ['xPx', t('mapFenceExt.areaInspector.xPx'), layout.xPx],
+                ['yPx', t('mapFenceExt.areaInspector.yPx'), layout.yPx],
+                ['wPx', t('mapFenceExt.areaInspector.wPx'), layout.wPx],
+                ['hPx', t('mapFenceExt.areaInspector.hPx'), layout.hPx],
               ] as const
             ).map(([key, label, val]) => (
               <label key={key} className="block text-caption-2 text-text-quaternary">
@@ -170,10 +172,10 @@ export function AreaInspectorSection({
 
         <section className="space-y-2.5 rounded-lg border border-border-quaternary bg-zinc-950/45 p-3">
           <h3 className="text-caption-2 uppercase text-text-quaternary">
-            區域底色
+            {t('mapFenceExt.areaInspector.fillSection')}
           </h3>
           <p className="text-caption-2 text-text-disabled">
-            預設透明。勾選後可指定填色；未指定時 Area 不遮擋下層內容。
+            {t('mapFenceExt.areaInspector.fillHint')}
           </p>
           <label className="flex cursor-pointer items-center gap-2 text-body-xs text-text-secondary">
             <Checkbox disabled={readOnly} checked={fillEnabled} onCheckedChange={(checked) => {
@@ -195,12 +197,12 @@ export function AreaInspectorSection({
                   },
                 })
               }} onFocus={onFieldFocus} onBlur={onFieldBlur} />
-            顯示底色
+            {t('mapFenceExt.areaInspector.showFill')}
           </label>
           {fillEnabled && (
             <div className="grid grid-cols-2 gap-2">
               <label className="block text-caption-2 text-text-quaternary">
-                填色
+                {t('mapFenceExt.areaInspector.fillColor')}
                 <SiteColorInput
                   disabled={readOnly}
                   value={fillPickerHex}
@@ -215,7 +217,7 @@ export function AreaInspectorSection({
                  />
               </label>
               <label className="block text-caption-2 text-text-quaternary">
-                色碼 / rgba
+                {t('mapFenceExt.areaInspector.hexOrRgba')}
                 <input
                   readOnly={readOnly}
                   value={layout.fillColor ?? 'transparent'}
@@ -240,14 +242,14 @@ export function AreaInspectorSection({
 
         <section className="space-y-2.5 rounded-lg border border-border-quaternary bg-zinc-950/45 p-3">
           <h3 className="text-caption-2 uppercase text-text-quaternary">
-            外框線條
+            {t('mapFenceExt.areaInspector.borderSection')}
           </h3>
           <p className="text-caption-2 text-text-disabled">
-            預設為透明（不顯示）。設定粗細與顏色後才會在畫布上繪製 Area 外框；選取時仍會顯示青色選取框。
+            {t('mapFenceExt.areaInspector.borderHint')}
           </p>
           <div className="grid grid-cols-2 gap-2">
             <label className="block text-caption-2 text-text-quaternary">
-              線條粗細 (px)
+              {t('mapFenceExt.areaInspector.strokeWidthPx')}
               <InspectorNumberInput
                 value={layout.borderPx ?? 0}
                 readOnly={readOnly}
@@ -262,7 +264,7 @@ export function AreaInspectorSection({
               />
             </label>
             <label className="block text-caption-2 text-text-quaternary">
-              線條顏色
+              {t('mapFenceExt.areaInspector.strokeColor')}
               <div className="mt-1 flex items-center gap-2">
                 <SiteColorInput
                   disabled={readOnly || (layout.borderPx ?? 0) <= 0}
@@ -316,25 +318,25 @@ export function AreaInspectorSection({
                     borderColor: 'transparent',
                   },
                 })
-              }} onFocus={onFieldFocus} onBlur={onFieldBlur}>重設外框為透明</Button>
+              }} onFocus={onFieldFocus} onBlur={onFieldBlur}>{t('mapFenceExt.areaInspector.resetBorder')}</Button>
           )}
         </section>
 
         <section className="space-y-2.5 rounded-lg border border-border-quaternary bg-zinc-950/45 p-3">
           <h3 className="text-caption-2 uppercase text-text-quaternary">
-            顯示選項
+            {t('mapFenceExt.areaInspector.displayOptions')}
           </h3>
           <label className="flex cursor-pointer items-center gap-2 text-body-xs text-text-secondary">
             <Checkbox checked={area.showRuler} disabled={readOnly} onCheckedChange={(checked) => onPatchArea({ showRuler: checked })} onFocus={onFieldFocus} onBlur={onFieldBlur} />
-            在畫布顯示刻度／座標尺
+            {t('mapFenceExt.areaInspector.showRuler')}
           </label>
           <p className="text-caption-2 text-text-quaternary">
-            刻度／座標數字畫在 Area（正式顯示範圍）外側，不遮擋軌道與設施。工具列可循環：關閉 → 刻度 → 座標。
+            {t('mapFenceExt.areaInspector.rulerHint')}
           </p>
         </section>
 
         {!readOnly && (
-          <Button hierarchy="danger" variant="outlined" className="w-full" onPress={onDelete}>刪除此 Area</Button>
+          <Button hierarchy="danger" variant="outlined" className="w-full" onPress={onDelete}>{t('mapFenceExt.areaInspector.deleteArea')}</Button>
         )}
       </div>
     </aside>

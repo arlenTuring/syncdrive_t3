@@ -84,11 +84,41 @@ export interface SystemQueryUpgradeResult {
   unconfirmed: Array<{ location: string; family: string }>;
 }
 
+/** 群組子元件的逐列取值：`SELECT 欄位 FROM (清單 SQL) AS __rows LIMIT 1 OFFSET {索引}` */
+const DERIVED_ROW_SQL = /^([\s\S]*?\bFROM\s*\(\s*\n)([\s\S]*)(\n\s*\)\s*AS\s+__rows\b[\s\S]*)$/i;
+
+/**
+ * 子元件裡包著的清單 SQL 也要跟外層一起升級（BUG-072）：事件輪播外框用新版清單排序，
+ * 每個子元件卻還用舊版取第 N 列，畫面上的分類、時間、訊息就會跟別列錯位。
+ * 只換「包著的是系統某一版原文」的；包著使用者自己寫的查詢一律不動。
+ */
+function upgradeDerivedRowSql(
+  sql: string,
+  location: string,
+  result: Pick<SystemQueryUpgradeResult, 'changes' | 'unconfirmed'>,
+): string | undefined {
+  const match = DERIVED_ROW_SQL.exec(sql);
+  if (!match) return undefined;
+  const verdict = classifySql(match[2]);
+  if (verdict.kind !== 'outdated-system') return undefined;
+  const next = currentByFamily.get(verdict.family.id);
+  if (!next) return undefined;
+  result.changes.push({
+    location: `${location} › 逐列取值`,
+    family: verdict.family.label,
+    fromVersion: `${verdict.firstSeen}（${verdict.commit}）`,
+  });
+  return `${match[1]}${next}${match[3]}`;
+}
+
 function upgradeSql(
   sql: string | undefined,
   location: string,
   result: Pick<SystemQueryUpgradeResult, 'changes' | 'unconfirmed'>,
 ): string | undefined {
+  if (sql && /\)\s*AS\s+__rows\b/i.test(sql)) {
+    return upgradeDerivedRowSql(sql, location, result) ?? sql;
+  }
   const verdict = classifySql(sql);
   if (verdict.kind === 'outdated-system') {
     const next = currentByFamily.get(verdict.family.id);

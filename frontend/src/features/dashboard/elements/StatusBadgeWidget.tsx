@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import type { StatusBadgeWidget } from '../types';
 import { useWidgetData } from './useWidgetData';
 import { useMqttData } from './useMqttData';
@@ -12,6 +13,7 @@ import {
   widgetHasDataBinding,
 } from '../utils/widgetEditPreview';
 import { FONT_FAMILY_PRIMARY } from '../../../styles/tokens';
+import { translateDashboardText } from '../utils/translateDashboardDisplay';
 
 function isVehicleMonitorBadgeWidget(widget: StatusBadgeWidget): boolean {
   const field = widget.valueField?.trim() ?? '';
@@ -24,6 +26,7 @@ function isShiftStatusLabelBadge(widget: StatusBadgeWidget): boolean {
 }
 
 export function StatusBadgeWidgetView({ widget }: { widget: StatusBadgeWidget }) {
+  const { i18n } = useTranslation();
   const isEditMode = useIsEditMode();
   const variables = useVariables();
   const hasBinding = widgetHasDataBinding(widget);
@@ -134,10 +137,14 @@ export function StatusBadgeWidgetView({ widget }: { widget: StatusBadgeWidget })
       : rawValue === '離線');
 
   const compact = widget.badgeVariant === 'compact';
+  const renderedLabel = !isEditMode ? translateDashboardText(label, i18n.language) : label;
+  const renderedDetail = resolvedBadgeFinal?.detail
+    ? (!isEditMode ? translateDashboardText(resolvedBadgeFinal.detail, i18n.language) : resolvedBadgeFinal.detail)
+    : undefined;
 
   return (
     <div
-      title={resolvedBadgeFinal?.detail && resolvedBadgeFinal.detail !== label ? resolvedBadgeFinal.detail : undefined}
+      title={renderedDetail && renderedDetail !== renderedLabel ? renderedDetail : undefined}
       data-badge-kind={resolvedBadgeFinal?.kind}
       style={{
         width: '100%',
@@ -186,7 +193,7 @@ export function StatusBadgeWidgetView({ widget }: { widget: StatusBadgeWidget })
             }}
           />
         )}
-        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{label}</span>
+        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{renderedLabel}</span>
       </div>
     </div>
   );

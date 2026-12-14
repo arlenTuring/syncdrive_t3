@@ -1,7 +1,7 @@
 import { BadRequestException, type CallHandler, type ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { lastValueFrom, of, throwError } from 'rxjs';
-import { AuditAction } from './audit-action.decorator';
+import { AuditAction, auditChanges, setAuditContext } from './audit-action.decorator';
 import { AuditInterceptor } from './audit.interceptor';
 import { redact } from './audit-catalog';
 
@@ -56,5 +56,23 @@ describe('AuditInterceptor', () => {
 
   it('遮蔽敏感欄位', () => {
     expect(redact({ password: 'p', apiKey: 'k', nested: { token: 't', ok: 1 }, definitionKey: 'bus' })).toEqual({ password: '[已遮蔽]', apiKey: '[已遮蔽]', nested: { token: '[已遮蔽]', ok: 1 }, definitionKey: 'bus' });
+  });
+
+  it('處理函式補的稽核資訊：名稱、改前改後只記有變的欄位', async () => {
+    const req = request({ name: '早班' });
+    setAuditContext(req, { name: '早班 v2', before: { 名稱: '早班', 內容: { a: 1, b: [1] } }, after: { 名稱: '早班 v2', 內容: { a: 1, b: [1, 2] } } });
+    await lastValueFrom(interceptor.intercept(context(Sample.prototype.update, req), call({ ok: true })));
+    expect(writes[0].targetName).toBe('早班 v2');
+    expect(writes[0].actionDetail).toEqual({ changes: [
+      { field: '名稱', before: '早班', after: '早班 v2' },
+      { field: '內容.b', before: [1], after: [1, 2] },
+    ] });
+  });
+
+  it('改前改後完全一樣時不列任何欄位；最多 40 筆', () => {
+    expect(auditChanges({ a: 1 }, { a: 1 })).toEqual([]);
+    const before = Object.fromEntries(Array.from({ length: 60 }, (_, i) => [`k${i}`, i]));
+    const after = Object.fromEntries(Array.from({ length: 60 }, (_, i) => [`k${i}`, i + 1]));
+    expect(auditChanges(before, after)).toHaveLength(40);
   });
 });

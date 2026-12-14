@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { Slider } from '../../../components/ui';
 import {
   VEHICLE_CAPACITY_MAX,
@@ -21,6 +22,7 @@ export function VehicleCapacitySlider({
   onChange,
   hideValueSublabel = false,
 }: VehicleCapacitySliderProps) {
+  const { t } = useTranslation();
   return (
     <div className="flex w-full items-center" style={{ gap: TRACK_VALUE_GAP_PX }}>
       <Slider
@@ -30,7 +32,7 @@ export function VehicleCapacitySlider({
         value={value}
         onChange={onChange}
         showLabel={false}
-        aria-label="車體載運量"
+        aria-label={t('timeTemplates.createWizard.vehicleCapacity')}
         className="min-w-0 flex-1"
       />
 
@@ -42,7 +44,9 @@ export function VehicleCapacitySlider({
           {value}
         </span>
         {!hideValueSublabel && (
-          <span className="whitespace-nowrap text-caption-2 text-text-tertiary">車體載運量</span>
+          <span className="whitespace-nowrap text-caption-2 text-text-tertiary">
+            {t('timeTemplates.createWizard.vehicleCapacity')}
+          </span>
         )}
       </div>
     </div>

@@ -634,6 +634,8 @@ export function parameterChanges(
     : [];
   for (const event of events) {
     if (event.result !== 'success') continue;
+    // 車端速限下發結果另外記在 control，不算一次參數異動
+    if (event.action.startsWith('control_')) continue;
     const after = (event.afterValue ?? {}) as ExecutionLike;
     const before = (event.beforeValue ?? {}) as ExecutionLike;
     const realAt = Number(event.realAt);
@@ -641,8 +643,7 @@ export function parameterChanges(
     const control = tracking
       .filter((entry) => Number(entry.at) >= realAt - 1_000)
       .sort((a, b) => Number(a.at) - Number(b.at))[0];
-    const dispatched =
-      control?.result === 'applied' || control?.result === 'pending';
+    const dispatched = ['applied', 'pending', 'dispatched', 'partial'].includes(String(control?.result));
     out.push({
       event_id: event.id,
       action: event.action,

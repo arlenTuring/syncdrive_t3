@@ -1,3 +1,4 @@
+import { BadRequestException } from '@nestjs/common';
 import {
   DAY_END_SECOND,
   formatSecondToHms,
@@ -28,6 +29,8 @@ export type TimeRangeFilter = {
   fromSecond: number;
   /** 含；預設日終 */
   toSecond: number;
+  /** 跨夜時段（例如 23:00～01:00）：from 之後到日終，加上 0 點到 to */
+  wraps?: boolean;
 };
 
 export type TimetableTripStationDto = {
@@ -102,12 +105,25 @@ export function parseTimeRangeQuery(args: {
   from?: string;
   to?: string;
 }): TimeRangeFilter {
-  const fromSecond = parseClockToSecond(args.from) ?? 0;
-  const toSecond = parseClockToSecond(args.to) ?? DAY_END_SECOND;
+  /*
+   * BUG-049：原本 from=abc 會被忽略改成整天、23:00～01:00 會被對調成 01:00～23:00（跟原意相反），
+   * 都沒有提示。現在格式錯誤回 400；起點晚於終點照跨夜解讀。
+   */
+  const fromSecond = parseRangeBound(args.from, 'from') ?? 0;
+  const toSecond = parseRangeBound(args.to, 'to') ?? DAY_END_SECOND;
   if (toSecond < fromSecond) {
-    return { fromSecond: toSecond, toSecond: fromSecond };
+    return { fromSecond, toSecond, wraps: true };
   }
   return { fromSecond, toSecond };
+}
+
+function parseRangeBound(raw: string | undefined, field: string): number | null {
+  if (raw == null || String(raw).trim() === '') return null;
+  const second = parseClockToSecond(raw);
+  if (second == null) {
+    throw new BadRequestException(`${field} 要是時間（HH:mm 或 HH:mm:ss），目前是 ${String(raw).slice(0, 20)}`);
+  }
+  return second;
 }
 
 function overlapsRange(
@@ -115,10 +131,12 @@ function overlapsRange(
   endSecond: number,
   range: TimeRangeFilter,
 ): boolean {
+  if (range.wraps) return endSecond >= range.fromSecond || startSecond <= range.toSecond;
   return endSecond >= range.fromSecond && startSecond <= range.toSecond;
 }
 
 function inRange(second: number, range: TimeRangeFilter): boolean {
+  if (range.wraps) return second >= range.fromSecond || second <= range.toSecond;
   return second >= range.fromSecond && second <= range.toSecond;
 }
 

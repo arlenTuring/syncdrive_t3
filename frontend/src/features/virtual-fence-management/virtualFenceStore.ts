@@ -1,3 +1,4 @@
+import i18n from '../../i18n';
 import type { MapAreaObject } from '../map-editor/types/area';
 import { collectTrackSegments, verticesFromCoverageTracks } from './fenceModel';
 import {
@@ -8,17 +9,29 @@ import {
   type VirtualFence,
 } from './types';
 
-const STORAGE_PREFIX = 'syncdrive_vtms_virtual_fences:';
-const STORE_VERSION = 2 as const;
+/**
+ * 虛擬圍籬存在後端（BUG-002）。
+ *
+ * 以前只存在瀏覽器 localStorage，換電腦、換帳號就看不到，也沒有稽核紀錄。
+ * 舊資料在第一次開頁時上傳一次；上傳成功就把這台電腦的舊資料刪掉。
+ */
+const API = '/syncdrive-api/virtual-fences';
+/** 舊版存在瀏覽器的 key，只用來一次性上傳 */
+const LEGACY_STORAGE_PREFIX = 'syncdrive_vtms_virtual_fences:';
 
-type StoreShape = {
-  version: typeof STORE_VERSION;
-  mapId: string;
-  fences: VirtualFence[];
-};
+function legacyKey(mapId: string): string {
+  return `${LEGACY_STORAGE_PREFIX}${mapId}`;
+}
 
-function storageKey(mapId: string): string {
-  return `${STORAGE_PREFIX}${mapId}`;
+async function readJson<T>(response: Response): Promise<T> {
+  const body = (await response.json().catch(() => null)) as (T & { message?: string | string[] }) | null;
+  if (!response.ok) {
+    const message = Array.isArray(body?.message) ? body.message.join(i18n.t('common.listSeparator')) : body?.message;
+    const error = new Error(message || `HTTP ${response.status}`) as Error & { status?: number };
+    error.status = response.status;
+    throw error;
+  }
+  return body as T;
 }
 
 function parseVertices(raw: unknown): FenceVertex[] {
@@ -70,154 +83,116 @@ function normalizeFence(
   };
 }
 
-/** 清除舊版示範／無效資料，只保留使用者建立的虛擬圍籬 */
-function readStore(
-  mapId: string,
-  tracks: ReturnType<typeof collectTrackSegments>,
-): VirtualFence[] {
-  try {
-    const raw = localStorage.getItem(storageKey(mapId));
-    if (!raw) {
-      writeStore(mapId, []);
-      return [];
-    }
-    const parsed = JSON.parse(raw) as { version?: number; fences?: unknown };
-    const list = Array.isArray(parsed.fences) ? parsed.fences : [];
-    const fences = list
-      .filter(isVirtualFence)
-      .map((f) => normalizeFence(f, mapId, tracks));
-    // 升版或清掉 seed 後一律寫回，避免假資料殘留
-    if (parsed.version !== STORE_VERSION || fences.length !== list.length) {
-      writeStore(mapId, fences);
-    }
-    return fences;
-  } catch {
-    writeStore(mapId, []);
-    return [];
-  }
-}
-
-function writeStore(mapId: string, fences: VirtualFence[]): void {
-  const payload: StoreShape = { version: STORE_VERSION, mapId, fences };
-  localStorage.setItem(storageKey(mapId), JSON.stringify(payload));
+function sortFences(fences: VirtualFence[]): VirtualFence[] {
+  return [...fences].sort((a, b) => a.name.localeCompare(b.name, 'zh-Hant', { numeric: true }));
 }
 
 function newId(): string {
   return `vf-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 }
 
-/** 載入指定啟用地圖下的虛擬圍籬（無示範資料；僅使用者建立） */
-export function loadVirtualFences(
-  mapId: string,
-  areas: MapAreaObject[],
-): VirtualFence[] {
-  const tracks = collectTrackSegments(areas);
-  return readStore(mapId, tracks).sort((a, b) =>
-    a.name.localeCompare(b.name, 'zh-Hant', { numeric: true }),
-  );
+async function putFence(mapId: string, fence: VirtualFence, expectedRevision?: string): Promise<VirtualFence> {
+  const response = await fetch(`${API}/${encodeURIComponent(fence.id)}`, {
+    method: 'PUT',
+    credentials: 'include',
+    headers: { 'content-type': 'application/json' },
+    // expected_revision：當初讀到的版本，期間有別人存過後端回 409，不覆蓋（BUG-075）
+    body: JSON.stringify({ map_id: mapId, fence, expected_revision: expectedRevision }),
+  });
+  return (await readJson<{ fence: VirtualFence }>(response)).fence;
 }
 
-/** 清除本機虛擬圍籬快取中的示範假資料（vf-seed-*）；保留使用者建立項目 */
-export function clearSeedVirtualFenceLocalData(): void {
+/** 讀出這台電腦舊版存的圍籬（已剔除 vf-seed-* 示範資料） */
+function readLegacyFences(mapId: string): VirtualFence[] {
   try {
-    const keys: string[] = [];
-    for (let i = 0; i < localStorage.length; i += 1) {
-      const key = localStorage.key(i);
-      if (key?.startsWith(STORAGE_PREFIX)) keys.push(key);
-    }
-    for (const key of keys) {
-      const raw = localStorage.getItem(key);
-      if (!raw) continue;
-      try {
-        const parsed = JSON.parse(raw) as { mapId?: string; fences?: unknown[] };
-        const mapId = String(parsed.mapId ?? key.slice(STORAGE_PREFIX.length));
-        const list = Array.isArray(parsed.fences) ? parsed.fences : [];
-        const kept = list.filter(
-          (row) =>
-            row
-            && typeof row === 'object'
-            && !String((row as { id?: string }).id ?? '').startsWith('vf-seed-'),
-        ) as VirtualFence[];
-        writeStore(mapId, kept);
-      } catch {
-        localStorage.removeItem(key);
-      }
-    }
+    const raw = localStorage.getItem(legacyKey(mapId));
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as { fences?: unknown };
+    return (Array.isArray(parsed.fences) ? parsed.fences : []).filter(isVirtualFence);
+  } catch {
+    return [];
+  }
+}
+
+function writeLegacyFences(mapId: string, fences: VirtualFence[]): void {
+  try {
+    if (fences.length === 0) localStorage.removeItem(legacyKey(mapId));
+    else localStorage.setItem(legacyKey(mapId), JSON.stringify({ version: 2, mapId, fences }));
   } catch {
     /* ignore */
   }
 }
 
-export function saveVirtualFences(mapId: string, fences: VirtualFence[]): void {
-  writeStore(
-    mapId,
-    fences.map((f) => ({
-      ...f,
-      kind: VIRTUAL_FENCE_KIND,
-      purpose: VIRTUAL_FENCE_PURPOSE,
-      mapId,
-    })),
+export type LoadFencesResult = {
+  fences: VirtualFence[];
+  /** 這次上傳成功的舊資料筆數 */
+  uploaded: number;
+  /** 還留在這台電腦、沒能上傳的筆數（多半是沒有新增權限） */
+  pending: number;
+};
+
+/**
+ * 載入指定地圖的虛擬圍籬。
+ * 這台電腦若還有舊版存的圍籬，系統裡沒有的就上傳；已在系統裡的以系統為準。
+ */
+export async function loadVirtualFences(mapId: string, areas: MapAreaObject[]): Promise<LoadFencesResult> {
+  const tracks = collectTrackSegments(areas);
+  const query = new URLSearchParams({ map_id: mapId });
+  const { items } = await readJson<{ items: VirtualFence[] }>(
+    await fetch(`${API}?${query.toString()}`, { credentials: 'include' }),
   );
+  const fences = items.filter(isVirtualFence).map((f) => normalizeFence(f, mapId, tracks));
+
+  const known = new Set(fences.map((f) => f.id));
+  const legacy = readLegacyFences(mapId);
+  const left: VirtualFence[] = [];
+  let uploaded = 0;
+  for (const fence of legacy) {
+    if (known.has(fence.id)) continue;
+    try {
+      const saved = await putFence(mapId, normalizeFence({ ...fence, mapId }, mapId, tracks));
+      fences.push(normalizeFence(saved, mapId, tracks));
+      uploaded += 1;
+    } catch {
+      left.push(fence);
+    }
+  }
+  if (legacy.length > 0) writeLegacyFences(mapId, left);
+  return { fences: sortFences(fences), uploaded, pending: left.length };
 }
 
-export function upsertVirtualFence(
+export async function upsertVirtualFence(
   mapId: string,
   fences: VirtualFence[],
   fenceId: string | null,
   draft: FenceDraft,
-): { fences: VirtualFence[]; fenceId: string } {
-  const now = Date.now();
-  if (fenceId) {
-    const next = fences.map((f) =>
-      f.id === fenceId
-        ? {
-            ...f,
-            kind: VIRTUAL_FENCE_KIND,
-            purpose: VIRTUAL_FENCE_PURPOSE,
-            mapId,
-            name: draft.name.trim() || f.name,
-            enabled: draft.enabled,
-            coverage: draft.coverage.map((c) => ({ ...c })),
-            vertices: draft.vertices.map((v) => ({ ...v })),
-            enterBehaviors: [...draft.enterBehaviors],
-            leaveBehaviors: [...draft.leaveBehaviors],
-            speedLimitKmh: draft.speedLimitKmh,
-            updatedAt: now,
-          }
-        : f,
-    );
-    saveVirtualFences(mapId, next);
-    return { fences: next, fenceId };
-  }
-
-  const id = newId();
-  const created: VirtualFence = {
+): Promise<{ fences: VirtualFence[]; fenceId: string }> {
+  const existing = fenceId ? fences.find((f) => f.id === fenceId) : undefined;
+  const id = existing?.id ?? newId();
+  const body: VirtualFence = {
+    ...(existing ?? {}),
     kind: VIRTUAL_FENCE_KIND,
     purpose: VIRTUAL_FENCE_PURPOSE,
     id,
     mapId,
-    name: draft.name.trim() || '未命名圍籬',
+    name: draft.name.trim() || existing?.name || i18n.t('mapFenceExt.fence.unnamedFence'),
     enabled: draft.enabled,
     coverage: draft.coverage.map((c) => ({ ...c })),
     vertices: draft.vertices.map((v) => ({ ...v })),
     enterBehaviors: [...draft.enterBehaviors],
     leaveBehaviors: [...draft.leaveBehaviors],
     speedLimitKmh: draft.speedLimitKmh,
-    updatedAt: now,
+    updatedAt: Date.now(),
   };
-  const next = [...fences, created].sort((a, b) =>
-    a.name.localeCompare(b.name, 'zh-Hant', { numeric: true }),
-  );
-  saveVirtualFences(mapId, next);
-  return { fences: next, fenceId: id };
+  const saved = await putFence(mapId, body, existing?.revision);
+  const merged: VirtualFence = { ...body, ...saved, vertices: body.vertices };
+  const next = existing ? fences.map((f) => (f.id === id ? merged : f)) : [...fences, merged];
+  return { fences: sortFences(next), fenceId: id };
 }
 
-export function deleteVirtualFence(
-  mapId: string,
-  fences: VirtualFence[],
-  fenceId: string,
-): VirtualFence[] {
-  const next = fences.filter((f) => f.id !== fenceId);
-  saveVirtualFences(mapId, next);
-  return next;
+export async function deleteVirtualFence(fences: VirtualFence[], fenceId: string): Promise<VirtualFence[]> {
+  await readJson(
+    await fetch(`${API}/${encodeURIComponent(fenceId)}`, { method: 'DELETE', credentials: 'include' }),
+  );
+  return fences.filter((f) => f.id !== fenceId);
 }

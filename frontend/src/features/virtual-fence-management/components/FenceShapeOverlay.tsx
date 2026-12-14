@@ -1,5 +1,6 @@
 import { Plus } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   insertFenceVertexOnEdge,
   midpointOfFenceEdge,
@@ -31,6 +32,7 @@ export function FenceShapeOverlay({
   layoutEpoch,
   onVerticesChange,
 }: FenceShapeOverlayProps) {
+  const { t } = useTranslation();
   const [activeEdge, setActiveEdge] = useState<number | null>(null);
   const [, setTick] = useState(0);
 
@@ -134,7 +136,7 @@ export function FenceShapeOverlay({
               type="button"
               className="pointer-events-auto absolute size-3 -translate-x-1/2 -translate-y-1/2 rounded-sm border-2 border-white bg-link-theme-filled shadow"
               style={{ left: p.x, top: p.y }}
-              title="拖曳頂點"
+              title={t('mapFenceExt.fence.dragVertex')}
               onPointerDown={(e) => onVertexPointerDown(e, i)}
             />
           ))
@@ -150,7 +152,7 @@ export function FenceShapeOverlay({
                 type="button"
                 className="pointer-events-auto absolute flex size-5 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-border-theme bg-surface-popup text-text-theme shadow"
                 style={{ left: mid.x, top: mid.y }}
-                title="新增節點"
+                title={t('mapFenceExt.fence.addNode')}
                 onClick={(e) => onAddVertex(e, activeEdge)}
               >
                 <Plus className="size-3" strokeWidth={2.5} aria-hidden />

@@ -6,6 +6,7 @@ import {
   type FieldEquipmentItem,
 } from '../api/fieldEquipmentApi';
 import {
+  isChargingTriggerNotBelowUpper,
   newChargingEquipmentRowId,
   normalizeChargingDraft,
   type ChargingEquipmentRow,
@@ -89,6 +90,14 @@ export function StepChargingParams({ draft, onChange }: StepChargingParamsProps)
           suffixText={t('maintenanceTasks.charging.upperSuffix')}
           sanitizeValue={(raw) => sanitizeIntegerInput(raw, 100)}
         />
+        {isChargingTriggerNotBelowUpper(charging) ? (
+          <div role="alert" className="text-body-xs text-status-error-emphasis">
+            {t('maintenanceTasks.charging.triggerNotBelowUpper', {
+              trigger: charging.triggerPercent,
+              upper: charging.upperLimitPercent,
+            })}
+          </div>
+        ) : null}
 
         <FacilityEquipmentRowsEditor<ChargingEquipmentRow>
           rows={charging.equipmentRows}

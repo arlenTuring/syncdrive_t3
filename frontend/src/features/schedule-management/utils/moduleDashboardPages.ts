@@ -216,3 +216,17 @@ export function parseModuleDashboardViewId(view: string): string | null {
   const id = view.slice(4).trim();
   return id || null;
 }
+
+const BUILTIN_MODULE_PAGE_LABEL_EN: Record<string, string> = {
+  '即時數據資料': 'Real-Time Data',
+  '即時數據監控': 'Real-Time Data Monitoring',
+  '數據監控總覽': 'Data Monitoring Overview',
+  '班表部署總覽': 'Shift Deployment Overview',
+  'SyncDrive 總控大屏 (3840×1080)': 'SyncDrive Control Overview (3840×1080)',
+  'SyncDrive 總控大屏': 'SyncDrive Control Overview',
+};
+
+export function translateBuiltinModulePageLabel(label: string, lang?: string | null): string {
+  if (!label || !lang || !lang.toLowerCase().startsWith('en')) return label;
+  return BUILTIN_MODULE_PAGE_LABEL_EN[label.trim()] ?? label;
+}

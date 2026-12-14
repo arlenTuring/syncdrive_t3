@@ -1,9 +1,11 @@
 import { useCallback, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { addMembers, CANDIDATES_PAGE_SIZE, listCandidates, type MediaGroup } from './api';
 import { MediaPickerDialog, type PickerPage } from './MediaPickerDialog';
 
 /** 分組的「加入媒體」：共用媒體選擇器，確定時寫入分組（帶最新取得的分組版本） */
 export function AddMediaDialog({ group, onClose, onAdded }: { group: MediaGroup; onClose: () => void; onAdded: (group: MediaGroup, count: number) => void }) {
+  const { t } = useTranslation();
   const [latest, setLatest] = useState({ version: group.version, memberCount: group.member_count, addMax: 30, memberMax: 100 });
   const load = useCallback(
     async (query: { keyword: string; page: number }, signal: AbortSignal): Promise<PickerPage> => {
@@ -18,9 +20,9 @@ export function AddMediaDialog({ group, onClose, onAdded }: { group: MediaGroup;
     <MediaPickerDialog
       load={load}
       onClose={onClose}
-      targetLabel="分組"
+      targetLabel={t('mediaGroups.targetGroup')}
       maxSelect={Math.min(latest.addMax, room)}
-      limitHint={`單次最多 ${latest.addMax} 個；此分組最多 ${latest.memberMax} 個媒體，還可加入 ${room} 個。`}
+      limitHint={t('mediaGroups.addLimitHint', { addMax: latest.addMax, memberMax: latest.memberMax, room })}
       onConfirm={async (ids) => {
         const saved = await addMembers(group.id, ids, latest.version);
         onAdded(saved, ids.length);

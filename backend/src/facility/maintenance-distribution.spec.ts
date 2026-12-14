@@ -171,3 +171,13 @@ describe('buildVehicleDistribution（營運分佈）', () => {
     expect(rows[0].vehicles[0].reason).toContain('用途不明');
   });
 });
+
+describe('離線的車不算可調度（BUG-051）', () => {
+  it('待命中但離線：不可調度，原因註明離線', () => {
+    const rows = buildVehicleDistribution({ fleetCodes: ['PMS01', 'PMS02'], currentTasks: [], offlineCodes: new Set(['PMS01']) });
+    const vehicles = rows.flatMap((row) => row.vehicles);
+    expect(vehicles.find((v) => v.vehicle_code === 'PMS01')).toMatchObject({ dispatchable: false });
+    expect(vehicles.find((v) => v.vehicle_code === 'PMS01')?.reason).toContain('離線');
+    expect(vehicles.find((v) => v.vehicle_code === 'PMS02')).toMatchObject({ dispatchable: true });
+  });
+});

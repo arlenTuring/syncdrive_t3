@@ -1,5 +1,6 @@
 import { RotateCw } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import {
   textHorizontalToJustify,
   textVerticalToAlignItems,
@@ -77,6 +78,7 @@ export function FacilityDraggableLabel({
   onOffsetChange,
   onRotationChange,
 }: Props) {
+  const { t } = useTranslation()
   const rootRef = useRef<HTMLDivElement>(null)
   const moveDragRef = useRef<{
     startClientX: number
@@ -307,7 +309,7 @@ export function FacilityDraggableLabel({
           justifyContent: textHorizontalToJustify(labelCss.textAlign),
           textAlign: labelCss.textAlign,
         }}
-        title={interactive ? '拖曳移動名稱；右側圓點可旋轉' : undefined}
+        title={interactive ? t('mapFenceExt.draggableLabel.dragTitle') : undefined}
       >
         <span
           className={[
@@ -330,8 +332,8 @@ export function FacilityDraggableLabel({
         <button
           type="button"
           data-facility-label-rotate-handle
-          aria-label="旋轉名稱"
-          title="拖曳以旋轉名稱"
+          aria-label={t('mapFenceExt.draggableLabel.rotateAria')}
+          title={t('mapFenceExt.draggableLabel.rotateTitle')}
           onPointerDown={onRotatePointerDown}
           className="absolute top-1/2 flex size-5 -translate-y-1/2 cursor-grab touch-none items-center justify-center rounded-full border border-border-theme-light bg-zinc-900/95 text-text-theme shadow-md active:cursor-grabbing hover:bg-surface-theme"
           style={{ left: handleDist }}

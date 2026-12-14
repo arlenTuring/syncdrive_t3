@@ -1,3 +1,4 @@
+import { i18n } from '../../components/ensureAuthLogsI18n';
 import { resolveBrowserApiBaseUrl } from '../../lib/browserApiBase';
 
 const BASE = '/syncdrive-api/access-control';
@@ -11,7 +12,7 @@ export type AuthUser = {
   permissions: string[];
 };
 export type RoleSummary = { id: string; code: string; name: string };
-export type AccountRow = { id: string; account_name: string; display_name: string; status: string; roles: RoleSummary[]; created_at: number; updated_at: number };
+export type AccountRow = { id: string; account_name: string; display_name: string; status: string; locked_until?: number | null; roles: RoleSummary[]; created_at: number; updated_at: number };
 export type PermissionRow = { id: string; code: string; module: string; name: string; description: string | null };
 export type RoleRow = { id: string; role_code: string; display_name: string; description: string; is_system: boolean; user_count: number; permissions: PermissionRow[]; created_at: number; updated_at: number };
 export type CatalogPermission = { id: string; code: string; action: string; name: string; requires?: string; grantable: boolean; connected: boolean };
@@ -27,7 +28,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   });
   const body = await response.json().catch(() => null) as { message?: string | string[] } | null;
   if (!response.ok) {
-    const message = Array.isArray(body?.message) ? body.message.join('、') : body?.message;
+    const message = Array.isArray(body?.message) ? body.message.join(i18n.t('common.listSeparator')) : body?.message;
     throw new Error(message || `API ${response.status}`);
   }
   return body as T;
@@ -56,7 +57,7 @@ export const fetchAccounts = (input: Record<string, string | number | undefined>
 export const createAccount = (input: { account_name: string; display_name: string; password: string; role_ids: string[] }) => request<AccountRow>(`${BASE}/accounts`, { method: 'POST', body: JSON.stringify(input) });
 export const resetPassword = (id: string, password: string) => request(`${BASE}/accounts/${encodeURIComponent(id)}/reset-password`, { method: 'POST', body: JSON.stringify({ password }) });
 export const deleteAccount = (id: string) => request(`${BASE}/accounts/${encodeURIComponent(id)}`, { method: 'DELETE' });
-export const updateAccountRoles = (id: string, role_ids: string[]) => request<AccountRow>(`${BASE}/accounts/${encodeURIComponent(id)}/roles`, { method: 'PATCH', body: JSON.stringify({ role_ids }) });
+export const updateAccountRoles = (id: string, role_ids: string[], expected_role_ids?: string[]) => request<AccountRow>(`${BASE}/accounts/${encodeURIComponent(id)}/roles`, { method: 'PATCH', body: JSON.stringify({ role_ids, expected_role_ids }) });
 export const fetchRoleOptions = () => request<Array<RoleSummary & { is_system: boolean; permission_codes: string[] }>>(`${BASE}/roles/options`);
 export const fetchRoles = (input: Record<string, string | number | undefined>) => request<Paged<RoleRow>>(`${BASE}/roles?${queryString(input)}`);
 export const fetchPermissions = () => request<PermissionRow[]>(`${BASE}/permissions`);

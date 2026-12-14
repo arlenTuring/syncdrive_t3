@@ -67,6 +67,8 @@ export class VehicleService {
     return {
       items: rows.map((row: Record<string, unknown>) => ({
         id: row.id,
+        // 班次運行紀錄等頁面的載具下拉靠它篩選（BUG-011：原本沒回傳，下拉一台車都沒有）
+        vehicleCode: row.vehicle_code,
         displayName: row.display_name,
         initialMileageKm: Number(row.initial_mileage_km),
         connectionStatus: this.connectionStatus(row, now),
@@ -128,7 +130,21 @@ export class VehicleService {
   }
 
   async updateRegistration(id: string, input: UpdateVehicleDto) {
-    const displayName = this.validName(input.displayName);
+    const current = await this.vehicles.findOne({ where: { id, isActive: true } });
+    if (!current) throw new NotFoundException('找不到載具');
+    /*
+     * 編輯跟建立用同一套名稱規則（BUG-039）：原本編輯可以改成 PMS02、空白或 <b>車 all</b>，
+     * 清單出現兩台 PMS02。名稱沒改（例如只改里程）就不重查，舊資料照常能存。
+     */
+    const unchanged = String(input.displayName ?? '').trim() === (current.displayName ?? '');
+    const displayName = unchanged ? this.validName(input.displayName) : this.validIdentity(input.displayName);
+    if (!unchanged) {
+      const duplicate = await this.vehicles.createQueryBuilder('vehicle')
+        .where('vehicle.id <> :id', { id })
+        .andWhere(`(lower(vehicle.vehicle_code) = lower(:name) OR lower(COALESCE(vehicle.display_name, '')) = lower(:name))`, { name: displayName })
+        .getExists();
+      if (duplicate) throw new ConflictException(`載具名稱「${displayName}」已存在；名稱同時是通訊身分，不可重複使用`);
+    }
     const now = Date.now();
     const result = await this.vehicles.createQueryBuilder().update(Vehicle).set({
       displayName,

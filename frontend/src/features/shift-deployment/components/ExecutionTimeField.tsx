@@ -1,6 +1,8 @@
 import { Clock } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useTranslation } from 'react-i18next';
+import '../../../i18n';
 import { Button } from '../../../components/ui';
 
 const INPUT =
@@ -111,6 +113,7 @@ export function ExecutionTimeField({
   onNow,
   placeholder = '--:--',
 }: ExecutionTimeFieldProps) {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const parsed = to12h(parseHm(value).hour);
   const [period, setPeriod] = useState<Period>(parsed.period);
@@ -208,7 +211,7 @@ export function ExecutionTimeField({
                     items={['am', 'pm'] as const}
                     value={period}
                     onChange={setPeriod}
-                    format={(item) => (item === 'am' ? '上午' : '下午')}
+                    format={(item) => (item === 'am' ? t('common.am') : t('common.pm'))}
                   />
                   <div className="w-px self-stretch bg-surface-secondary" />
                   <WheelColumn
@@ -223,8 +226,8 @@ export function ExecutionTimeField({
               </div>
               <div className="h-px w-full bg-surface-secondary" />
               <div className="flex items-center justify-between px-2 py-2">
-                <Button variant="text" onPress={handleNow}>此刻</Button>
-                <Button onPress={handleConfirm}>確定</Button>
+                <Button variant="text" onPress={handleNow}>{t('common.now')}</Button>
+                <Button onPress={handleConfirm}>{t('common.confirm')}</Button>
               </div>
             </div>
           </div>,

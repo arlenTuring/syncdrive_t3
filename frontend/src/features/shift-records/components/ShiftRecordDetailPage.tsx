@@ -1,11 +1,27 @@
 import { ArrowLeft, Loader2, RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
+import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
+import '../../../i18n';
 import { StatusTag } from '../../../components/StatusTag';
 import { subscribeDatasourceInvalidation } from '../../dashboard/utils/datasourceInvalidationBus';
 import { fetchShiftRecordDetail, type ShiftRecordDetail } from '../api/shiftRecordsApi';
-import { EXECUTION_TAG_STYLE, executionDisplayKey } from '../types';
+import {
+  EXECUTION_TAG_STYLE,
+  executionDisplayKey,
+  executionLabelKey,
+  translateRouteLabel,
+} from '../types';
 import { Button, Header } from '../../../components/ui';
+import { vehiclePhaseLabel } from '../../vehicle-realtime/vehiclePhaseLabel';
+
+function taskCodeLabel(prefix: 'taskName' | 'taskStatus', value: unknown, t: TFunction): string {
+  const raw = value == null || value === '' ? '—' : String(value);
+  if (raw === '—') return raw;
+  const key = `shiftRecordsExt.${prefix}.${raw}`;
+  const translated = t(key);
+  return translated === key ? raw : translated;
+}
 
 type ShiftRecordDetailPageProps = {
   orderId: string;
@@ -24,7 +40,7 @@ function JsonBlock({ value }: { value: unknown }) {
 }
 
 export function ShiftRecordDetailPage({ orderId, onBack }: ShiftRecordDetailPageProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [detail, setDetail] = useState<ShiftRecordDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -90,15 +106,15 @@ export function ShiftRecordDetailPage({ orderId, onBack }: ShiftRecordDetailPage
                 label={t('shiftRecords.columns.executionStatus')}
                 value={
                   <StatusTag
-                    label={detail.execution_status_label}
+                    label={t(`shiftRecords.executionStatus.${executionLabelKey(detail)}`)}
                     style={EXECUTION_TAG_STYLE[executionDisplayKey(detail)]}
                   />
                 }
               />
-              <InfoCell label={t('shiftRecords.columns.route')} value={detail.route_label} />
+              <InfoCell label={t('shiftRecords.columns.route')} value={translateRouteLabel(detail.route_label, t, i18n.language)} />
               <InfoCell
                 label={t('shiftRecords.detail.vehiclePhase')}
-                value={String(detail.vehicle_phase ?? '—')}
+                value={vehiclePhaseLabel(detail.vehicle_phase, i18n.language) ?? '—'}
               />
               <InfoCell
                 label={t('shiftRecords.columns.departTime')}
@@ -134,10 +150,10 @@ export function ShiftRecordDetailPage({ orderId, onBack }: ShiftRecordDetailPage
                   <table className="t3-table w-full min-w-[640px] text-left text-body-s">
                     <thead className="bg-surface-primary text-text-quaternary">
                       <tr>
-                        <th className="px-3 py-2 font-medium">task_id</th>
-                        <th className="px-3 py-2 font-medium">task_name</th>
-                        <th className="px-3 py-2 font-medium">status</th>
-                        <th className="px-3 py-2 font-medium">note</th>
+                        <th className="px-3 py-2 font-medium">{t('shiftRecordsExt.detail.colTaskId')}</th>
+                        <th className="px-3 py-2 font-medium">{t('shiftRecordsExt.detail.colTask')}</th>
+                        <th className="px-3 py-2 font-medium">{t('shiftRecordsExt.detail.colStatus')}</th>
+                        <th className="px-3 py-2 font-medium">{t('shiftRecordsExt.detail.colNote')}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -146,8 +162,8 @@ export function ShiftRecordDetailPage({ orderId, onBack }: ShiftRecordDetailPage
                           <td className="px-3 py-2 font-mono text-body-xs text-text-tertiary">
                             {String(task.task_id ?? '—')}
                           </td>
-                          <td className="px-3 py-2 text-text-primary">{String(task.task_name ?? '—')}</td>
-                          <td className="px-3 py-2 text-text-secondary">{String(task.status ?? '—')}</td>
+                          <td className="px-3 py-2 text-text-primary" title={String(task.task_name ?? '')}>{taskCodeLabel('taskName', task.task_name, t)}</td>
+                          <td className="px-3 py-2 text-text-secondary">{taskCodeLabel('taskStatus', task.status, t)}</td>
                           <td className="px-3 py-2 text-text-quaternary">{String(task.note ?? '')}</td>
                         </tr>
                       ))}
@@ -171,15 +187,15 @@ export function ShiftRecordDetailPage({ orderId, onBack }: ShiftRecordDetailPage
                         <th className="px-3 py-2 font-medium">{t('shiftRecords.detail.colStation')}</th>
                         <th className="px-3 py-2 font-medium">{t('shiftRecords.detail.colAction')}</th>
                         <th className="px-3 py-2 font-medium">{t('shiftRecords.detail.colStatus')}</th>
-                        <th className="px-3 py-2 font-medium">node_id</th>
+                        <th className="px-3 py-2 font-medium">{t('shiftRecordsExt.detail.colNode')}</th>
                       </tr>
                     </thead>
                     <tbody>
                       {detail.actions.map((action) => (
                         <tr key={action.action_id} className="border-t border-border-quaternary">
                           <td className="px-3 py-2 text-text-primary">{action.station_id}</td>
-                          <td className="px-3 py-2 text-text-secondary">{action.action_type}</td>
-                          <td className="px-3 py-2 text-text-secondary">{action.action_status}</td>
+                          <td className="px-3 py-2 text-text-secondary" title={action.action_type}>{taskCodeLabel('taskName', action.action_type, t)}</td>
+                          <td className="px-3 py-2 text-text-secondary">{taskCodeLabel('taskStatus', action.action_status, t)}</td>
                           <td className="px-3 py-2 font-mono text-body-xs text-text-quaternary">
                             {action.node_id ?? '—'}
                           </td>

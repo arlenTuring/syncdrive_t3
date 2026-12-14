@@ -1,7 +1,12 @@
 import { AlertTriangle, CalendarClock, RefreshCw, Settings } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import type { TFunction } from 'i18next';
+import { useTranslation } from 'react-i18next';
+import '../../i18n';
 import { SiteDateTimeInput } from '../../components/SiteDateTimeInput';
 import { SiteSelect } from '../../components/SiteSelect';
+import { wallClock } from '../../lib/systemTime';
+import { useVehicleOnline, VehicleCommBanner, type VehicleOnlineMap } from '../vehicle-realtime/vehicleConnection';
 import { Badge, Button, Dialog, IconButton, InputNumber, SegmentedControl, Tabs, type BadgeTone } from '../../components/ui';
 import {
   DEVIATIONS,
@@ -18,8 +23,10 @@ import {
   rangeClock,
   saveSettings,
   startPhrase,
+  translateRunCardName,
+  translateRunLogActor,
+  translateRunLogTitle,
   type CardKind,
-  type CardLane,
   type CardState,
   type LogEntry,
   type LogKind,
@@ -35,15 +42,9 @@ const VEHICLE_LABEL_WIDTH = 72;
 const LANE_LABEL_WIDTH = 52;
 const ROW_LABEL_WIDTH = VEHICLE_LABEL_WIDTH + LANE_LABEL_WIDTH;
 const LANE_HEIGHT = 36;
-/**
- * 時間軸縮放：每小時寬度（像素）。實際上下限跟著畫面寬度走（見 Gantt）：
- * 最小＝整段班表剛好塞滿畫面，不會縮到右邊一片空白；最大＝畫面裡至少看得到一小時。
- * 這兩個只是還沒量到畫面寬度前、以及記住的值的合理範圍。
- */
 const ZOOM_MIN = 8;
 const ZOOM_MAX = 4000;
 const ZOOM_DEFAULT = 60;
-/** 放到最大時，畫面裡至少看得到幾小時 */
 const ZOOM_MIN_VISIBLE_HOURS = 1;
 const ZOOM_KEY = 'vehicleRunSchedule.hourWidth';
 
@@ -52,45 +53,24 @@ function loadZoom(): number {
   return Number.isFinite(saved) && saved >= ZOOM_MIN && saved <= ZOOM_MAX ? saved : ZOOM_DEFAULT;
 }
 
-const clock = (ms: number) =>
-  new Date(ms).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false });
-const monthDay = (ms: number) => {
-  const date = new Date(ms);
-  return `${date.getMonth() + 1}/${date.getDate()}`;
-};
+const pad2 = (value: number) => String(value).padStart(2, '0');
+const hourMinute = (date: Date) => `${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
+const monthDayOf = (date: Date) => `${date.getMonth() + 1}/${date.getDate()}`;
+const clock = (ms: number) => hourMinute(wallClock(ms));
+const monthDay = (ms: number) => monthDayOf(wallClock(ms));
 const dateTime = (ms: number) => `${monthDay(ms)} ${clock(ms)}`;
 const span = (card: { start: number; end: number }) => `${clock(card.start)}–${clock(card.end)}`;
 
 type Tab = 'schedule' | 'logs';
 
-const LANE_LABEL: Record<CardLane, string> = {
-  line: '正線',
-  yard: '整備',
-  dispatch: '調度',
-};
+const CARD_KINDS: readonly CardKind[] = ['passenger', 'movement', 'maintenance', 'rotation'];
+const LOG_KINDS: readonly LogKind[] = ['generate', 'settings', 'plan_change', 'deviation'];
 
-const KIND_LABEL: Record<CardKind, string> = {
-  passenger: '載客班次',
-  movement: '空車移動',
-  maintenance: '整備／停站',
-  rotation: '輪替調車',
-};
-
-/** 卡片底色：依任務種類；輪替一律用紫色標出來 */
 const KIND_STYLE: Record<CardKind, string> = {
   passenger: 'border-border-theme-light bg-surface-theme-light text-text-primary',
   movement: 'border-border-tertiary bg-surface-secondary text-text-secondary',
   maintenance: 'border-border-quaternary bg-surface-tertiary text-text-secondary',
   rotation: 'border-violet-400 bg-violet-500/30 text-text-primary',
-};
-
-const STATE_LABEL: Record<CardState, string> = {
-  planned: '未下單',
-  issued: '已下單',
-  running: '執行中',
-  done: '已完成',
-  faulted: '故障',
-  cancelled: '已取消',
 };
 
 const STATE_DOT: Record<CardState, string> = {
@@ -102,38 +82,40 @@ const STATE_DOT: Record<CardState, string> = {
   cancelled: 'bg-status-warning',
 };
 
-const ROLE_LABEL: Record<string, string> = {
-  in: '接替車進場',
-  out: '被換車離開',
-  final: '接替車進格位',
-  stay: '接替車停放等下一張卡',
-  rest: '被換車停放等下一張卡',
-  fallback: '中止補發',
-  return: '開回格位',
+const LOG_TONE: Record<LogKind, BadgeTone> = {
+  generate: 'theme',
+  settings: 'neutral',
+  plan_change: 'warning',
+  deviation: 'error',
 };
 
-const LOG_KIND: Record<LogKind, { label: string; tone: BadgeTone }> = {
-  generate: { label: '產出', tone: 'theme' },
-  settings: { label: '設定', tone: 'neutral' },
-  plan_change: { label: '計畫變更', tone: 'warning' },
-  deviation: { label: '執行偏差', tone: 'error' },
-};
+function roleText(role: string, t: TFunction): string {
+  const key = `vehicleRunSchedule.roles.${role}`;
+  const tr = t(key);
+  return tr === key ? role : tr;
+}
+
+function flagText(flag: string, fallback: string | undefined, t: TFunction): string {
+  const key = `vehicleRunSchedule.flags.${flag}`;
+  const tr = t(key);
+  return tr === key ? fallback ?? flag : tr;
+}
 
 const hasDeviation = (card: RunCard) => card.flags.some((flag) => DEVIATIONS.has(flag));
 const hasChange = (card: RunCard) => card.flags.some((flag) => !DEVIATIONS.has(flag));
 
 function SettingsDialog(props: { settings: RunScheduleSettings; onClose: () => void; onSave: (settings: RunScheduleSettings) => Promise<void> }) {
+  const { t } = useTranslation();
   const [draft, setDraft] = useState(props.settings);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const patch = (next: Partial<RunScheduleSettings>) => setDraft((current) => ({ ...current, ...next }));
-  const span = 24 + draft.beforeHours + draft.afterHours;
-  const valid = span >= 1;
-  const start = startPhrase(draft.beforeHours);
-  const end = endPhrase(draft.afterHours);
-  // 用「今天產出、明天為當日」舉例，讓使用者看到實際落在幾點
+  const spanHours = 24 + draft.beforeHours + draft.afterHours;
+  const valid = spanHours >= 1;
+  const start = startPhrase(draft.beforeHours, t);
+  const end = endPhrase(draft.afterHours, t);
   const example = useMemo(() => {
-    const today = new Date();
+    const today = wallClock(Date.now());
     const target = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
     return { today, ...rangeClock(draft, target) };
   }, [draft]);
@@ -141,7 +123,7 @@ function SettingsDialog(props: { settings: RunScheduleSettings; onClose: () => v
     setSaving(true);
     setError(null);
     props.onSave(draft).catch((reason: unknown) => {
-      setError(reason instanceof Error ? reason.message : '儲存失敗');
+      setError(reason instanceof Error ? reason.message : t('vehicleRunSchedule.saveFailed'));
       setSaving(false);
     });
   };
@@ -149,38 +131,38 @@ function SettingsDialog(props: { settings: RunScheduleSettings; onClose: () => v
     <Dialog
       padded={false}
       busy={saving}
-      title="班表設定"
+      title={t('vehicleRunSchedule.settingsDialog.title')}
       onClose={props.onClose}
       widthClassName="w-[min(520px,96vw)]"
       footer={(
         <>
           {error ? <span className="mr-auto text-body-xs text-status-error-emphasis">{error}</span> : null}
-          <Button hierarchy="subordinate" variant="outlined" onPress={props.onClose}>取消</Button>
-          <Button disabled={!valid || saving} onPress={save}>儲存</Button>
+          <Button hierarchy="subordinate" variant="outlined" onPress={props.onClose}>{t('common.cancel')}</Button>
+          <Button disabled={!valid || saving} onPress={save}>{t('common.save')}</Button>
         </>
       )}
     >
       <div className="flex flex-col gap-5 px-6 pb-5 text-body-s text-text-secondary">
         <div className="flex flex-col gap-2">
-          每日更新時間
+          {t('vehicleRunSchedule.settingsDialog.dailyUpdateLabel')}
           <span className="flex items-center gap-2">
-            每天
+            {t('vehicleRunSchedule.settingsDialog.everyDayPrefix')}
             <SiteDateTimeInput
               type="time"
-              aria-label="每日更新時間"
+              aria-label={t('vehicleRunSchedule.settingsDialog.dailyUpdateLabel')}
               value={draft.generateAt}
               onChange={(event) => patch({ generateAt: event.target.value || draft.generateAt })}
               className="h-10 w-36 rounded-xl bg-surface-secondary px-3 text-body-s text-text-primary outline-none focus:ring-1 focus:ring-border-theme"
             />
-            產出下一個營運日（當日）的班表
+            {t('vehicleRunSchedule.settingsDialog.produceNextDaySuffix')}
           </span>
         </div>
         <div className="flex flex-col gap-2">
-          開始時間
+          {t('vehicleRunSchedule.settingsDialog.startTimeLabel')}
           <span className="flex items-center gap-2">
-            <span className="w-14 text-text-primary">{start.prefix}</span>
+            <span className="w-16 text-text-primary">{start.prefix}</span>
             <InputNumber
-              ariaLabel="開始時間（小時）"
+              ariaLabel={t('vehicleRunSchedule.settingsDialog.startHoursAria')}
               min={HOURS_MIN}
               max={HOURS_MAX}
               value={draft.beforeHours}
@@ -188,18 +170,20 @@ function SettingsDialog(props: { settings: RunScheduleSettings; onClose: () => v
               fluid={false}
               className="w-32"
             />
-            小時
+            {t('vehicleRunSchedule.settingsDialog.hoursUnit')}
           </span>
           <span className="text-body-xs text-text-quaternary">
-            {draft.beforeHours >= 0 ? `從當日 00:00 往前 ${start.amount} 小時開始；改成負數就是當日 00:00 之後才開始` : `從當日 00:00 之後 ${start.amount} 小時開始；改成正數就是當日 00:00 往前`}
+            {draft.beforeHours >= 0
+              ? t('vehicleRunSchedule.settingsDialog.startPositiveHint', { hours: start.amount })
+              : t('vehicleRunSchedule.settingsDialog.startNegativeHint', { hours: start.amount })}
           </span>
         </div>
         <div className="flex flex-col gap-2">
-          結束時間
+          {t('vehicleRunSchedule.settingsDialog.endTimeLabel')}
           <span className="flex items-center gap-2">
-            <span className="w-14 text-text-primary">{end.prefix}</span>
+            <span className="w-16 text-text-primary">{end.prefix}</span>
             <InputNumber
-              ariaLabel="結束時間（小時）"
+              ariaLabel={t('vehicleRunSchedule.settingsDialog.endHoursAria')}
               min={HOURS_MIN}
               max={HOURS_MAX}
               value={draft.afterHours}
@@ -207,19 +191,27 @@ function SettingsDialog(props: { settings: RunScheduleSettings; onClose: () => v
               fluid={false}
               className="w-32"
             />
-            小時
+            {t('vehicleRunSchedule.settingsDialog.hoursUnit')}
           </span>
           <span className="text-body-xs text-text-quaternary">
-            {draft.afterHours >= 0 ? `到隔日 00:00 往後 ${end.amount} 小時結束；改成負數就是隔日 00:00 之前結束` : `到隔日 00:00 之前 ${end.amount} 小時結束；改成正數就是隔日 00:00 往後`}
+            {draft.afterHours >= 0
+              ? t('vehicleRunSchedule.settingsDialog.endPositiveHint', { hours: end.amount })
+              : t('vehicleRunSchedule.settingsDialog.endNegativeHint', { hours: end.amount })}
           </span>
         </div>
         <div className="rounded-lg bg-surface-secondary px-4 py-3 text-body-xs text-text-tertiary">
           {valid ? (
-            <>
-              例：{monthDay(example.today.getTime())} {draft.generateAt} 產出，涵蓋 {dateTime(example.start.getTime())} 到 {dateTime(example.end.getTime())}（共 {span} 小時）
-            </>
+            t('vehicleRunSchedule.settingsDialog.exampleSummary', {
+              today: monthDayOf(example.today),
+              time: draft.generateAt,
+              startDay: monthDayOf(example.start),
+              startTime: hourMinute(example.start),
+              endDay: monthDayOf(example.end),
+              endTime: hourMinute(example.end),
+              span: spanHours,
+            })
           ) : (
-            <span className="text-status-warning">班表至少要涵蓋 1 小時</span>
+            <span className="text-status-warning">{t('vehicleRunSchedule.settingsDialog.minSpanWarning')}</span>
           )}
         </div>
       </div>
@@ -228,34 +220,58 @@ function SettingsDialog(props: { settings: RunScheduleSettings; onClose: () => v
 }
 
 function CardDialog({ card, onClose }: { card: RunCard; onClose: () => void }) {
+  const { t, i18n } = useTranslation();
+  const badgeLabel = card.badge ? translateRunCardName(card.badge, t, i18n.language) : '';
   const rows: Array<[string, string]> = [
-    ['車輛', card.vehicle],
-    ['種類', card.rotationRole ? `${KIND_LABEL.rotation}（${ROLE_LABEL[card.rotationRole] ?? card.rotationRole}）` : KIND_LABEL[card.kind]],
-    ['區間', [card.from, card.to].filter(Boolean).join(' → ') || '—'],
-    ['計畫時間', `${dateTime(card.start)} – ${clock(card.end)}`],
+    [t('vehicleRunSchedule.cardDialog.vehicle'), card.vehicle],
     [
-      '產出時',
+      t('vehicleRunSchedule.cardDialog.kind'),
+      card.rotationRole
+        ? t('vehicleRunSchedule.cardDialog.kindWithRole', {
+            kind: t('vehicleRunSchedule.kinds.rotation'),
+            role: roleText(card.rotationRole, t),
+          })
+        : t(`vehicleRunSchedule.kinds.${card.kind}`),
+    ],
+    [t('vehicleRunSchedule.cardDialog.section'), [card.from, card.to].filter(Boolean).join(' → ') || '—'],
+    [t('vehicleRunSchedule.cardDialog.plannedTime'), `${dateTime(card.start)} – ${clock(card.end)}`],
+    [
+      t('vehicleRunSchedule.cardDialog.atPublish'),
       card.published
-        ? `${card.published.vehicle}｜${dateTime(card.published.start)} – ${clock(card.published.end)}`
-        : '產出後才加入',
+        ? t('vehicleRunSchedule.cardDialog.publishedFormat', {
+            vehicle: card.published.vehicle,
+            start: dateTime(card.published.start),
+            end: clock(card.published.end),
+          })
+        : t('vehicleRunSchedule.cardDialog.addedAfterPublish'),
     ],
-    ['狀態', STATE_LABEL[card.state]],
+    [t('vehicleRunSchedule.cardDialog.state'), t(`vehicleRunSchedule.states.${card.state}`)],
     [
-      '現場',
+      t('vehicleRunSchedule.cardDialog.fieldActual'),
       card.actual
-        ? `${card.actual.vehicle}｜開始 ${card.actual.started_at ? dateTime(card.actual.started_at) : '—'}｜結束 ${card.actual.ended_at ? dateTime(card.actual.ended_at) : '—'}`
-        : '尚未下單',
+        ? t('vehicleRunSchedule.cardDialog.actualFormat', {
+            vehicle: card.actual.vehicle,
+            start: card.actual.started_at ? dateTime(card.actual.started_at) : '—',
+            end: card.actual.ended_at ? dateTime(card.actual.ended_at) : '—',
+          })
+        : t('vehicleRunSchedule.cardDialog.notIssuedYet'),
     ],
-    ['所屬營運日', card.planDay],
-    ['訂單編號', card.actual?.order_id ?? card.id],
+    [t('vehicleRunSchedule.cardDialog.operatingDay'), card.planDay],
+    [t('vehicleRunSchedule.cardDialog.orderId'), card.actual?.order_id ?? card.id],
   ];
   return (
-    <Dialog title={`${card.tripCode}${card.badge ? `（${card.badge}）` : ''}`} onClose={onClose} widthClassName="w-[min(520px,96vw)]">
+    <Dialog
+      title={badgeLabel ? t('vehicleRunSchedule.cardDialog.titleWithBadge', { tripCode: card.tripCode, badge: badgeLabel }) : card.tripCode}
+      onClose={onClose}
+      widthClassName="w-[min(520px,96vw)]"
+    >
       <div className="flex flex-col gap-3 text-body-s">
-        {card.flag_labels.length ? (
+        {card.flags.length ? (
           <div className="flex flex-wrap gap-1.5">
             {card.flags.map((flag, index) => (
-              <Badge key={flag} tone={DEVIATIONS.has(flag) ? 'error' : 'warning'}>{card.flag_labels[index]}</Badge>
+              <Badge key={flag} tone={DEVIATIONS.has(flag) ? 'error' : 'warning'}>
+                {flagText(flag, card.flag_labels[index], t)}
+              </Badge>
             ))}
           </div>
         ) : null}
@@ -272,7 +288,6 @@ function CardDialog({ card, onClose }: { card: RunCard; onClose: () => void }) {
   );
 }
 
-/** 同一列重疊的卡（例如被取消的舊卡與新卡）分到不同的小列 */
 function laneOf(cards: readonly RunCard[]): { lanes: number; lane: Map<string, number> } {
   const ends: number[] = [];
   const lane = new Map<string, number>();
@@ -289,13 +304,14 @@ function laneOf(cards: readonly RunCard[]): { lanes: number; lane: Map<string, n
   return { lanes: Math.max(ends.length, 1), lane };
 }
 
-/** 卡上寫做什麼：載客寫車次，其他寫任務（待命、充電、機動、輪替回場…），不寫格位區的名稱 */
-function cardText(card: RunCard): string {
+function cardText(card: RunCard, t: TFunction, language: string): string {
   if (card.kind === 'passenger') return card.tripCode;
-  return card.label || card.badge || card.tripCode;
+  const raw = card.label || card.badge || '';
+  return raw ? translateRunCardName(raw, t, language) : card.tripCode;
 }
 
 function CardBlock(props: { card: RunCard; x: (at: number) => number; width: number; top: number; onOpen: (card: RunCard) => void }) {
+  const { t, i18n } = useTranslation();
   const { card } = props;
   const left = Math.max(0, props.x(card.start));
   const right = Math.min(props.width, props.x(card.end));
@@ -303,17 +319,21 @@ function CardBlock(props: { card: RunCard; x: (at: number) => number; width: num
   const deviation = hasDeviation(card);
   const change = hasChange(card);
   const removed = card.flags.includes('removed');
+  const displayLabel = translateRunCardName(card.label, t, i18n.language);
+  const displayBadge = card.badge ? translateRunCardName(card.badge, t, i18n.language) : '';
+  const localizedFlags = card.flags.map((flag, idx) => flagText(flag, card.flag_labels[idx], t));
   const title = [
-    `${card.vehicle} ${card.tripCode}\u3000${card.label}${card.kind === 'maintenance' && card.badge ? `（${card.badge}區）` : ''}`,
-    `${span(card)}\u3000${[card.from, card.to].filter(Boolean).join(' → ')}`,
-    card.rotationRole ? `輪替：${ROLE_LABEL[card.rotationRole] ?? card.rotationRole}` : KIND_LABEL[card.kind],
-    STATE_LABEL[card.state],
-    card.flag_labels.length ? `異狀：${card.flag_labels.join('、')}` : '',
+    `${card.vehicle} ${card.tripCode}  ${displayLabel}${card.kind === 'maintenance' && displayBadge ? t('vehicleRunSchedule.gantt.tooltipZoneSuffix', { badge: displayBadge }) : ''}`,
+    `${span(card)}  ${[card.from, card.to].filter(Boolean).join(' → ')}`,
+    card.rotationRole
+      ? t('vehicleRunSchedule.gantt.tooltipRotation', { role: roleText(card.rotationRole, t) })
+      : t(`vehicleRunSchedule.kinds.${card.kind}`),
+    t(`vehicleRunSchedule.states.${card.state}`),
+    localizedFlags.length ? t('vehicleRunSchedule.gantt.tooltipFlags', { flags: localizedFlags.join(t('common.listSeparator')) }) : '',
   ]
     .filter(Boolean)
     .join('\n');
   return (
-    // 時間軸上的卡片只有 28 高，比按鈕元件矮：保留自製可點區塊，顏色只用 token
     <button
       type="button"
       title={title}
@@ -329,14 +349,15 @@ function CardBlock(props: { card: RunCard; x: (at: number) => number; width: num
       style={{ left, width: cardWidth, top: props.top, height: LANE_HEIGHT - 8 }}
     >
       {cardWidth > 14 ? <span className={`size-1.5 shrink-0 rounded-full ${STATE_DOT[card.state]}`} aria-hidden /> : null}
-      {cardWidth > 48 ? <span className="truncate text-caption-1">{cardText(card)}</span> : null}
+      {cardWidth > 48 ? <span className="truncate text-caption-1">{cardText(card, t, i18n.language)}</span> : null}
       {cardWidth > 120 ? <span className="shrink-0 text-caption-2 tabular-nums text-text-tertiary">{span(card)}</span> : null}
       {deviation && cardWidth > 30 ? <AlertTriangle className="ml-auto size-3 shrink-0 text-status-error-emphasis" aria-hidden /> : null}
     </button>
   );
 }
 
-function Gantt(props: { view: ScheduleView; onOpen: (card: RunCard) => void }) {
+function Gantt(props: { view: ScheduleView; online: VehicleOnlineMap | null; onOpen: (card: RunCard) => void }) {
+  const { t } = useTranslation();
   const { view } = props;
   const [zoom, setZoom] = useState(loadZoom);
   const [viewport, setViewport] = useState(0);
@@ -346,7 +367,6 @@ function Gantt(props: { view: ScheduleView; onOpen: (card: RunCard) => void }) {
   const start = schedule.window_start;
   const end = schedule.window_end;
   const hours = Math.ceil((end - start) / HOUR_MS);
-  // 縮放上下限：整段剛好塞滿畫面 ～ 畫面裡至少看得到 ZOOM_MIN_VISIBLE_HOURS 小時
   const minZoom = viewport > 0 ? viewport / hours : ZOOM_MIN;
   const maxZoom = Math.max(minZoom, viewport > 0 ? viewport / ZOOM_MIN_VISIBLE_HOURS : ZOOM_MAX);
   const hourWidth = Math.max(minZoom, Math.min(maxZoom, zoom));
@@ -364,17 +384,12 @@ function Gantt(props: { view: ScheduleView; onOpen: (card: RunCard) => void }) {
   const vehicles = view.vehicles;
   const nowX = view.now >= start && view.now <= end ? x(view.now) : null;
 
-  // 第一次打開時捲到現在時刻附近
   useEffect(() => {
     if (!scrollRef.current || scrolledFor.current === schedule.id) return;
     scrolledFor.current = schedule.id;
     if (nowX != null) scrollRef.current.scrollLeft = Math.max(0, nowX - hourWidth * 2);
   }, [schedule.id, nowX, hourWidth]);
 
-  /*
-   * 縮放：觸控板雙指捏合（瀏覽器送 ctrlKey 的 wheel）、⌘／Ctrl＋滾輪，或在時間軸刻度上直接滾動。
-   * 以游標所在的時刻為中心縮放；其他情況的滾輪照常捲動。
-   */
   useLayoutEffect(() => {
     const element = scrollRef.current;
     if (!element) return;
@@ -398,7 +413,6 @@ function Gantt(props: { view: ScheduleView; onOpen: (card: RunCard) => void }) {
       const next = Math.max(low, Math.min(high, current * Math.exp(-delta * 0.01)));
       if (next === current) return;
       const pointer = Math.max(0, event.clientX - element.getBoundingClientRect().left - ROW_LABEL_WIDTH);
-      // 同一個畫面更新前可能連來好幾個事件：用還沒套上的捲動位置接著算
       const hoursAtPointer = ((pendingScroll.current ?? element.scrollLeft) + pointer) / current;
       pendingScroll.current = hoursAtPointer * next - pointer;
       zoomRef.current = { ...zoomRef.current, hourWidth: next };
@@ -420,15 +434,14 @@ function Gantt(props: { view: ScheduleView; onOpen: (card: RunCard) => void }) {
 
   return (
     <div ref={scrollRef} className="min-h-0 flex-1 overflow-auto rounded-lg border border-border-quaternary bg-surface-primary">
-      {/* 最後一格刻度字會超出右邊：裁掉，免得縮到最小時還能往右多捲一小段（clip 不影響 sticky） */}
       <div className="relative overflow-x-clip" style={{ width: width + ROW_LABEL_WIDTH }}>
         <div className="sticky top-0 z-20 flex border-b border-border-quaternary bg-surface-primary">
           <div className="sticky left-0 z-30 shrink-0 border-r border-border-quaternary bg-surface-primary px-3 py-2 text-caption-1 text-text-quaternary" style={{ width: ROW_LABEL_WIDTH }}>
-            車輛
+            {t('vehicleRunSchedule.gantt.vehicleHeader')}
           </div>
-          <div ref={axisRef} className="relative h-10 cursor-ew-resize" style={{ width }} title="在刻度上滾動可縮放">
+          <div ref={axisRef} className="relative h-10 cursor-ew-resize" style={{ width }} title={t('vehicleRunSchedule.gantt.axisZoomTitle')}>
             {ticks.map((tick, index) => {
-              const midnight = new Date(tick).getHours() === 0;
+              const midnight = wallClock(tick).getHours() === 0;
               if (index % step !== 0 && !midnight) return null;
               return (
                 <div key={tick} className="absolute top-0 h-full" style={{ left: x(tick) }}>
@@ -455,9 +468,12 @@ function Gantt(props: { view: ScheduleView; onOpen: (card: RunCard) => void }) {
                 className="sticky left-0 z-10 flex shrink-0 border-r border-border-quaternary bg-surface-primary"
                 style={{ width: ROW_LABEL_WIDTH }}
               >
-                <div className="flex shrink-0 items-center gap-1.5 px-3 text-body-s-bold text-text-primary" style={{ width: VEHICLE_LABEL_WIDTH }}>
-                  {code}
-                  {issues ? <AlertTriangle className="size-3.5 text-status-error-emphasis" aria-label="有執行偏差" /> : null}
+                <div className="flex shrink-0 flex-col justify-center gap-0.5 px-3" style={{ width: VEHICLE_LABEL_WIDTH }}>
+                  <div className="flex items-center gap-1.5 text-body-s-bold text-text-primary">
+                    {code}
+                    {issues ? <AlertTriangle className="size-3.5 text-status-error-emphasis" aria-label={t('vehicleRunSchedule.gantt.hasDeviationAria')} /> : null}
+                  </div>
+                  {props.online?.get(code) === false ? <span className="text-caption-1 text-status-warning-emphasis">{t('common.commLost')}</span> : null}
                 </div>
                 <div className="flex flex-col" style={{ width: LANE_LABEL_WIDTH }}>
                   {lanes.map((laneRow) => (
@@ -466,7 +482,7 @@ function Gantt(props: { view: ScheduleView; onOpen: (card: RunCard) => void }) {
                       className="flex items-center border-b border-border-quaternary px-2 text-caption-1 text-text-tertiary last:border-b-0"
                       style={{ height: laneRow.height }}
                     >
-                      {LANE_LABEL[laneRow.id]}
+                      {t(`vehicleRunSchedule.lanes.${laneRow.id}`)}
                     </div>
                   ))}
                 </div>
@@ -475,7 +491,7 @@ function Gantt(props: { view: ScheduleView; onOpen: (card: RunCard) => void }) {
                 {lanes.map((laneRow) => (
                   <div key={laneRow.id} className="relative border-b border-border-quaternary last:border-b-0" style={{ width, height: laneRow.height }}>
                     {ticks.map((tick) =>
-                      new Date(tick).getHours() === 0 ? (
+                      wallClock(tick).getHours() === 0 ? (
                         <div key={tick} className="absolute top-0 h-full border-l border-border-tertiary" style={{ left: x(tick) }} />
                       ) : null,
                     )}
@@ -495,73 +511,77 @@ function Gantt(props: { view: ScheduleView; onOpen: (card: RunCard) => void }) {
 }
 
 function Legend() {
+  const { t } = useTranslation();
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-body-xs text-text-tertiary">
-      {(Object.keys(KIND_LABEL) as CardKind[]).map((kind) => (
+      {CARD_KINDS.map((kind) => (
         <span key={kind} className="inline-flex items-center gap-1.5">
           <span className={`h-3 w-5 rounded border ${KIND_STYLE[kind]}`} aria-hidden />
-          {KIND_LABEL[kind]}
+          {t(`vehicleRunSchedule.kinds.${kind}`)}
         </span>
       ))}
       <span className="inline-flex items-center gap-1.5">
         <span className="h-3 w-5 rounded border border-dashed border-status-warning" aria-hidden />
-        計畫變更
+        {t('vehicleRunSchedule.legend.planChange')}
       </span>
       <span className="inline-flex items-center gap-1.5">
         <span className="h-3 w-5 rounded ring-2 ring-status-error" aria-hidden />
-        執行偏差（要通知）
+        {t('vehicleRunSchedule.legend.deviationNotify')}
       </span>
       <span className="inline-flex items-center gap-1.5">
         <span className="h-3 w-px bg-status-error" aria-hidden />
-        現在
+        {t('vehicleRunSchedule.legend.now')}
       </span>
     </div>
   );
 }
 
 function LogsTab({ logs, kind, onKind }: { logs: LogEntry[]; kind: LogKind | 'all'; onKind: (kind: LogKind | 'all') => void }) {
+  const { t, i18n } = useTranslation();
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
       <SegmentedControl
         className="w-fit"
-        label="紀錄種類"
+        label={t('vehicleRunSchedule.logsTab.filterLabel')}
         value={kind}
         onChange={onKind}
         options={[
-          { id: 'all', label: '全部' },
-          ...(Object.keys(LOG_KIND) as LogKind[]).map((id) => ({ id, label: LOG_KIND[id].label })),
+          { id: 'all', label: t('vehicleRunSchedule.logKinds.all') },
+          ...LOG_KINDS.map((id) => ({ id, label: t(`vehicleRunSchedule.logKinds.${id}`) })),
         ]}
       />
       <div className="min-h-0 flex-1 overflow-auto rounded-lg border border-border-quaternary bg-surface-primary">
         <table className="w-full text-body-s">
           <thead className="sticky top-0 bg-surface-primary text-left text-caption-1 text-text-quaternary">
             <tr className="border-b border-border-quaternary">
-              <th className="py-2 pl-4 pr-3 font-normal">時間</th>
-              <th className="py-2 pr-3 font-normal">種類</th>
-              <th className="py-2 pr-3 font-normal">內容</th>
-              <th className="py-2 pr-3 font-normal">班表</th>
-              <th className="py-2 pr-3 font-normal">操作者</th>
-              <th className="py-2 pr-4 font-normal">通知</th>
+              <th className="py-2 pl-4 pr-3 font-normal">{t('vehicleRunSchedule.logsTab.colTime')}</th>
+              <th className="py-2 pr-3 font-normal">{t('vehicleRunSchedule.logsTab.colKind')}</th>
+              <th className="py-2 pr-3 font-normal">{t('vehicleRunSchedule.logsTab.colContent')}</th>
+              <th className="py-2 pr-3 font-normal">{t('vehicleRunSchedule.logsTab.colSchedule')}</th>
+              <th className="py-2 pr-3 font-normal">{t('vehicleRunSchedule.logsTab.colActor')}</th>
+              <th className="py-2 pr-4 font-normal">{t('vehicleRunSchedule.logsTab.colNotify')}</th>
             </tr>
           </thead>
           <tbody>
             {logs.length === 0 ? (
               <tr>
-                <td colSpan={6} className="py-10 text-center text-text-quaternary">尚無紀錄</td>
+                <td colSpan={6} className="py-10 text-center text-text-quaternary">{t('vehicleRunSchedule.logsTab.empty')}</td>
               </tr>
             ) : null}
             {logs.map((log) => (
               <tr key={log.id} className="border-b border-border-quaternary last:border-b-0">
                 <td className="whitespace-nowrap py-2 pl-4 pr-3 tabular-nums text-text-secondary">{dateTime(log.at)}</td>
                 <td className="py-2 pr-3">
-                  <Badge tone={LOG_KIND[log.kind].tone}>{LOG_KIND[log.kind].label}</Badge>
+                  <Badge tone={LOG_TONE[log.kind]}>{t(`vehicleRunSchedule.logKinds.${log.kind}`)}</Badge>
                 </td>
-                <td className="py-2 pr-3 text-text-primary">{log.title}</td>
+                <td className="py-2 pr-3 text-text-primary">{translateRunLogTitle(log, t, i18n.language)}</td>
                 <td className="whitespace-nowrap py-2 pr-3 tabular-nums text-text-tertiary">{log.operating_day ?? '—'}</td>
-                <td className="whitespace-nowrap py-2 pr-3 text-text-tertiary">{log.actor ?? '系統'}</td>
+                <td className="whitespace-nowrap py-2 pr-3 text-text-tertiary">{translateRunLogActor(log.actor, t, i18n.language)}</td>
                 <td className="whitespace-nowrap py-2 pr-4 text-body-xs">
                   {log.notify ? (
-                    <span className={log.notified_at ? 'text-text-quaternary' : 'text-status-warning'}>{log.notified_at ? '已通知' : '待通知'}</span>
+                    <span className={log.notified_at ? 'text-text-quaternary' : 'text-status-warning'}>
+                      {log.notified_at ? t('vehicleRunSchedule.logsTab.notified') : t('vehicleRunSchedule.logsTab.pendingNotify')}
+                    </span>
                   ) : (
                     <span className="text-text-quaternary">—</span>
                   )}
@@ -575,13 +595,14 @@ function LogsTab({ logs, kind, onKind }: { logs: LogEntry[]; kind: LogKind | 'al
   );
 }
 
-
 export function VehicleRunSchedulePage() {
+  const { t } = useTranslation();
   const [view, setView] = useState<ScheduleView | null>(null);
   const [versions, setVersions] = useState<ScheduleVersion[]>([]);
   const [logs, setLogs] = useState<LogEntry[]>([]);
   const [selected, setSelected] = useState<string>('');
   const [tab, setTab] = useState<Tab>('schedule');
+  const online = useVehicleOnline();
   const [logKind, setLogKind] = useState<LogKind | 'all'>('all');
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [openCard, setOpenCard] = useState<RunCard | null>(null);
@@ -601,33 +622,40 @@ export function VehicleRunSchedulePage() {
   }, [selected, logKind]);
 
   useEffect(() => {
-    const refresh = () => void load().catch((reason: unknown) => setError(reason instanceof Error ? reason.message : '讀取失敗'));
+    const refresh = () => void load().catch((reason: unknown) => setError(reason instanceof Error ? reason.message : t('vehicleRunSchedule.loadFailed')));
     refresh();
     const timer = setInterval(refresh, POLL_MS);
     return () => clearInterval(timer);
-  }, [load]);
+  }, [load, t]);
 
   const run = (action: () => Promise<unknown>) => {
     setBusy(true);
     setError(null);
     void action()
       .then(load)
-      .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : '操作失敗'))
+      .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : t('vehicleRunSchedule.actionFailed')))
       .finally(() => setBusy(false));
   };
 
   if (!view) {
-    return <div className="flex flex-1 items-center justify-center text-body-s text-text-quaternary">{error ?? '載入中'}</div>;
+    return <div className="flex flex-1 items-center justify-center text-body-s text-text-quaternary">{error ?? t('vehicleRunSchedule.loading')}</div>;
   }
 
   const schedule = view.schedule;
   const deviationsCount = view.counts?.deviations ?? 0;
   const unsent = logs.filter((log) => log.notify && !log.notified_at).length;
   const versionOptions = [
-    { value: '', label: '此刻在用的班表' },
+    {
+      value: '',
+      label: schedule || versions.length ? t('vehicleRunSchedule.header.currentInUse') : t('vehicleRunSchedule.header.noneGenerated'),
+    },
     ...versions.map((version) => ({
       value: version.id,
-      label: `${version.operating_day.slice(5).replace('-', '/')} 班表｜${version.trigger === 'auto' ? '自動' : '立刻產生'} ${dateTime(version.generated_at)}`,
+      label: t('vehicleRunSchedule.header.versionItem', {
+        day: version.operating_day.slice(5).replace('-', '/'),
+        trigger: version.trigger === 'auto' ? t('vehicleRunSchedule.header.triggerAuto') : t('vehicleRunSchedule.header.triggerManual'),
+        time: dateTime(version.generated_at),
+      }),
     })),
   ];
 
@@ -635,24 +663,37 @@ export function VehicleRunSchedulePage() {
     <div className="flex min-h-0 flex-1 flex-col text-text-primary">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border-quaternary px-6">
         <Tabs
-          label="車輛運行班表"
+          label={t('vehicleRunSchedule.tabsLabel')}
           value={tab}
           onChange={setTab}
           items={[
-            { id: 'schedule', label: '運行班表', badge: deviationsCount || undefined },
-            { id: 'logs', label: '更新紀錄', badge: unsent || undefined },
+            { id: 'schedule', label: t('vehicleRunSchedule.tabSchedule'), badge: deviationsCount || undefined },
+            { id: 'logs', label: t('vehicleRunSchedule.tabLogs'), badge: unsent || undefined },
           ]}
         />
         <span className="ml-auto inline-flex items-center gap-2 text-body-s-bold text-text-primary">
           <CalendarClock className="size-4 text-text-theme" aria-hidden />
-          每天 {view.settings.generateAt} 更新
+          {t('vehicleRunSchedule.header.dailyUpdateAt', { time: view.settings.generateAt })}
         </span>
-        <span className="text-body-xs text-text-tertiary">{describeRange(view.settings)}｜下次更新 {dateTime(view.next_generate_at)}</span>
+        <span className="text-body-xs text-text-tertiary">
+          {t('vehicleRunSchedule.header.nextUpdate', {
+            range: describeRange(view.settings, t),
+            next: dateTime(view.next_generate_at),
+          })}
+        </span>
         <span className="flex items-center gap-2 py-1">
           <Button hierarchy="superior" variant="tonal" disabled={busy} onPress={() => run(async () => { await generateNow(); setSelected(''); })} leadingIcon={<RefreshCw />}>
-            立刻產生
+            {t('vehicleRunSchedule.header.generateNow')}
           </Button>
-          <IconButton size="small" hierarchy="subordinate" variant="tonal" onPress={() => setSettingsOpen(true)} title="班表設定" label="班表設定" icon={<Settings />} />
+          <IconButton
+            size="small"
+            hierarchy="subordinate"
+            variant="tonal"
+            onPress={() => setSettingsOpen(true)}
+            title={t('vehicleRunSchedule.header.settingsTitle')}
+            label={t('vehicleRunSchedule.header.settingsTitle')}
+            icon={<Settings />}
+          />
         </span>
       </div>
       {error ? (
@@ -664,22 +705,28 @@ export function VehicleRunSchedulePage() {
             <div className="flex flex-wrap items-center gap-3">
               <SiteSelect
                 size="sm"
-                aria-label="班表版本"
+                aria-label={t('vehicleRunSchedule.header.versionAria')}
                 value={selected}
                 onChange={(event) => setSelected(event.target.value)}
                 options={versionOptions}
                 panelWidth={340}
                 className="w-80"
               />
-              <span className="ml-auto text-body-xs text-text-quaternary">縮放：雙指捏合、⌘／Ctrl＋滾輪，或在時間刻度上滾動</span>
+              <span className="ml-auto text-body-xs text-text-quaternary">{t('vehicleRunSchedule.header.zoomHint')}</span>
             </div>
             <Legend />
-            {schedule ? (
-              <Gantt view={view} onOpen={setOpenCard} />
+            <VehicleCommBanner online={online} />
+            {schedule && view.cards.length === 0 ? (
+              <div className="flex flex-1 flex-col items-center justify-center gap-2 rounded-lg border border-border-quaternary text-body-s text-text-quaternary">
+                {t('vehicleRunSchedule.emptyNoTrips.title')}
+                <span className="text-body-xs">{t('vehicleRunSchedule.emptyNoTrips.hint')}</span>
+              </div>
+            ) : schedule ? (
+              <Gantt view={view} online={online} onOpen={setOpenCard} />
             ) : (
               <div className="flex flex-1 flex-col items-center justify-center gap-2 rounded-lg border border-border-quaternary text-body-s text-text-quaternary">
-                還沒有產出過班表
-                <span className="text-body-xs">每天 {view.settings.generateAt} 會自動產出，也可以按「立刻產生」</span>
+                {t('vehicleRunSchedule.emptyNotGenerated.title')}
+                <span className="text-body-xs">{t('vehicleRunSchedule.emptyNotGenerated.hint', { time: view.settings.generateAt })}</span>
               </div>
             )}
           </>

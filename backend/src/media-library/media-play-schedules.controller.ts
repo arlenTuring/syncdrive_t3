@@ -1,5 +1,6 @@
-import { AuditAction } from '../audit/audit-action.decorator';
+import { AuditAction, rememberAuditName } from '../audit/audit-action.decorator';
 import { Body, Controller, Delete, Get, Param, Post, Put, Query, Req } from '@nestjs/common';
+import type { Request } from 'express';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { RequirePermission, type AuthenticatedRequest } from '../access-control/access.guard';
 import { MediaPlaySchedulesService, type ScheduleInput } from './media-play-schedules.service';
@@ -72,7 +73,8 @@ export class MediaPlaySchedulesController {
   @AuditAction('MEDIA_SCHEDULE_DELETE')
   @Delete(':id')
   @RequirePermission('media.schedule.delete')
-  remove(@Param('id') id: string, @Query('expected_version') expectedVersion?: string) {
+  async remove(@Param('id') id: string, @Req() request: Request, @Query('expected_version') expectedVersion?: string) {
+    await rememberAuditName(request, () => this.schedules.get(id));
     return this.schedules.remove(id, expectedVersion);
   }
 }

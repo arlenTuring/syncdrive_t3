@@ -1,4 +1,15 @@
+import i18n from '../../i18n';
+import { enMediaVideo } from '../../i18n/locales/sections/mediaVideo.en';
+import { zhMediaVideo } from '../../i18n/locales/sections/mediaVideo.zh';
 import { resolveBrowserApiBaseUrl } from '../../lib/browserApiBase';
+
+export function ensureMediaVideoLocales() {
+  if (!i18n.exists('mediaContent.createMedia')) {
+    i18n.addResourceBundle('zh-TW', 'translation', zhMediaVideo, true, false);
+    i18n.addResourceBundle('en-US', 'translation', enMediaVideo, true, false);
+  }
+}
+ensureMediaVideoLocales();
 
 export type MediaType = 'audio' | 'text' | 'image' | 'video';
 export type MediaItem = {
@@ -13,7 +24,7 @@ const base = () => `${resolveBrowserApiBaseUrl()}/syncdrive-api/media-library`;
 async function json<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, init);
   const body = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(Array.isArray(body.message) ? body.message.join('、') : body.message || `HTTP ${response.status}`);
+  if (!response.ok) throw new Error(Array.isArray(body.message) ? body.message.join(i18n.t('common.listSeparator')) : body.message || `HTTP ${response.status}`);
   return body as T;
 }
 export function listMedia(query: { keyword: string; page: number; sortBy: string; direction: string }) {
@@ -38,11 +49,11 @@ export function saveMedia(args: { id?: string; name: string; description: string
     const csrf = document.cookie.split('; ').find((part) => part.startsWith('syncdrive_csrf='))?.split('=').slice(1).join('=');
     if (csrf) xhr.setRequestHeader('x-csrf-token', decodeURIComponent(csrf));
     xhr.upload.onprogress = (event) => event.lengthComputable && args.onProgress(Math.round(event.loaded / event.total * 100));
-    xhr.onerror = () => reject(new Error('網路失敗，請稍後重試'));
+    xhr.onerror = () => reject(new Error(i18n.t('mediaContent.networkError')));
     xhr.onload = () => {
       const body = (() => { try { return JSON.parse(xhr.responseText); } catch { return {}; } })();
       if (xhr.status >= 200 && xhr.status < 300) { args.onProgress(100); window.dispatchEvent(new Event('media-library:changed')); resolve(body); }
-      else reject(new Error(Array.isArray(body.message) ? body.message.join('、') : body.message || `上傳失敗（${xhr.status}）`));
+      else reject(new Error(Array.isArray(body.message) ? body.message.join(i18n.t('common.listSeparator')) : body.message || i18n.t('mediaContent.uploadFailedStatus', { status: xhr.status })));
     };
     xhr.send(form);
   });

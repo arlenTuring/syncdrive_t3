@@ -1,4 +1,5 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { NotificationService } from '../notification/notification.service';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import { CommandLog } from '../database/entities/command-log.entity';
@@ -42,6 +43,7 @@ export class MqttService {
     private readonly redisService: RedisService,
     private readonly mapService: MapService,
     private readonly dataSource: DataSource,
+    @Optional() private readonly notifications?: NotificationService,
   ) {}
 
   pauseLiveInputs(vehicleCodes: string[]): void {
@@ -423,6 +425,10 @@ export class MqttService {
     if (command) {
       command.isAcked = true;
       command.ackedAt = timestamp || (new Date().getTime()).toString();
+      const status = typeof payload.status === 'string' ? payload.status.trim().toUpperCase().slice(0, 16) : '';
+      command.ackStatus = status || null;
+      const reason = payload.reason ?? payload.error ?? payload.message;
+      command.ackReason = reason == null ? null : String(reason).slice(0, 500);
       await this.commandLogRepository.save(command);
     } else {
       this.logger.warn(`[Command Acked] Received ack for unknown command ${command_id} from ${vehicleCode}`);
@@ -446,7 +452,7 @@ export class MqttService {
     }
 
     // 3. 驗證 event_code 是否在規格書定義的白名單內（閉鎖式管理）
-    const validEventCodes = (Object.values(EventCode) as string[]).filter((code) => code !== EventCode.TRIP_DELAYED && code !== EventCode.SYSTEM_BACKUP_FAILED);
+    const validEventCodes = (Object.values(EventCode) as string[]).filter((code) => code !== EventCode.TRIP_DELAYED && code !== EventCode.SYSTEM_BACKUP_FAILED && code !== EventCode.VEHICLE_COMM_LOST);
     if (!validEventCodes.includes(event_code)) {
       this.logger.warn(`[Event Report] Unknown event_code: '${event_code}' from ${vehicleCode}, discarding.`);
       return null;
@@ -476,7 +482,7 @@ export class MqttService {
         `[Event Report] ${vehicleCode} 重複使用 event_id ${event_id}（timestamp 不同，可能是車端重啟後流水號從頭算），當成不同事件保存`,
       );
     }
-    const displayMessage = this.resolveEventDisplayMessage(event_code, detail);
+    const displayMessage = this.resolveEventDisplayMessage(event_code, detail, payload.params);
     const occurredValid = typeof timestamp === 'number' && Number.isFinite(timestamp) && timestamp > 0;
     const insertedId = await this.insertSecurityEvent({
       eventId: event_id,
@@ -505,6 +511,14 @@ export class MqttService {
     // 結案由車端用 REST 回報 FAULTED（不由中心端代替車端結案）
     if (severity === 'CRITICAL') {
       await this.orderService.markVehicleFaultOnActiveOrder(vehicleCode, event_code);
+      await this.notifications?.publishSafe({
+        level: 'ERROR',
+        title: `${vehicleCode} 故障：${event_code}`,
+        message: `${vehicleCode} 回報嚴重事件 ${event_id}（${event_code}）${detail ? `：${String(detail).slice(0, 200)}` : ''}。詳見即時事件清單。`,
+        source: 'vehicle-event',
+        payload: { vehicle_code: vehicleCode, event_id, event_code, severity, db_id: insertedId },
+        dedupeKey: `evt:${insertedId}`,
+      });
     }
     return { id: insertedId, eventId: event_id, eventCode: event_code, severity, vehicleCode };
   }
@@ -534,7 +548,7 @@ export class MqttService {
     }
   }
 
-  private resolveEventDisplayMessage(eventCode: string, detail?: string): string | null {
+  private resolveEventDisplayMessage(eventCode: string, detail?: string, params?: unknown): string | null {
     const messages: Record<string, string> = {
       PATH_BLOCKED: '路徑受阻，車輛已執行安全停車',
       UNSCHEDULED_DOOR_OPEN: '行駛中偵測到車門異常開啟',
@@ -542,7 +556,11 @@ export class MqttService {
       DIRECTION_VIOLATION: '行向偏離或逆向行駛',
       INTERLOCK_REQ: '請求路口路權鎖定',
       SYSTEM_HEALTH_DEGRADED: '車載系統健康度下降',
+      VEHICLE_COMM_LOST: '車輛通訊中斷：一段時間沒有收到心跳',
     };
+    // 路口路權：同一個事件代碼，鎖定與解除要分開寫（BUG-026）
+    const action = params && typeof params === 'object' ? String((params as Record<string, unknown>).action ?? '').toUpperCase() : '';
+    if (eventCode === 'INTERLOCK_REQ' && action === 'UNLOCK') return '解除路口路權鎖定';
     if (eventCode === 'PATH_BLOCKED' && detail?.includes('Emergency stop')) {
       return '緊急停車指令：路徑受阻，車輛已安全停車';
     }
@@ -589,6 +607,42 @@ export class MqttService {
       return id;
     } catch (err) {
       this.logger.debug(`[Health Degraded] persist skipped for ${vehicleCode}: ${(err as Error)?.message}`);
+      return null;
+    }
+  }
+
+  /**
+   * 車輛通訊中斷（BUG-077）：失聯巡檢判定在線→失聯時記一筆。原本只有載具即時清單看得到離線，
+   * MQTT broker 停了 3 分鐘，事件中心、運行班表等都沒有任何提示。
+   */
+  async recordCommLostEvent(vehicleCode: string, lastReceivedAt: number | null, now = Date.now()): Promise<string | null> {
+    const dateStr = new Date(now).toISOString().slice(0, 10).replace(/-/g, '');
+    const eventId = `EVT-${dateStr}-${String(now % 10000).padStart(4, '0')}`;
+    const silentSeconds = lastReceivedAt ? Math.round((now - lastReceivedAt) / 1000) : null;
+    try {
+      const id = await this.insertSecurityEvent({
+        eventId,
+        dedupKey: securityEventDedupKey(vehicleCode, eventId, now),
+        receivedAt: String(now),
+        vehicleCode,
+        sourceType: 'VEHICLE',
+        sourceId: vehicleCode,
+        sourceNameSnapshot: await this.vehicleNameSnapshot(vehicleCode),
+        origin: 'CENTER',
+        occurredAtValid: true,
+        eventCode: EventCode.VEHICLE_COMM_LOST,
+        severity: Severity.WARNING,
+        detail: silentSeconds == null ? 'No heartbeat received' : `No heartbeat for ${silentSeconds}s`,
+        displayMessage: silentSeconds == null
+          ? '車輛通訊中斷：沒有收到心跳'
+          : `車輛通訊中斷：${silentSeconds} 秒沒有收到心跳`,
+        params: { last_received_at: lastReceivedAt },
+        createdAt: String(now),
+      });
+      if (id) this.datasourceInvalidation.emitEventCenter();
+      return id;
+    } catch (err) {
+      this.logger.warn(`[Comm Lost] ${vehicleCode} 事件沒有寫入：${(err as Error)?.message}`);
       return null;
     }
   }

@@ -1,8 +1,9 @@
 import { SiteSelect } from '../../components/SiteSelect';
 import { ChevronRight, Search, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import type { ReplayCursor } from "./cursor";
-import { CATEGORY_LABEL } from "./fieldLabels";
+import { categoryLabel } from "./fieldLabels";
 import type { HiddenVehicle, ReplayState } from "./replayState";
 import { formatClockMs, formatDateTime } from "./time";
 import {
@@ -37,7 +38,7 @@ export function VehicleDataPanel({
   onSelect,
   onClose,
   loadRelated,
-  timelineLabel = "回放時間",
+  timelineLabel,
 }: {
   vehicleCode: string;
   /**
@@ -58,14 +59,21 @@ export function VehicleDataPanel({
   loadRelated?: (vehicle: string, to: number, signal: AbortSignal) => Promise<RelatedRecords>;
   timelineLabel?: string;
 }) {
+  const { t, i18n } = useTranslation();
+  const effectiveTimelineLabel = timelineLabel ?? t("replayCore.panel.defaultTimelineLabel");
   const [query, setQuery] = useState("");
   const cursorT = cursor?.t ?? null;
   const hiddenReason = hidden.find((item) => item.code === vehicleCode)?.reason ?? null;
   const statuses = useMemo(
     () => streamStatuses(state, vehicleCode, cursorT, staleAfterMs, { healthKeepaliveMs, hiddenReason }),
-    [cursorT, healthKeepaliveMs, hiddenReason, staleAfterMs, state, vehicleCode],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- recompute labels on locale switch
+    [cursorT, healthKeepaliveMs, hiddenReason, i18n.language, staleAfterMs, state, vehicleCode],
   );
-  const sections = useMemo(() => buildPanelSections(state, vehicleCode), [state, vehicleCode]);
+  const sections = useMemo(
+    () => buildPanelSections(state, vehicleCode),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- recompute field/enum labels on locale switch
+    [i18n.language, state, vehicleCode],
+  );
   const filtered = useMemo(
     () => sections.map((section) => ({ ...section, nodes: filterNodes(section.nodes, query) })),
     [query, sections],
@@ -78,12 +86,12 @@ export function VehicleDataPanel({
   const searching = query.trim() !== "";
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col text-body-s" aria-label={`${vehicleCode} 車輛資料`}>
+    <div className="flex min-h-0 flex-1 flex-col text-body-s" aria-label={t("replayCore.panel.ariaLabel", { code: vehicleCode })}>
       <div className="flex items-center gap-2 border-b border-border-quaternary px-3 py-2">
         {onSelect && !investigated ? (
           <>
             <label className="sr-only" htmlFor="replay-vehicle-select">
-              選取車輛
+              {t("replayCore.panel.selectVehicle")}
             </label>
             <SiteSelect
               id="replay-vehicle-select"
@@ -95,14 +103,14 @@ export function VehicleDataPanel({
               {options.map((code) => (
                 <option key={code} value={code}>
                   {code}
-                  {hidden.some((item) => item.code === code) ? "（地圖未顯示）" : ""}
+                  {hidden.some((item) => item.code === code) ? t("replayCore.panel.hiddenOnMapSuffix") : ""}
                 </option>
               ))}
             </SiteSelect>
           </>
         ) : (
           <p className="min-w-0 flex-1 truncate" data-testid="investigated-vehicle">
-            <span className="text-text-tertiary">調查載具：</span>
+            <span className="text-text-tertiary">{t("replayCore.panel.investigatedPrefix")}</span>
             <span className="text-text-primary">{investigated?.displayName ?? vehicleCode}</span>
             {investigated && investigated.displayName !== investigated.vehicleCode ? (
               <span className="ml-1.5 font-mono text-body-xs text-text-quaternary">{investigated.vehicleCode}</span>
@@ -110,7 +118,7 @@ export function VehicleDataPanel({
           </p>
         )}
         {onClose ? (
-          <IconButton label="關閉車輛資料" size="small" hierarchy="subordinate" variant="standard" icon={<X />} onPress={onClose} />
+          <IconButton label={t("replayCore.panel.closeAria")} size="small" hierarchy="subordinate" variant="standard" icon={<X />} onPress={onClose} />
         ) : null}
       </div>
       <div className="relative border-b border-border-quaternary px-3 py-2">
@@ -119,13 +127,13 @@ export function VehicleDataPanel({
           type="search"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          placeholder="搜尋欄位名稱、原始路徑或值"
-          aria-label="搜尋欄位"
+          placeholder={t("replayCore.panel.searchPlaceholder")}
+          aria-label={t("replayCore.panel.searchAria")}
           className={cn(fieldClass({ size: 'md', fullWidth: true }), 'pr-2 pl-8')}
         />
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-3 py-2">
-        <section aria-label="各串流資料時間" className="mb-3 space-y-1.5">
+        <section aria-label={t("replayCore.panel.streamTimesAria")} className="mb-3 space-y-1.5">
           {statuses.map((status) => (
             <div
               key={status.stream}
@@ -137,36 +145,36 @@ export function VehicleDataPanel({
                 <span className="font-medium text-text-primary">{status.label}</span>
                 {status.frame ? (
                   status.stale ? (
-                    <span className="rounded bg-status-warning-light px-1.5 text-status-warning">過期</span>
+                    <span className="rounded bg-status-warning-light px-1.5 text-status-warning">{t("replayCore.panel.stale")}</span>
                   ) : (
-                    <span className="rounded bg-status-success-light px-1.5 text-status-success">有效</span>
+                    <span className="rounded bg-status-success-light px-1.5 text-status-success">{t("replayCore.panel.valid")}</span>
                   )
                 ) : (
-                  <span className="rounded bg-surface-secondary px-1.5">無資料</span>
+                  <span className="rounded bg-surface-secondary px-1.5">{t("replayCore.panel.noData")}</span>
                 )}
-                {status.ageMs != null ? <span className="ml-auto text-text-quaternary">{(status.ageMs / 1000).toFixed(1)} 秒前</span> : null}
+                {status.ageMs != null ? <span className="ml-auto text-text-quaternary">{t("replayCore.panel.secondsAgo", { sec: (status.ageMs / 1000).toFixed(1) })}</span> : null}
               </div>
               {status.frame ? (
                 <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-2 text-text-tertiary">
-                  <dt>後端收到</dt>
+                  <dt>{t("replayCore.panel.receivedAt")}</dt>
                   <dd className="font-mono">{formatDateTime(status.frame.received_at)}.{String(status.frame.received_at % 1000).padStart(3, "0")}</dd>
-                  <dt>車端時間</dt>
+                  <dt>{t("replayCore.panel.vehicleTime")}</dt>
                   <dd className="font-mono">
-                    {status.frame.vehicle_ts != null ? `${formatClockMs(status.frame.vehicle_ts)}` : "缺少（payload 沒有 timestamp）"}
+                    {status.frame.vehicle_ts != null ? `${formatClockMs(status.frame.vehicle_ts)}` : t("replayCore.panel.missingTimestamp")}
                   </dd>
-                  <dt>營運時間</dt>
+                  <dt>{t("replayCore.panel.operatingTime")}</dt>
                   <dd className="font-mono">{status.frame.operating_at != null ? formatClockMs(status.frame.operating_at) : "—"}</dd>
-                  <dt>序號</dt>
+                  <dt>{t("replayCore.panel.seq")}</dt>
                   <dd className="font-mono">{status.frame.seq}</dd>
                 </dl>
               ) : null}
               {status.stream === "health" && status.frame && healthKeepaliveMs ? (
-                <p className="mt-1 text-text-quaternary">健康內容沒變時降頻保存（每 {Math.round(healthKeepaliveMs / 1000)} 秒一筆），內容有變一定保存</p>
+                <p className="mt-1 text-text-quaternary">{t("replayCore.panel.healthKeepaliveNote", { seconds: Math.round(healthKeepaliveMs / 1000) })}</p>
               ) : null}
               {status.note ? <p className={`mt-1 ${status.stale ? "text-status-warning" : "text-text-quaternary"}`}>{status.note}</p> : null}
             </div>
           ))}
-          <p className="text-body-xs text-text-disabled">時間軸：{timelineLabel}。內容只來自游標之前保存的資料，不以即時資料補。</p>
+          <p className="text-body-xs text-text-disabled">{t("replayCore.panel.timelineNote", { label: effectiveTimelineLabel })}</p>
         </section>
         {filtered.map((section) => {
           const relatedHere = section.category === "events" && related ? related : null;
@@ -176,12 +184,12 @@ export function VehicleDataPanel({
             <details key={section.category} open className="group mb-2 rounded-lg border border-border-quaternary">
               <summary className="flex cursor-pointer list-none items-center gap-2 px-2.5 py-2 select-none">
                 <ChevronRight className="size-4 text-text-quaternary transition group-open:rotate-90" />
-                <span className="text-text-primary">{CATEGORY_LABEL[section.category]}</span>
-                <span className="ml-auto text-body-xs text-text-quaternary">{count} 欄</span>
+                <span className="text-text-primary">{categoryLabel(section.category)}</span>
+                <span className="ml-auto text-body-xs text-text-quaternary">{t("replayCore.panel.fieldCount", { count })}</span>
               </summary>
               <div className="border-t border-border-quaternary px-2 py-1.5">
                 {section.nodes.length === 0 && !relatedHere ? (
-                  <p className="px-1 py-1 text-body-xs text-text-quaternary">此分類在游標當下沒有保存的資料</p>
+                  <p className="px-1 py-1 text-body-xs text-text-quaternary">{t("replayCore.panel.emptyCategory")}</p>
                 ) : (
                   <ul className="space-y-0.5">
                     {section.nodes.map((node) => (
@@ -200,12 +208,13 @@ export function VehicleDataPanel({
 }
 
 function FieldItem({ node, depth, expand }: { node: FieldNode; depth: number; expand: boolean }) {
+  const { t } = useTranslation();
   const name = (
     <span className="min-w-0">
       {node.label ? (
         <span className="text-text-primary">{node.label}</span>
       ) : (
-        <span className="rounded bg-surface-secondary px-1 text-body-xs text-status-warning">尚無中文對照</span>
+        <span className="rounded bg-surface-secondary px-1 text-body-xs text-status-warning">{t("replayCore.panel.noLabelBadge")}</span>
       )}
       <span className="ml-1.5 font-mono text-body-xs break-all text-text-quaternary">{node.path}</span>
     </span>
@@ -218,7 +227,9 @@ function FieldItem({ node, depth, expand }: { node: FieldNode; depth: number; ex
             <ChevronRight className="mt-0.5 size-3.5 shrink-0 text-text-quaternary transition group-open/field:rotate-90" />
             {name}
             <span className="ml-auto shrink-0 pl-2 text-body-xs text-text-quaternary">
-              {node.kind === "array" ? `陣列 ${node.children.length} 項` : `物件 ${node.children.length} 欄`}
+              {node.kind === "array"
+                ? t("replayCore.panel.arrayCount", { count: node.children.length })
+                : t("replayCore.panel.objectCount", { count: node.children.length })}
             </span>
           </summary>
           <ul className="ml-3 border-l border-border-quaternary pl-2">
@@ -241,22 +252,23 @@ function FieldItem({ node, depth, expand }: { node: FieldNode; depth: number; ex
 }
 
 function FieldValue({ node }: { node: FieldNode }) {
+  const { t } = useTranslation();
   switch (node.kind) {
     case "missing":
-      return <span className="text-status-warning">缺少（這筆沒有此欄位）</span>;
+      return <span className="text-status-warning">{t("replayCore.panel.missingValue")}</span>;
     case "null":
-      return <span className="font-mono text-text-tertiary">null（空值）</span>;
+      return <span className="font-mono text-text-tertiary">{t("replayCore.panel.nullValue")}</span>;
     case "empty-string":
-      return <span className="font-mono text-text-tertiary">""（空字串）</span>;
+      return <span className="font-mono text-text-tertiary">{t("replayCore.panel.emptyString")}</span>;
     case "empty-array":
-      return <span className="font-mono text-text-tertiary">[]（空陣列）</span>;
+      return <span className="font-mono text-text-tertiary">{t("replayCore.panel.emptyArray")}</span>;
     case "empty-object":
-      return <span className="font-mono text-text-tertiary">{"{}"}（空物件）</span>;
+      return <span className="font-mono text-text-tertiary">{t("replayCore.panel.emptyObject")}</span>;
     case "boolean":
       return (
         <span className="font-mono text-text-primary">
           {String(node.value)}
-          <span className="text-text-quaternary">（{node.value ? "是" : "否"}）</span>
+          <span className="text-text-quaternary">{t("replayCore.panel.enumParen", { text: node.value ? t("replayCore.panel.boolTrue") : t("replayCore.panel.boolFalse") })}</span>
         </span>
       );
     case "number": {
@@ -279,7 +291,7 @@ function FieldValue({ node }: { node: FieldNode }) {
       return (
         <span className="font-mono break-all text-text-primary">
           {String(node.value)}
-          {node.valueText ? <span className="ml-1 text-text-quaternary">（{node.valueText}）</span> : null}
+          {node.valueText ? <span className="ml-1 text-text-quaternary">{t("replayCore.panel.enumParen", { text: node.valueText })}</span> : null}
           {node.unit ? <span className="ml-1 text-text-quaternary">{node.unit}</span> : null}
         </span>
       );
@@ -326,19 +338,20 @@ function RelatedList({
   cursorT: number | null;
   enabled: boolean;
 }) {
+  const { t } = useTranslation();
   if (!enabled) {
-    return <p className="mt-1 px-1 text-body-xs text-text-quaternary">本播放器只顯示錄進回放的事件與指令回應訊息</p>;
+    return <p className="mt-1 px-1 text-body-xs text-text-quaternary">{t("replayCore.panel.relatedEmbeddedOnly")}</p>;
   }
-  if (!state) return <p className="mt-1 px-1 text-body-xs text-text-quaternary">載入 {vehicle} 的事件與指令紀錄…</p>;
-  if (state.error) return <p className="mt-1 px-1 text-body-xs text-status-error-emphasis">事件與指令紀錄載入失敗：{state.error}</p>;
+  if (!state) return <p className="mt-1 px-1 text-body-xs text-text-quaternary">{t("replayCore.panel.relatedLoading", { vehicle })}</p>;
+  if (state.error) return <p className="mt-1 px-1 text-body-xs text-status-error-emphasis">{t("replayCore.panel.relatedLoadFailed", { error: state.error })}</p>;
   const events = (state.value?.events ?? []).filter((item) => cursorT == null || (item.at ?? 0) <= cursorT);
   const commands = (state.value?.commands ?? []).filter((item) => cursorT == null || (item.sent_at ?? 0) <= cursorT);
   return (
     <div className="mt-2 space-y-2 border-t border-border-quaternary pt-2 text-body-xs">
       <div>
-        <h4 className="mb-1 text-text-secondary">事件紀錄（截至游標，最近 200 筆）</h4>
+        <h4 className="mb-1 text-text-secondary">{t("replayCore.panel.eventsHeading")}</h4>
         {events.length === 0 ? (
-          <p className="text-text-quaternary">回放時段內、游標之前沒有事件</p>
+          <p className="text-text-quaternary">{t("replayCore.panel.eventsEmpty")}</p>
         ) : (
           <ul className="space-y-1">
             {events.map((item, index) => (
@@ -353,9 +366,9 @@ function RelatedList({
         )}
       </div>
       <div>
-        <h4 className="mb-1 text-text-secondary">下發指令（截至游標）</h4>
+        <h4 className="mb-1 text-text-secondary">{t("replayCore.panel.commandsHeading")}</h4>
         {commands.length === 0 ? (
-          <p className="text-text-quaternary">回放時段內、游標之前沒有下發指令</p>
+          <p className="text-text-quaternary">{t("replayCore.panel.commandsEmpty")}</p>
         ) : (
           <ul className="space-y-1">
             {commands.map((item, index) => {
@@ -366,7 +379,7 @@ function RelatedList({
                   <span className="font-mono text-text-tertiary">{item.sent_at != null ? formatClockMs(item.sent_at) : "—"}</span>{" "}
                   <span className="text-text-primary">{String(item.action ?? "")}</span>{" "}
                   <span className={acked ? "text-status-success" : "text-status-warning"}>
-                    {acked ? `已回應 ${formatClockMs(item.acked_at!)}` : "游標當下尚未回應"}
+                    {acked ? t("replayCore.panel.commandAcked", { time: formatClockMs(item.acked_at!) }) : t("replayCore.panel.commandUnacked")}
                   </span>
                 </li>
               );

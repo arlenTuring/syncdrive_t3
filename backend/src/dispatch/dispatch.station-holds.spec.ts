@@ -1,7 +1,7 @@
 import { planStationHolds, type PlannedDispatch } from './dispatch.plan';
 import { extractStationHolds, extractYardTasks } from './dispatch.yard-tasks';
 import { dispatchOrderFields } from './dispatch-order-kind';
-import { planDigestOf } from './dispatch.simulation-plan';
+import { planDigestOf, planVersionOf } from './dispatch.simulation-plan';
 
 /**
  * 月台上的暫停卡也要發成訂單（使用者 2026-11-20：排班排出的每一張卡都要是車輛可以遵守的訂單）。
@@ -102,5 +102,10 @@ describe('月台暫停卡發成訂單', () => {
       stations: [],
     };
     expect(planDigestOf([trip, ...holdOrders])).toBe(planDigestOf([trip]));
+    // 輪替只換做這一列的車：摘要會變，計畫版本不變（BUG-091）
+    const swapped = { ...trip, vehicleCode: 'PMS05' };
+    expect(planDigestOf([swapped])).not.toBe(planDigestOf([trip]));
+    expect(planVersionOf([swapped])).toBe(planVersionOf([trip]));
+    expect(planVersionOf([{ ...trip, departAt: trip.departAt + 60_000 }])).not.toBe(planVersionOf([trip]));
   });
 });

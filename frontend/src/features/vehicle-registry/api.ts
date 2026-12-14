@@ -1,3 +1,4 @@
+import i18n from '../../i18n';
 import { resolveBrowserApiBaseUrl } from '../../lib/browserApiBase';
 
 export type IntegrationInfo = {
@@ -24,7 +25,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   });
   const body = await response.json().catch(() => null) as { message?: string|string[] } | null;
   if (!response.ok) {
-    const message = Array.isArray(body?.message) ? body.message.join('、') : body?.message;
+    const message = Array.isArray(body?.message) ? body.message.join(i18n.t('common.listSeparator')) : body?.message;
     throw new Error(message || `API ${response.status}`);
   }
   return body as T;
@@ -39,14 +40,17 @@ export const updateVehicleService = (id: string, body: { serviceEnabled: boolean
 export const removeVehicleRegistration = (id: string) => request<{ vehicleCode: string; displayName: string }>(`/syncdrive-api/vehicles/registry/${encodeURIComponent(id)}`, { method: 'DELETE' });
 
 export function integrationText(info: IntegrationInfo) {
+  const notConfigured = i18n.t('vehicleRegistry.integration.notConfigured');
   return [
-    `通訊身分：${info.vehicleCode}`,
-    `MQTT：${info.mqtt.host ? `mqtts://${info.mqtt.host}:${info.mqtt.port}` : '部署環境尚未設定'}`,
-    'TLS：雙向憑證驗證（憑證 CN 等於通訊身分，不使用 MQTT 帳密）',
-    `REST API：${info.apiBaseUrl ?? '部署環境尚未設定'}`,
-    `取得授權與憑證：POST ${info.credentialEndpoint}`,
-    `發布 Topic：\n${info.publishTopics.join('\n')}`,
-    `訂閱 Topic：\n${info.subscribeTopics.join('\n')}`,
-    `Wiki：${info.wikiUrl}`,
+    i18n.t('vehicleRegistry.integration.identityLine', { code: info.vehicleCode }),
+    i18n.t('vehicleRegistry.integration.mqttLine', {
+      value: info.mqtt.host ? `mqtts://${info.mqtt.host}:${info.mqtt.port}` : notConfigured,
+    }),
+    i18n.t('vehicleRegistry.integration.tlsLine'),
+    i18n.t('vehicleRegistry.integration.restLine', { value: info.apiBaseUrl ?? notConfigured }),
+    i18n.t('vehicleRegistry.integration.credentialLine', { endpoint: info.credentialEndpoint }),
+    `${i18n.t('vehicleRegistry.integration.publishLine')}\n${info.publishTopics.join('\n')}`,
+    `${i18n.t('vehicleRegistry.integration.subscribeLine')}\n${info.subscribeTopics.join('\n')}`,
+    i18n.t('vehicleRegistry.integration.wikiLine', { url: info.wikiUrl }),
   ].join('\n');
 }

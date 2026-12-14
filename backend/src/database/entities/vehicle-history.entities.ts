@@ -17,7 +17,8 @@ import { Column, Entity, Index, PrimaryColumn, PrimaryGeneratedColumn } from 'ty
 @Index('IDX_VEHICLE_HISTORY_TIME', ['receivedAt', 'seq'])
 @Index('IDX_VEHICLE_HISTORY_KEY_TIME', ['streamKey', 'receivedAt', 'seq'])
 @Index('IDX_VEHICLE_HISTORY_RUN_OPERATING', ['clockRun', 'operatingAt', 'seq'])
-@Index('IDX_VEHICLE_HISTORY_VEHICLE_TIME', ['vehicleCode', 'receivedAt', 'seq'])
+// INCLUDE (stream) TypeORM 寫不出來，由 migrations/20261214-vehicle-history-stream-index.sql 建立（BUG-092）
+@Index('IDX_VEHICLE_HISTORY_VEHICLE_STREAM_TIME', { synchronize: false })
 export class VehicleHistoryFrame {
   @PrimaryGeneratedColumn({ type: 'bigint' })
   seq: string;

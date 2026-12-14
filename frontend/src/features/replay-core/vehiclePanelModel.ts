@@ -1,3 +1,6 @@
+import i18n from "../../i18n";
+import { enFleetMap } from "../../i18n/locales/sections/fleetMap.en";
+import { zhFleetMap } from "../../i18n/locales/sections/fleetMap.zh";
 import {
   CATEGORY_ORDER,
   displayPath,
@@ -53,13 +56,41 @@ export type StreamStatus = {
   note: string | null;
 };
 
-export const PANEL_STREAMS: ReadonlyArray<{ stream: string; label: string }> = [
-  { stream: "telemetry", label: "遙測" },
-  { stream: "operation", label: "營運狀態" },
-  { stream: "health", label: "健康" },
-  { stream: "event", label: "最近事件" },
-  { stream: "command_ack", label: "最近指令回應" },
-];
+function activeReplayCore() {
+  return i18n.language?.startsWith("en") ? enFleetMap.replayCore : zhFleetMap.replayCore;
+}
+
+function panelStreamLabel(stream: keyof typeof zhFleetMap.replayCore.panelStream): string {
+  const key = `replayCore.panelStream.${stream}`;
+  if (i18n.exists(key)) return i18n.t(key);
+  return activeReplayCore().panelStream[stream];
+}
+
+function panelNote(
+  key: keyof typeof zhFleetMap.replayCore.panel,
+  params?: Record<string, string | number>,
+): string {
+  const full = `replayCore.panel.${key}`;
+  if (i18n.exists(full)) return i18n.t(full, params);
+  let template: string = activeReplayCore().panel[key];
+  if (params) {
+    for (const [k, v] of Object.entries(params)) {
+      template = template.replaceAll(`{{${k}}}`, String(v));
+    }
+  }
+  return template;
+}
+
+const PANEL_STREAM_KEYS = ["telemetry", "operation", "health", "event", "command_ack"] as const;
+
+export const PANEL_STREAMS: ReadonlyArray<{ stream: string; label: string }> = PANEL_STREAM_KEYS.map(
+  (stream) => ({
+    stream,
+    get label() {
+      return panelStreamLabel(stream);
+    },
+  }),
+);
 
 /** 健康內容沒變時降頻保存：判斷過期要把保存間隔算進去，不然會誤判 */
 export function streamStatuses(
@@ -80,8 +111,8 @@ export function streamStatuses(
         stale: false,
         note:
           stream === "event" || stream === "command_ack"
-            ? "游標之前沒有保存這台車的此類訊息"
-            : "游標之前沒有保存這台車的此串流資料（當時未錄製、車輛未回報或不在回放時段內）",
+            ? panelNote("noteNoEventOrAck")
+            : panelNote("noteNoStream"),
       };
     }
     const ageMs = Math.max(0, cursorT - frame.t);
@@ -90,9 +121,14 @@ export function streamStatuses(
     const continuous = stream === "telemetry" || stream === "operation" || stream === "health";
     const stale = continuous && ageMs > threshold;
     let note: string | null = null;
-    if (stale) note = `已 ${Math.round(ageMs / 1000)} 秒沒有新資料（超過 ${Math.round(threshold / 1000)} 秒判定過期），以下是最後保存的內容`;
+    if (stale) {
+      note = panelNote("noteStale", {
+        age: Math.round(ageMs / 1000),
+        threshold: Math.round(threshold / 1000),
+      });
+    }
     if (stream === "telemetry" && options.hiddenReason === "gap")
-      note = "最後一筆在資料缺段之前，缺段期間位置不明，地圖不顯示";
+      note = panelNote("noteGap");
     return { stream, label, frame, ageMs, stale, note };
   });
 }
@@ -124,7 +160,10 @@ function buildNode(stream: string, path: (string | number)[], value: unknown, id
   if (typeof last === "number") {
     const item = value && typeof value === "object" ? (value as Record<string, unknown>) : null;
     const hint = item ? (item.task_name ?? item.task_id ?? item.action_id ?? item.station_id ?? null) : null;
-    label = `${resolved.label ?? "項目"}・第 ${last + 1} 項${hint != null ? `（${String(hint)}）` : ""}`;
+    const base = resolved.label ?? panelNote("itemFallback");
+    label = hint != null
+      ? panelNote("arrayItemLabelWithHint", { base, index: last + 1, hint: String(hint) })
+      : panelNote("arrayItemLabel", { base, index: last + 1 });
   }
   return {
     id: `${idPrefix}:${displayPath(path)}`,
@@ -160,7 +199,7 @@ function framesToSections(entries: Array<{ frame: ReplayFrame; idPrefix: string 
     const derived = frame.derived && typeof frame.derived === "object" ? frame.derived : null;
     if (derived && "location" in derived) {
       const node = buildNode("derived", ["location"], derived.location, `${idPrefix}:derived`);
-      node.label = "後端判定位置（衍生，非車端原始欄位）";
+      node.label = panelNote("derivedLocationLabel");
       push("pose", node);
     }
   }
@@ -192,7 +231,9 @@ export function buildPanelSections(state: ReplayState | null, vehicleCode: strin
       const list = sections.get("tasks") ?? [];
       actions.forEach((frame, index) => {
         const node = buildNode("order_action", [], frame.payload, `order_action:${frame.stream_key ?? index}`);
-        node.label = `站點動作・${String(frame.payload.action_type ?? frame.payload.action_id ?? index + 1)}`;
+        node.label = panelNote("orderActionLabel", {
+          name: String(frame.payload.action_type ?? frame.payload.action_id ?? index + 1),
+        });
         node.path = frame.stream_key ?? `order_action[${index}]`;
         list.push(node);
       });

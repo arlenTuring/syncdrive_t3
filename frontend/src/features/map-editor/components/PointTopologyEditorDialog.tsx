@@ -2358,17 +2358,20 @@ function EdgePropertiesForm({
                       }`}
                     >
                       <p>
-                        對向 {toLabel} → {fromLabel}：
+                        {t('mapFenceExt.topologyOpposite.prefix', { to: toLabel, from: fromLabel })}
                         {oppositeHasTime
-                          ? `最快 ${oppositeEdge.minTravelTimeSeconds ?? '—'} 秒・平均 ${oppositeEdge.avgTravelTimeSeconds ?? '—'} 秒`
-                          : '還沒有行駛時間。兩個方向是各自的線，這一段在排班裡不能走（不會當 0 秒）。'}
+                          ? t('mapFenceExt.topologyOpposite.times', {
+                              min: oppositeEdge.minTravelTimeSeconds ?? '—',
+                              avg: oppositeEdge.avgTravelTimeSeconds ?? '—',
+                            })
+                          : t('mapFenceExt.topologyOpposite.missingTimes')}
                       </p>
                       <div className="mt-1.5 flex flex-wrap gap-1.5">
                         {onSelectOpposite ? (
-                          <Button hierarchy="subordinate" variant="outlined" onPress={onSelectOpposite}>編輯對向這一條</Button>
+                          <Button hierarchy="subordinate" variant="outlined" onPress={onSelectOpposite}>{t('mapFenceExt.topologyOpposite.editOpposite')}</Button>
                         ) : null}
                         {!oppositeHasTime && onCopyTimesToOpposite ? (
-                          <Button hierarchy="subordinate" variant="outlined" onPress={onCopyTimesToOpposite}>對向沿用這一條的時間與距離</Button>
+                          <Button hierarchy="subordinate" variant="outlined" onPress={onCopyTimesToOpposite}>{t('mapFenceExt.topologyOpposite.copyToOpposite')}</Button>
                         ) : null}
                       </div>
                     </div>

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Rnd } from 'react-rnd';
 import type { CanvasElementProps, ChildWidget, WidgetType } from './types';
 import { WidgetRenderer } from './elements/WidgetRenderer';
@@ -101,6 +102,7 @@ export function CanvasElement({
   onEnterEditGroupMode, onEnterTabCanvasMode, onEditSessionStart,
   onCanvasGroupDragStart, onCanvasGroupDragMove, onCanvasGroupDragStop,
 }: Props) {
+  const { t } = useTranslation();
   const hasChildSelection = selectedChildIds.length > 0;
   const { modifier: modifierHeld } = useModifierHeld();
   const issueMap = useBindingIssueMap();
@@ -525,7 +527,11 @@ export function CanvasElement({
           >
             <button
               type="button"
-              title={childListOpen ? '收合元件清單' : '展開元件清單'}
+              title={
+                childListOpen
+                  ? t('dashboardExt.workspace.collapseChildList', { defaultValue: '收合元件清單' })
+                  : t('dashboardExt.workspace.expandChildList', { defaultValue: '展開元件清單' })
+              }
               aria-expanded={childListOpen}
               onClick={(e) => {
                 e.stopPropagation();
@@ -555,7 +561,7 @@ export function CanvasElement({
             </button>
             <div
               ref={labelRef}
-              title="拖曳以移動畫布"
+              title={t('dashboardExt.workspace.dragMoveCanvas', { defaultValue: '拖曳以移動畫布' })}
               onPointerDown={handleLabelPointerDown}
               onMouseEnter={() => setLabelHover(true)}
               onMouseLeave={() => setLabelHover(false)}
@@ -644,7 +650,7 @@ export function CanvasElement({
               <button
                 key={tab.id}
                 type="button"
-                title={`編輯「${tab.label}」子畫布`}
+                title={t('dashboardExt.workspace.editTabSubcanvas', { label: tab.label, defaultValue: `編輯「${tab.label}」子畫布` })}
                 onClick={(e) => {
                   e.stopPropagation();
                   onEnterTabCanvasMode?.(element.id, tab.id);
@@ -680,7 +686,7 @@ export function CanvasElement({
                   }}
                 >
                   <Edit3 size={8} />
-                  子畫布
+                  {t('dashboardExt.workspace.subcanvasBadge', { defaultValue: '子畫布' })}
                 </span>
               </button>
             ))}
@@ -1022,6 +1028,7 @@ function ChildWidgetRnd({
   onSnapGuidesChange,
   onDoubleClick,
 }: ChildRndProps) {
+  const { t } = useTranslation();
   const fp = useFormatPainter();
   const { modifier: modifierHeld } = useModifierHeld();
   const painterActive = !!fp?.armed;
@@ -1358,7 +1365,7 @@ const color =  {
           </span>
           <button
             type="button"
-            title="複製格式：點選其他同類型元件套用"
+            title={t('dashboardExt.workspace.copyFormatTitle', { defaultValue: '複製格式：點選其他同類型元件套用' })}
             onMouseDown={(e) => {
               e.stopPropagation();
               e.preventDefault();
@@ -1392,7 +1399,7 @@ const color =  {
             alignItems: 'center',
             color: 'white',
           }}
-          title="刪除元件"
+          title={t('dashboard.properties.deleteWidget')}
         >
           <Trash2 size={9} />
         </button>

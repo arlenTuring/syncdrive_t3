@@ -23,6 +23,7 @@ export const BUILT_IN_EVENT_LABEL: Record<string, string> = {
   SYSTEM_HEALTH_DEGRADED: '車載系統健康度下降',
   TRIP_DELAYED: '班車延誤',
   SYSTEM_BACKUP_FAILED: '自動備份失敗',
+  VEHICLE_COMM_LOST: '車輛通訊中斷',
 };
 
 export type EventType = {

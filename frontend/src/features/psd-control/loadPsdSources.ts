@@ -1,3 +1,5 @@
+import i18n from '../../i18n';
+import { zhOperations } from '../../i18n/locales/sections/operations.zh';
 import { VTMS_VEHICLE_POOL } from '../dashboard/constants/vtmsVehiclePool';
 import { fetchMapLibraryBackendStatus } from '../map-editor/api/mapLibraryApi';
 import { resolveMapId } from '../map-editor/constants/builtinMaps';
@@ -14,12 +16,14 @@ export type PsdVehicleCard = {
 export type PsdDoorTile = {
   id: string;
   label: string;
+  customName?: string;
   mqttId?: string;
 };
 
 export type PsdPlatformCard = {
   id: string;
   name: string;
+  rawName?: string;
   doors: PsdDoorTile[];
 };
 
@@ -47,18 +51,24 @@ function isGateFacility(facility: MapFacility): boolean {
   return facility.type === 'PSD' || facility.name === 'Gate';
 }
 
-function cardTitleFromArea(area: MapArea): string {
+function cleanAreaStationName(area: MapArea): string {
   const raw = String(area.customName ?? area.id ?? '').trim();
-  if (!raw) return '月台';
-  const station = raw.replace(/^Area\s+\S+\s+·\s+/i, '').replace(/\s*站台\s*$/, '').trim();
+  if (!raw) return '';
+  const suffix = zhOperations.psdControlExt.stationPlatformSuffix;
+  const station = raw.replace(/^Area\s+\S+\s+·\s+/i, '').replace(new RegExp(`\\s*${suffix}\\s*$`), '').trim();
   return station || raw;
+}
+
+function cardTitleFromArea(area: MapArea): string {
+  const cleaned = cleanAreaStationName(area);
+  return cleaned || i18n.t('psdControl.platformFallback');
 }
 
 function gateLabel(facility: MapFacility): string {
   const custom = String(facility.customName ?? '').trim();
   if (custom) return custom;
   const id = String(facility.id ?? '').trim();
-  return id ? `月台門 ${id}` : '月台門';
+  return id ? i18n.t('psdControl.gateWithId', { id }) : i18n.t('psdControl.tabPlatform');
 }
 
 function platformsFromAreas(areas: MapArea[]): PsdPlatformCard[] {
@@ -73,14 +83,17 @@ function platformsFromAreas(areas: MapArea[]): PsdPlatformCard[] {
         (facility as { parameters?: { mqttInstanceId?: string } }).parameters?.mqttInstanceId
           ?? '',
       ).trim();
-      doors.push({ id, label: gateLabel(facility), mqttId: mqttId || id });
+      const customName = String(facility.customName ?? '').trim() || undefined;
+      doors.push({ id, label: gateLabel(facility), customName, mqttId: mqttId || id });
     }
     if (doors.length === 0) continue;
     doors.sort((a, b) => a.label.localeCompare(b.label, 'zh-Hant', { numeric: true }));
     const areaId = String(area.id ?? cards.length);
+    const rawName = cleanAreaStationName(area) || undefined;
     cards.push({
       id: areaId,
       name: cardTitleFromArea(area),
+      rawName,
       doors,
     });
   }

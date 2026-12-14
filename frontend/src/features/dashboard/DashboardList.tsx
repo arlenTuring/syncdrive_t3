@@ -19,6 +19,7 @@ import type { TemplateImportResult } from './template/types';
 import { systemConfirm } from '../../lib/systemDialog';
 import { Button, IconButton, Switch } from '../../components/ui';
 import { useModuleAddModePreference } from '../schedule-management/utils/moduleAddModePreference';
+import { translateDashboardText } from './utils/translateDashboardDisplay';
 
 interface Props {
   planes: DashboardPlane[];
@@ -38,9 +39,9 @@ type SortKey = 'name' | 'resolution' | 'viewportMode' | 'createdAt' | 'updatedAt
 const menuItemClass =
   'flex w-full items-center gap-2 px-3 py-2 text-left text-body-s text-text-secondary hover:bg-link-standard';
 const headCellClass =
-  'h-12 border-b-[0.5px] border-border-quaternary px-3 py-0.5 text-left text-body-s font-normal leading-[18px] tracking-[0.5px] text-text-tertiary';
+  'h-12 border-b-[0.5px] border-border-quaternary px-3 py-0.5 text-left text-body-s font-normal text-text-tertiary';
 const bodyCellClass =
-  'h-[52px] border-b-[0.5px] border-border-quaternary px-3 py-0.5 text-body-s leading-[18px] tracking-[0.5px] text-text-primary';
+  'h-[52px] border-b-[0.5px] border-border-quaternary px-3 py-0.5 text-body-s text-text-primary';
 const fixedLeftClass =
   'sticky left-0 z-10 w-[240px] min-w-[240px] bg-surface-primary shadow-[12px_6px_16px_rgba(3, 7, 18, 0.2)]';
 const fixedRightClass =
@@ -73,17 +74,30 @@ export function DashboardList({ planes, onSelect, onCreate, onDelete, onImportTe
     const onDocClick = (e: MouseEvent) => {
       if (rowMenuRef.current && !rowMenuRef.current.contains(e.target as Node)) setOpenMenuId(null);
     };
+    // Esc 也要能關掉選單（BUG-023）
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpenMenuId(null);
+    };
     document.addEventListener('mousedown', onDocClick);
-    return () => document.removeEventListener('mousedown', onDocClick);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDocClick);
+      document.removeEventListener('keydown', onKey);
+    };
   }, [openMenuId]);
 
   const rows = useMemo(() => {
     const needle = keyword.trim().toLowerCase();
-    const filtered = needle ? planes.filter((p) => p.name.toLowerCase().includes(needle)) : planes;
+    const filtered = needle
+      ? planes.filter((p) => {
+          const localizedName = translateDashboardText(p.name, i18n.language).toLowerCase();
+          return p.name.toLowerCase().includes(needle) || localizedName.includes(needle);
+        })
+      : planes;
     if (!sort) return filtered;
     const value = (p: DashboardPlane): string | number => {
       switch (sort.key) {
-        case 'name': return p.name;
+        case 'name': return translateDashboardText(p.name, i18n.language);
         case 'resolution': return p.width * p.height;
         case 'viewportMode': return p.viewportMode ?? 'fixed-scale';
         case 'createdAt': return p.createdAt ?? 0;
@@ -96,7 +110,7 @@ export function DashboardList({ planes, onSelect, onCreate, onDelete, onImportTe
       const vb = value(b);
       return (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) * sign;
     });
-  }, [planes, keyword, sort]);
+  }, [planes, keyword, sort, i18n.language]);
 
   const canSearch = keywordDraft.trim() !== keyword.trim();
   const canReset = keyword !== '' || keywordDraft !== '' || sort != null;
@@ -127,10 +141,12 @@ export function DashboardList({ planes, onSelect, onCreate, onDelete, onImportTe
 
   const columns: Array<{ key: SortKey; label: string; width: string }> = [
     { key: 'resolution', label: t('mapLibrary.columns.resolution'), width: 'min-w-[160px]' },
-    { key: 'viewportMode', label: '顯示模式', width: 'min-w-[160px]' },
+    { key: 'viewportMode', label: t('dashboardExt.list.displayMode', { defaultValue: '顯示模式' }), width: 'min-w-[160px]' },
     { key: 'createdAt', label: t('mapLibrary.columns.createdAt'), width: 'min-w-[180px]' },
     { key: 'updatedAt', label: t('mapLibrary.columns.updatedAt'), width: 'min-w-[180px]' },
   ];
+
+  const searchNameText = t('dashboardExt.list.searchName', { defaultValue: '搜尋名稱' });
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3 bg-surface-primary p-3 text-text-primary">
@@ -146,9 +162,9 @@ export function DashboardList({ planes, onSelect, onCreate, onDelete, onImportTe
               onKeyDown={(e) => {
                 if (e.key === 'Enter') setKeyword(keywordDraft);
               }}
-              placeholder="搜尋名稱"
-              aria-label="搜尋名稱"
-              className="min-w-0 flex-1 bg-transparent py-0.5 text-body-s leading-[18px] tracking-[0.5px] text-text-primary placeholder:text-text-tertiary focus:outline-none"
+              placeholder={searchNameText}
+              aria-label={searchNameText}
+              className="min-w-0 flex-1 bg-transparent py-0.5 text-body-s text-text-primary placeholder:text-text-tertiary focus:outline-none"
             />
           </div>
           <IconButton hierarchy="subordinate" variant="tonal" onPress={() => setKeyword(keywordDraft)} disabled={!canSearch} title={t('common.search')} label={t('common.search')} icon={<Search />} />
@@ -161,11 +177,21 @@ export function DashboardList({ planes, onSelect, onCreate, onDelete, onImportTe
         <div className="flex shrink-0 items-center gap-3">
           {/* 開啟後側欄各模組旁才出現＋號（加入模組子頁面），預設關閉 */}
           <div className="flex items-center gap-2">
-            <span className="whitespace-nowrap text-body-s text-text-secondary">模組編輯頁面</span>
-            <Switch checked={moduleAddMode} onCheckedChange={setModuleAddMode} aria-label="開啟模組編輯頁面模式" />
+            <span className="whitespace-nowrap text-body-s text-text-secondary">
+              {t('dashboardExt.list.moduleEditPage', { defaultValue: '模組編輯頁面' })}
+            </span>
+            <Switch
+              checked={moduleAddMode}
+              onCheckedChange={setModuleAddMode}
+              aria-label={t('dashboardExt.list.moduleEditPageAria', { defaultValue: '開啟模組編輯頁面模式' })}
+            />
           </div>
-          <Button variant="outlined" leadingIcon={<CloudDownload />} onPress={() => setImportOpen(true)}>匯入儀表板</Button>
-          <Button leadingIcon={<Plus />} onPress={onCreate}>建立儀表板</Button>
+          <Button variant="outlined" leadingIcon={<CloudDownload />} onPress={() => setImportOpen(true)}>
+            {t('dashboardExt.list.importDashboard', { defaultValue: '匯入儀表板' })}
+          </Button>
+          <Button leadingIcon={<Plus />} onPress={onCreate}>
+            {t('dashboardExt.list.createDashboard', { defaultValue: '建立儀表板' })}
+          </Button>
         </div>
       </div>
 
@@ -196,16 +222,28 @@ export function DashboardList({ planes, onSelect, onCreate, onDelete, onImportTe
               {rows.length === 0 ? (
                 <tr>
                   <td colSpan={columns.length + 2} className="py-16 text-center text-body-s text-text-tertiary">
-                    {planes.length === 0 ? t('dashboard.listPage.emptyHint') : '沒有符合名稱的儀表板'}
+                    {planes.length === 0
+                      ? t('dashboard.listPage.emptyHint')
+                      : t('dashboardExt.list.noMatch', { defaultValue: '沒有符合名稱的儀表板' })}
                   </td>
                 </tr>
               ) : (
                 rows.map((p) => {
                   const fitWidth = p.viewportMode === 'fit-width';
+                  const targetModeLabel = fitWidth
+                    ? t('dashboard.listPage.fixedScaleStatus')
+                    : t('dashboard.listPage.fitWidthStatus');
                   return (
                     <tr key={p.id} className="group">
                       <td className={`${bodyCellClass} ${fixedLeftClass} group-hover:bg-surface-primary`}>
-                        <Button variant="text" className="w-full" onPress={() => onSelect(p.id)} title="開啟編輯器">{p.name}</Button>
+                        <Button
+                          variant="text"
+                          className="w-full"
+                          onPress={() => onSelect(p.id)}
+                          title={t('dashboardExt.list.openEditorTitle', { defaultValue: '開啟編輯器' })}
+                        >
+                          {translateDashboardText(p.name, i18n.language)}
+                        </Button>
                       </td>
                       <td className={`${bodyCellClass} group-hover:bg-surface-primary`}>{p.width} x {p.height}</td>
                       <td className={`${bodyCellClass} group-hover:bg-surface-primary`}>{viewportLabel(p)}</td>
@@ -229,7 +267,7 @@ export function DashboardList({ planes, onSelect, onCreate, onDelete, onImportTe
                                 className={menuItemClass}
                               >
                                 <FolderOpen className="size-4 text-text-tertiary" aria-hidden />
-                                開啟編輯
+                                {t('dashboardExt.list.openEdit', { defaultValue: '開啟編輯' })}
                               </button>
                               {onUpdatePlane && (
                                 <button
@@ -242,7 +280,10 @@ export function DashboardList({ planes, onSelect, onCreate, onDelete, onImportTe
                                   title={fitWidth ? t('dashboard.listPage.fixedScaleTitle') : t('dashboard.listPage.fitWidthTitle')}
                                 >
                                   <Maximize2 className="size-4 text-text-tertiary" aria-hidden />
-                                  顯示模式改為{fitWidth ? t('dashboard.listPage.fixedScaleStatus') : t('dashboard.listPage.fitWidthStatus')}
+                                  {t('dashboardExt.list.switchDisplayMode', {
+                                    mode: targetModeLabel,
+                                    defaultValue: `顯示模式改為${targetModeLabel}`,
+                                  })}
                                 </button>
                               )}
                               <div onClick={() => setOpenMenuId(null)}>

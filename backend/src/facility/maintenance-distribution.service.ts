@@ -1,4 +1,5 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
+import { RedisService } from '../redis/redis.service';
 import { DataSource } from 'typeorm';
 import { MaintenanceTaskService } from '../maintenance-task/maintenance-task.service';
 import { MapService } from '../map/map.service';
@@ -40,6 +41,7 @@ export class MaintenanceDistributionService {
     private readonly dataSource: DataSource,
     private readonly clock: OperatingClockService,
     private readonly engine: DispatchEngineService,
+    @Optional() private readonly redis?: RedisService,
   ) {}
 
   /**
@@ -108,7 +110,14 @@ export class MaintenanceDistributionService {
   /** 車輛分佈：營運中／整備中／待命中（跟整備分佈同一套判斷，規則見 buildVehicleDistribution） */
   async getVehicleDistribution(): Promise<VehicleDistributionRow[]> {
     const { fleet, currentTasks } = await this.load();
-    return buildVehicleDistribution({ fleetCodes: fleet, currentTasks });
+    const offlineCodes = new Set<string>();
+    if (this.redis) {
+      const now = Date.now();
+      await Promise.all(fleet.map(async (code) => {
+        if (await this.redis!.isOffline(code, now)) offlineCodes.add(code);
+      }));
+    }
+    return buildVehicleDistribution({ fleetCodes: fleet, currentTasks, offlineCodes });
   }
 
   /** 班表時間線補算過渡任務的用途（舊單沒存 service_purpose 時用）；同一份班表 60 秒內沿用 */

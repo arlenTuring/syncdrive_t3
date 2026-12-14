@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import { ViewErrorBoundary } from './components/ViewErrorBoundary';
 import { useAuth } from './features/access-control/AuthContext';
 import { LoginPage } from './features/access-control/LoginPage';
@@ -11,6 +12,7 @@ const ScheduleManagementApp = lazy(() => import('./features/schedule-management'
  * 儀表板管理位於系統基礎模組的進階管理模式；場域／載具軌跡由側欄模組切換。
  */
 function App() {
+  const { t } = useTranslation();
   const auth = useAuth();
   /**
    * 圖台版面與載具定義的一次性遷移。
@@ -28,7 +30,7 @@ function App() {
   }, [auth.user]);
 
   if (auth.loading) {
-    return <div className="flex h-screen w-screen items-center justify-center bg-surface-sub-background text-text-quaternary">正在確認登入狀態…</div>;
+    return <div className="flex h-screen w-screen items-center justify-center bg-surface-sub-background text-text-quaternary">{t('appShell.checkingSession')}</div>;
   }
   if (!auth.user) return <LoginPage />;
   const initialView = SIDEBAR_MODULE_GROUPS.flatMap((group) => group.items ?? [])
@@ -36,8 +38,8 @@ function App() {
 
   return (
     <div style={{ width: '100vw', height: '100vh', overflow: 'hidden', position: 'relative' }}>
-      <ViewErrorBoundary title="應用程式載入失敗">
-        <Suspense fallback={<div className="flex h-full items-center justify-center bg-surface-sub-background text-text-quaternary">正在載入工作區…</div>}>
+      <ViewErrorBoundary title={t('appShell.loadFailedTitle')}>
+        <Suspense fallback={<div className="flex h-full items-center justify-center bg-surface-sub-background text-text-quaternary">{t('appShell.loadingWorkspace')}</div>}>
           <ScheduleManagementApp initialView={initialView as ShellView} />
         </Suspense>
       </ViewErrorBoundary>

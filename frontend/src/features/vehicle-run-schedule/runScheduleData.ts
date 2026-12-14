@@ -1,4 +1,8 @@
+import type { TFunction } from 'i18next';
+import i18n from '../../i18n';
+import { zhOperations } from '../../i18n/locales/sections/operations.zh';
 import { resolveBrowserApiBaseUrl } from '../../lib/browserApiBase';
+import { translateRouteLabel } from '../shift-records/types';
 
 export type RunScheduleSettings = {
   /** 每天幾點產出（HH:MM） */
@@ -24,7 +28,16 @@ export const LANES: readonly CardLane[] = ['line', 'yard', 'dispatch'];
 
 export type CardState = 'planned' | 'issued' | 'running' | 'done' | 'faulted' | 'cancelled';
 export type PlanChange = 'added' | 'removed' | 'retimed' | 'reassigned';
-export type Deviation = 'not_started' | 'started_late' | 'overrun' | 'faulted' | 'cancelled' | 'vehicle_mismatch' | 'unplanned';
+export type Deviation =
+  | 'not_started'
+  | 'started_late'
+  | 'overrun'
+  | 'faulted'
+  | 'cancelled'
+  | 'rotated'
+  | 'expired'
+  | 'vehicle_mismatch'
+  | 'unplanned';
 export type CardFlag = PlanChange | Deviation;
 
 export const DEVIATIONS: ReadonlySet<CardFlag> = new Set<CardFlag>([
@@ -33,6 +46,8 @@ export const DEVIATIONS: ReadonlySet<CardFlag> = new Set<CardFlag>([
   'overrun',
   'faulted',
   'cancelled',
+  // 輪替換車取消（rotated）是系統安排的，不算偏差
+  'expired',
   'vehicle_mismatch',
   'unplanned',
 ]);
@@ -106,11 +121,9 @@ export type LogEntry = {
   actor: string | null;
 };
 
-/** 算整備的任務（卡片上的說法）；其他停放（待命、暫停、輪替停放）都算調度 */
-const YARD_WORK = new Set(['保養', '行檢', '充電', '機動', '洗車']);
+const YARD_WORK = new Set<string>(Object.values(zhOperations.vehicleRunSchedule.yardWorkTerms));
 
 export function laneFor(card: Pick<RunCard, 'kind' | 'baseKind' | 'label'>): CardLane {
-  // 輪替帶到的卡看它原本是什麼：輪替接手的保養、充電還是整備
   const kind = card.kind === 'rotation' ? card.baseKind : card.kind;
   if (kind === 'passenger') return 'line';
   if (kind === 'maintenance' && YARD_WORK.has(card.label)) return 'yard';
@@ -129,7 +142,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const payload = (await response.json().catch(() => null)) as { message?: string } | null;
-  if (!response.ok) throw new Error(payload?.message ?? `操作失敗（HTTP ${response.status}）`);
+  if (!response.ok) throw new Error(payload?.message ?? i18n.t('vehicleRunSchedule.actionFailedHttp', { status: response.status }));
   return payload as T;
 }
 
@@ -139,23 +152,131 @@ export const fetchLogs = (kind?: LogKind) => request<LogEntry[]>('GET', `/logs?l
 export const saveSettings = (settings: RunScheduleSettings) => request<RunScheduleSettings>('PUT', '/settings', settings);
 export const generateNow = () => request<{ id: string; operatingDay: string }>('POST', '/generate', {});
 
-/** 開始時間的說法：正數是「當日前 N 小時」，負數是「當日 N 小時」（當日 00:00 之後） */
-export function startPhrase(hours: number): { prefix: string; amount: number } {
-  return hours >= 0 ? { prefix: '當日前', amount: hours } : { prefix: '當日', amount: -hours };
+export function startPhrase(hours: number, t: TFunction = i18n.t.bind(i18n)): { prefix: string; amount: number } {
+  return hours >= 0
+    ? { prefix: t('vehicleRunSchedule.range.beforeDayPrefix'), amount: hours }
+    : { prefix: t('vehicleRunSchedule.range.sameDayPrefix'), amount: -hours };
 }
 
-/** 結束時間的說法：正數是「隔日 N 小時」，負數是「隔日前 N 小時」（隔日 00:00 之前） */
-export function endPhrase(hours: number): { prefix: string; amount: number } {
-  return hours >= 0 ? { prefix: '隔日', amount: hours } : { prefix: '隔日前', amount: -hours };
+export function endPhrase(hours: number, t: TFunction = i18n.t.bind(i18n)): { prefix: string; amount: number } {
+  return hours >= 0
+    ? { prefix: t('vehicleRunSchedule.range.nextDayPrefix'), amount: hours }
+    : { prefix: t('vehicleRunSchedule.range.beforeNextDayPrefix'), amount: -hours };
 }
 
-export function describeRange(settings: RunScheduleSettings): string {
-  const start = startPhrase(settings.beforeHours);
-  const end = endPhrase(settings.afterHours);
-  return `${start.prefix} ${start.amount} 小時 到 ${end.prefix} ${end.amount} 小時`;
+export function describeRange(settings: RunScheduleSettings, t: TFunction = i18n.t.bind(i18n)): string {
+  const start = startPhrase(settings.beforeHours, t);
+  const end = endPhrase(settings.afterHours, t);
+  return t('vehicleRunSchedule.range.describe', {
+    startPrefix: start.prefix,
+    startAmount: start.amount,
+    endPrefix: end.prefix,
+    endAmount: end.amount,
+  });
 }
 
-/** 以某營運日為「當日」時，範圍落在幾月幾日幾點（畫面上幫使用者換算） */
+function describeLogRange(settings: RunScheduleSettings, t: TFunction): string {
+  const start = startPhrase(settings.beforeHours, t);
+  const end = endPhrase(settings.afterHours, t);
+  return t('vehicleRunSchedule.range.describeLog', {
+    startPrefix: start.prefix,
+    startAmount: start.amount,
+    endPrefix: end.prefix,
+    endAmount: end.amount,
+  });
+}
+
+const CARD_NAME_KEY_BY_ZH = new Map<string, string>(
+  Object.entries(zhOperations.vehicleRunSchedule.cardNames).map(([key, zh]) => [zh, key]),
+);
+
+const CARD_PATTERNS = Object.entries(zhOperations.vehicleRunSchedule.cardPatterns).map(([key, zhTemplate]) => {
+  const names: string[] = [];
+  const parts = zhTemplate.split(/\{\{(\w+)\}\}/g);
+  let src = '^';
+  for (let i = 0; i < parts.length; i += 1) {
+    if (i % 2 === 0) src += parts[i].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    else {
+      names.push(parts[i]);
+      const isTrailing = i === parts.length - 2 && parts[parts.length - 1] === '';
+      src += isTrailing ? '(.+)' : '(.+?)';
+    }
+  }
+  src += '$';
+  return { key, regex: new RegExp(src), names };
+});
+
+export function translateRunCardName(
+  raw: string | null | undefined,
+  t: TFunction,
+  language: string,
+): string {
+  const text = String(raw ?? '').trim();
+  if (!text) return '';
+  if (!language.startsWith('en')) return text;
+  const exactKey = CARD_NAME_KEY_BY_ZH.get(text);
+  if (exactKey) return t(`vehicleRunSchedule.cardNames.${exactKey}`);
+  for (const pat of CARD_PATTERNS) {
+    const match = pat.regex.exec(text);
+    if (!match) continue;
+    const params: Record<string, string> = {};
+    pat.names.forEach((name, idx) => {
+      params[name] = match[idx + 1] ?? '';
+    });
+    return t(`vehicleRunSchedule.cardPatterns.${pat.key}`, params);
+  }
+  return translateRouteLabel(text, t, language);
+}
+
+export function translateRunLogActor(
+  actor: string | null | undefined,
+  t: TFunction,
+  language: string,
+): string {
+  if (!actor || actor === zhOperations.vehicleRunSchedule.systemActor) {
+    return t('vehicleRunSchedule.systemActor');
+  }
+  if (!language.startsWith('en')) return actor;
+  return actor;
+}
+
+export function translateRunLogTitle(
+  log: LogEntry,
+  t: TFunction,
+  language: string,
+): string {
+  if (!language.startsWith('en')) return log.title;
+  const detail = log.detail ?? {};
+  if (log.kind === 'settings' && detail.after && typeof detail.after === 'object') {
+    const after = detail.after as Partial<RunScheduleSettings>;
+    if (typeof after.generateAt === 'string' && typeof after.beforeHours === 'number' && typeof after.afterHours === 'number') {
+      return t('vehicleRunSchedule.logsTab.logSettingsTitle', {
+        time: after.generateAt,
+        range: describeLogRange({ generateAt: after.generateAt, beforeHours: after.beforeHours, afterHours: after.afterHours }, t),
+      });
+    }
+  }
+  if (log.kind === 'generate' && typeof detail.cards === 'number' && typeof detail.vehicles === 'number') {
+    const isAuto = detail.trigger === 'auto';
+    const base = t(
+      isAuto ? 'vehicleRunSchedule.logsTab.logGenerateAuto' : 'vehicleRunSchedule.logsTab.logGenerateManual',
+      { day: log.operating_day ?? '', vehicles: detail.vehicles, cards: detail.cards },
+    );
+    const rot = Number(detail.rotation ?? 0);
+    return rot > 0 ? `${base}${t('vehicleRunSchedule.logsTab.logGenerateRotationSuffix', { rotation: rot })}` : base;
+  }
+  if ((log.kind === 'plan_change' || log.kind === 'deviation') && typeof detail.vehicle === 'string' && typeof detail.trip_code === 'string' && typeof detail.flag === 'string') {
+    const flagKey = `vehicleRunSchedule.flags.${detail.flag}`;
+    const trFlag = t(flagKey);
+    return t('vehicleRunSchedule.logsTab.logCardFlagTitle', {
+      vehicle: detail.vehicle,
+      trip: detail.trip_code,
+      flag: trFlag === flagKey ? detail.flag : trFlag,
+    });
+  }
+  return log.title;
+}
+
 export function rangeClock(settings: RunScheduleSettings, day: Date): { start: Date; end: Date } {
   const midnight = new Date(day.getFullYear(), day.getMonth(), day.getDate());
   const nextMidnight = new Date(midnight.getFullYear(), midnight.getMonth(), midnight.getDate() + 1);

@@ -67,6 +67,37 @@ export class DataAdminService {
         AND t.table_schema NOT LIKE '\\_timescaledb%'
       ORDER BY t.table_schema, t.table_name
     `);
+    // 統計估計值在小表常常是 0（剛建、還沒 analyze）。估計不到 5 萬筆的表直接數實際筆數，
+    // 大表才用估計值，並在畫面標「約」（BUG-030）
+    // 時序表（TimescaleDB hypertable）母表本身的統計永遠是 0，資料在分段裡：改用它提供的估計函式，不去數
+    const hypertables = new Set<string>();
+    try {
+      const rows: Array<{ schema: string; name: string }> = await this.dataSource.query(
+        `SELECT hypertable_schema AS schema, hypertable_name AS name FROM timescaledb_information.hypertables`);
+      for (const row of rows) hypertables.add(`${row.schema}.${row.name}`);
+    } catch {
+      // 沒有 TimescaleDB
+    }
+    for (const table of tables as Array<{ schema: string; name: string; estimated_rows: string; exact?: boolean }>) {
+      if (hypertables.has(`${table.schema}.${table.name}`)) {
+        try {
+          const [row] = await this.dataSource.query(`SELECT approximate_row_count(format('%I.%I', $1::text, $2::text)::regclass)::bigint AS n`, [table.schema, table.name]);
+          if (row?.n != null) table.estimated_rows = String(row.n);
+        } catch {
+          // 保留原值
+        }
+        continue;
+      }
+      if (Number(table.estimated_rows) >= 50_000) continue;
+      try {
+        const ident = (value: string) => `"${value.replace(/"/g, '""')}"`;
+        const [row] = await this.dataSource.query(`SELECT count(*)::bigint AS n FROM ${ident(table.schema)}.${ident(table.name)}`);
+        table.estimated_rows = String(row?.n ?? table.estimated_rows);
+        table.exact = true;
+      } catch {
+        // 數不到（權限、鎖）就保留估計值
+      }
+    }
     const columns = await this.dataSource.query(`
       SELECT table_schema AS schema, table_name AS table, column_name AS name,
              data_type AS type, is_nullable = 'YES' AS nullable,

@@ -122,6 +122,13 @@ export function migrateStationEtaChildren(children: ChildWidget[]): ChildWidget[
   return out;
 }
 
+/** 用到班次中心資料的群組補上預設日期範圍（已經有就不動） */
+function withShiftCenterRange(el: CanvasElementProps): CanvasElementProps {
+  if (el.shiftCenterRange || !(el.children ?? []).some(child =>
+    'dataUrl' in child && child.dataUrl?.startsWith('/syncdrive-api/operation-metrics/shift-center'))) return el;
+  return { ...el, shiftCenterRange: { dateMode: 'operating', startTime: '00:00', timezone: 'Asia/Taipei' } };
+}
+
 function migrateCanvasElement(el: CanvasElementProps): CanvasElementProps {
   let next: CanvasElementProps = {
     ...el,
@@ -131,13 +138,7 @@ function migrateCanvasElement(el: CanvasElementProps): CanvasElementProps {
       // 地圖 v0.5 起一個月台一個點：進站動態卡片的舊站點代號（xxx_start／xxx_end）合回新代號
       .map(mergeLegacyPlatformStations),
   };
-  if (!next.shiftCenterRange && next.children.some(child =>
-    'dataUrl' in child && child.dataUrl?.startsWith('/syncdrive-api/operation-metrics/shift-center'))) {
-    next = {
-      ...next,
-      shiftCenterRange: { dateMode: 'operating', startTime: '00:00', timezone: 'Asia/Taipei' },
-    };
-  }
+  next = withShiftCenterRange(next);
   if (next.canvasKind === 'map-platform') {
     if (next.mapId === 'vtms-main-loop' || next.mapId === 'vtms-current') {
       next = { ...next, mapId: 't3-main-version' };
@@ -200,7 +201,13 @@ export function migratePlane(plane: DashboardPlane): DashboardPlane {
   // 班次群組補上獨立的過渡班次卡（已經有就不動）；三種班次卡統一成「班次在前、車號在底列中間」
   const withTransition = ensureTransitionShiftTemplate(upgraded).plane;
   // 範本留下、從沒接資料的「營運狀態」標籤補上綁定（已綁定或使用者改過的不動）
-  return bindOperationStatusBadges(switchEventCarouselKey(alignShiftCardLayouts(withTransition).plane)).plane;
+  const bound = bindOperationStatusBadges(switchEventCarouselKey(alignShiftCardLayouts(withTransition).plane)).plane;
+  /*
+   * 前面的升級可能把子元件的資料來源換成班次中心，日期範圍要在最後再補一次。
+   * 以前只在第一步補：第一次載入沒補、存回伺服器後第二次載入才補，判定「有變」又存回去，
+   * 加上存檔會通知重新讀取，就變成每秒存幾十次的迴圈（2026-12-13 BUG-050 驗證時發現）。
+   */
+  return { ...bound, elements: (bound.elements ?? []).map(withShiftCenterRange) };
 }
 
 /**

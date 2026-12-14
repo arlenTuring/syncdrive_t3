@@ -1,3 +1,4 @@
+import i18n from '../../../i18n';
 import { resolveMaintenanceTasksBackendUrl } from './maintenanceTasksApi';
 
 export type MapWaypointItem = {
@@ -16,7 +17,7 @@ export type MapWaypointItem = {
 /** 下拉要顯示的字：有取名就用名字，代號放在後面對照 */
 export function waypointOptionLabel(item: MapWaypointItem): string {
   const alias = item.alias?.trim();
-  return alias ? `${alias}（${item.waypointCode}）` : item.waypointCode;
+  return alias ? `${alias} (${item.waypointCode})` : item.waypointCode;
 }
 
 export type MapWaypointsResponse = {
@@ -32,7 +33,7 @@ export async function fetchMapWaypoints(
     `${backendUrl}/syncdrive-api/map/${encodeURIComponent(mapId)}/waypoints`,
   );
   if (!res.ok) {
-    throw new Error(`載入途經點失敗（${res.status}）`);
+    throw new Error(i18n.t('wizardsExt.maintenanceTasks.loadWaypointsFailed', { status: res.status }));
   }
   return res.json() as Promise<MapWaypointsResponse>;
 }
@@ -62,7 +63,7 @@ export async function fetchMapStations(
     `${backendUrl}/syncdrive-api/map/${encodeURIComponent(mapId)}/operation-nodes`,
   );
   if (!res.ok) {
-    throw new Error(`載入停靠站失敗（${res.status}）`);
+    throw new Error(i18n.t('wizardsExt.maintenanceTasks.loadStationsFailed', { status: res.status }));
   }
   return res.json() as Promise<MapStationsResponse>;
 }

@@ -6,11 +6,12 @@ import {
   operatingNowFrom,
   type OperatingClockState,
 } from '../../dashboard/utils/operatingClock';
+import { wallClock } from '../../../lib/systemTime';
 
 const pad = (value: number) => String(value).padStart(2, '0');
 
 function formatClock(ms: number, locale: string): { time: string; date: string } {
-  const date = new Date(ms);
+  const date = wallClock(ms);
   const weekday = new Intl.DateTimeFormat(locale, { weekday: 'short' }).format(date).replace('週', '');
   const open = locale.startsWith('zh') ? '（' : ' (';
   const close = locale.startsWith('zh') ? '）' : ')';

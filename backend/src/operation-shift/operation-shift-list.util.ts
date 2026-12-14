@@ -83,6 +83,8 @@ export type OperationShiftListItem = {
   publish_check_label: string;
   created_at: string;
   updated_at: string;
+  /** 版本比對用（updated_at 原始值），儲存時帶回 expected_revision（BUG-075） */
+  revision: string;
   /**
    * 排班結果的製作時間（ISO）。自動生成取 scheduleOutput.generatedAt，其次
    * scheduleOutput.plan.generatedAt；舊資料沒有記錄就是 null（畫面顯示「未記錄」），
@@ -190,6 +192,7 @@ export function toOperationShiftListItem(
     publish_check_label: OPERATION_SHIFT_PUBLISH_CHECK_LABEL[publishCheckState],
     created_at: formatOperationShiftTimestamp(row.createdAt),
     updated_at: formatOperationShiftTimestamp(row.updatedAt),
+    revision: String(row.updatedAt ?? ''),
     generated_at: generated.at,
     generated_at_source: generated.source,
     generated_at_label:

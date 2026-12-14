@@ -1,3 +1,4 @@
+import i18n from '../../../i18n';
 import { resolveMaintenanceTasksBackendUrl } from './maintenanceTasksApi';
 
 export type FieldEquipmentKind =
@@ -78,7 +79,7 @@ export async function fetchMapFieldEquipment(
     `${backendUrl}/syncdrive-api/map/${encodeURIComponent(mapId)}/field-equipment${qs}`,
   );
   if (!res.ok) {
-    throw new Error(`載入場域設施失敗（${res.status}）`);
+    throw new Error(i18n.t('wizardsExt.maintenanceTasks.loadEquipmentFailed', { status: res.status }));
   }
   return res.json() as Promise<FieldEquipmentResponse>;
 }

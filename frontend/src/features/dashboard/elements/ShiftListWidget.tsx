@@ -1,16 +1,11 @@
-/**
- * ShiftListWidget
- * 儀表板「班次清單」元件：含正線班次 / 整備班次兩個 Tab，
- * 每列渲染一班次資料（班次代號、運行方向、執行載具、路線進度、狀態、發車時間）。
- */
 import { useState, useMemo } from 'react';
-import { ExternalLink } from 'lucide-react';
+import { Bus, ExternalLink } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import type { ShiftListWidget } from '../types';
 import { useWidgetData } from './useWidgetData';
 import { useIsEditMode } from '../utils/widgetEditPreview';
-import { FONT_FAMILY_PRIMARY } from '../../../styles/tokens';
-
-// ─── 型別 ─────────────────────────────────────────────────────────────────────
+import { FONT_FAMILY_PRIMARY, tokenVar } from '../../../styles/tokens';
+import { translateDashboardText } from '../utils/translateDashboardDisplay';
 
 interface ShiftRow {
   shift_key?: string;
@@ -24,31 +19,25 @@ interface ShiftRow {
   status_color?: string;
   depart_time?: string;
   end_time?: string;
-  // 路線進度相關
   st_a?: string;
   st_b?: string;
   st_c?: string;
   segment_index?: number | string;
   segment_remain_pct?: number | string;
   route_progress?: number | string;
-  // 整備專用
   maint_type_label?: string;
   maint_type_bg?: string;
   maint_type_color?: string;
   line_kind?: string;
 }
 
-// ─── 內聯路線進度軌道 ─────────────────────────────────────────────────────────
-
-function InlineRouteTrack({ row, isMainline }: { row: ShiftRow; isMainline: boolean }) {
+function InlineRouteTrack({ row, isMainline, tr }: { row: ShiftRow; isMainline: boolean; tr: (s: string) => string }) {
   const ACTIVE_COLOR = '#2B7FFF';
   const INACTIVE_COLOR = '#3f3f46';
   const DOT_ACTIVE = '#99A1AF';
 
-  // 計算進度百分比（0-100）
   const segIdx = Number(row.segment_index ?? 0);
   const segRemain = Number(row.segment_remain_pct ?? 100);
-  // 每段佔整體 50%（3 站 → 2 段）
   const segCount = isMainline ? 2 : 1;
   const completedSegs = segIdx;
   const currentSegProgress = 1 - segRemain / 100;
@@ -56,16 +45,14 @@ function InlineRouteTrack({ row, isMainline }: { row: ShiftRow; isMainline: bool
     segCount > 0 ? ((completedSegs + currentSegProgress) / segCount) * 100 : Number(row.route_progress ?? 0);
   const pct = Math.min(100, Math.max(0, rawPct));
 
-  // 站名只用 SQL 給的；沒給就顯示「—」，不補寫死的站名
   const stations = isMainline
-    ? [row.st_a ?? '—', row.st_b ?? '—', row.st_c ?? '—']
-    : [row.st_a ?? '—', row.st_c ?? '—'];
+    ? [tr(row.st_a ?? '—'), tr(row.st_b ?? '—'), tr(row.st_c ?? '—')]
+    : [tr(row.st_a ?? '—'), tr(row.st_c ?? '—')];
 
   const stationPcts = isMainline ? [0, 50, 100] : [0, 100];
 
   return (
     <div style={{ position: 'relative', width: '100%', height: 40 }}>
-      {/* 軌道背景 */}
       <div
         style={{
           position: 'absolute',
@@ -92,7 +79,6 @@ function InlineRouteTrack({ row, isMainline }: { row: ShiftRow; isMainline: bool
         />
       </div>
 
-      {/* 站點圓點 + 標籤 */}
       {stations.map((name, i) => {
         const sp = stationPcts[i];
         const passed = pct >= sp;
@@ -134,7 +120,6 @@ function InlineRouteTrack({ row, isMainline }: { row: ShiftRow; isMainline: bool
         );
       })}
 
-      {/* 車輛圖示 */}
       <div
         style={{
           position: 'absolute',
@@ -149,27 +134,29 @@ function InlineRouteTrack({ row, isMainline }: { row: ShiftRow; isMainline: bool
           alignItems: 'center',
           justifyContent: 'center',
           zIndex: 3,
-          fontSize: 10,
+          color: tokenVar('text-primary'),
         }}
       >
-        🚌
+        <Bus size={11} />
       </div>
     </div>
   );
 }
-
-// ─── 表格列 ───────────────────────────────────────────────────────────────────
 
 function ShiftTableRow({
   row,
   isMainline,
   fontSize,
   isEven,
+  tr,
+  detailsText,
 }: {
   row: ShiftRow;
   isMainline: boolean;
   fontSize: number;
   isEven: boolean;
+  tr: (s: string) => string;
+  detailsText: string;
 }) {
   const fs = fontSize;
   const pillFs = Math.max(10, fs - 1);
@@ -181,12 +168,10 @@ function ShiftTableRow({
         borderBottom: '1px solid rgba(255,255,255,0.05)',
       }}
     >
-      {/* 班次代號 */}
       <td style={{ padding: '6px 8px', fontSize: fs, color: '#D1D5DC', fontWeight: 600, whiteSpace: 'nowrap' }}>
         {row.trip_code ?? '—'}
       </td>
 
-      {/* 運行方向 */}
       <td style={{ padding: '6px 8px', whiteSpace: 'nowrap' }}>
         {isMainline ? (
           <span
@@ -200,24 +185,21 @@ function ShiftTableRow({
               color: row.direction_pill_color ?? '#8EC5FF',
             }}
           >
-            {row.direction_label ?? '—'}
+            {row.direction_label ? tr(row.direction_label) : '—'}
           </span>
         ) : (
           <span style={{ fontSize: fs, color: '#71717B' }}>—</span>
         )}
       </td>
 
-      {/* 執行載具 */}
       <td style={{ padding: '6px 8px', fontSize: fs, color: '#99A1AF', whiteSpace: 'nowrap' }}>
         {row.vehicle_code ?? '—'}
       </td>
 
-      {/* 路線進度 */}
       <td style={{ padding: '6px 8px', minWidth: 260 }}>
-        <InlineRouteTrack row={row} isMainline={isMainline} />
+        <InlineRouteTrack row={row} isMainline={isMainline} tr={tr} />
       </td>
 
-      {/* 班次狀態 */}
       <td style={{ padding: '6px 8px', whiteSpace: 'nowrap' }}>
         {isMainline ? (
           <span
@@ -242,7 +224,7 @@ function ShiftTableRow({
                 flexShrink: 0,
               }}
             />
-            {row.status_label ?? '—'}
+            {row.status_label ? tr(row.status_label) : '—'}
           </span>
         ) : (
           <span
@@ -258,12 +240,11 @@ function ShiftTableRow({
               color: row.maint_type_color ?? '#FFB86A',
             }}
           >
-            {row.maint_type_label ?? row.status_label ?? '—'}
+            {row.maint_type_label ? tr(row.maint_type_label) : row.status_label ? tr(row.status_label) : '—'}
           </span>
         )}
       </td>
 
-      {/* 發車時間（預計/實際） */}
       <td style={{ padding: '6px 8px', whiteSpace: 'nowrap' }}>
         <span style={{ fontSize: fs, color: '#99A1AF' }}>
           {row.depart_time ?? '—'}
@@ -276,7 +257,6 @@ function ShiftTableRow({
         </span>
       </td>
 
-      {/* 查看詳情 */}
       <td style={{ padding: '6px 8px', whiteSpace: 'nowrap' }}>
         <button
           type="button"
@@ -293,7 +273,7 @@ function ShiftTableRow({
             padding: 0,
           }}
         >
-          查看詳情
+          {detailsText}
           <ExternalLink size={10} />
         </button>
       </td>
@@ -301,34 +281,31 @@ function ShiftTableRow({
   );
 }
 
-// ─── 主元件 ───────────────────────────────────────────────────────────────────
-
 export function ShiftListWidgetView({ widget }: { widget: ShiftListWidget }) {
+  const { t, i18n } = useTranslation();
   const isEditMode = useIsEditMode();
+  const tr = (s: string) => (!isEditMode ? translateDashboardText(s, i18n.language) : s);
+
   const [activeTab, setActiveTab] = useState<'mainline' | 'maintenance'>(
     widget.defaultTab === 'maintenance' ? 'maintenance' : 'mainline',
   );
 
   const DS = widget.dataSourceId ?? 'default-internal';
   const fs = widget.fontSize ?? 12;
-
   const REFRESH_MODE = 'event' as const;
 
-  // 正線班次資料
   const mainlineState = useWidgetData({
     dataSourceId: DS,
     sqlQuery: widget.mainlineSqlQuery,
     refreshMode: REFRESH_MODE,
   });
 
-  // 整備班次資料
   const maintenanceState = useWidgetData({
     dataSourceId: DS,
     sqlQuery: widget.maintenanceSqlQuery,
     refreshMode: REFRESH_MODE,
   });
 
-  // 目前班表名稱
   const scheduleState = useWidgetData({
     dataSourceId: DS,
     sqlQuery: widget.currentScheduleSqlQuery,
@@ -338,22 +315,21 @@ export function ShiftListWidgetView({ widget }: { widget: ShiftListWidget }) {
   const currentScheduleName = useMemo(() => {
     const row = scheduleState.data[0];
     if (!row) return '';
-    return (
-      String(row.schedule_name ?? row.name ?? '')
-    );
+    return String(row.schedule_name ?? row.name ?? '');
   }, [scheduleState.data]);
 
   const isMainline = activeTab === 'mainline';
   const currentState = isMainline ? mainlineState : maintenanceState;
   const rows = currentState.data as ShiftRow[];
 
-  // ─── HEADER ROW ───────────────────────────────────────────────────────────
-
-  const HEADER_COLS = isMainline
-    ? ['班次代號', '運行方向', '執行載具', '路線進度', '班次狀態', '發車時間（預計/實際）', '']
-    : ['班次代號', '整備類型', '執行載具', '路線進度', '班次狀態', '發車時間（預計/實際）', ''];
+  const HEADER_COLS = (
+    isMainline
+      ? ['班次代號', '運行方向', '執行載具', '路線進度', '班次狀態', '發車時間（預計/實際）', '']
+      : ['班次代號', '整備類型', '執行載具', '路線進度', '班次狀態', '發車時間（預計/實際）', '']
+  ).map((col) => (col ? translateDashboardText(col, i18n.language) : ''));
 
   const TAB_UNDERLINE = '2px solid #2B7FFF';
+  const detailsText = t('dashboardExt.widgetChrome.viewDetails', { defaultValue: '查看詳情' });
 
   return (
     <div
@@ -368,7 +344,6 @@ export function ShiftListWidgetView({ widget }: { widget: ShiftListWidget }) {
         fontFamily: FONT_FAMILY_PRIMARY,
       }}
     >
-      {/* ── Tab Bar ─────────────────────────────────────────────────────── */}
       <div
         style={{
           display: 'flex',
@@ -380,10 +355,10 @@ export function ShiftListWidgetView({ widget }: { widget: ShiftListWidget }) {
           backgroundColor: 'rgba(255,255,255,0.02)',
         }}
       >
-        {/* 左側 Tab */}
         <div style={{ display: 'flex', gap: 0 }}>
           {(['mainline', 'maintenance'] as const).map((tab) => {
-            const label = tab === 'mainline' ? '正線班次' : '整備班次';
+            const rawTabLabel = tab === 'mainline' ? '正線班次' : '整備班次';
+            const label = translateDashboardText(rawTabLabel, i18n.language);
             const isActive = activeTab === tab;
             return (
               <button
@@ -410,9 +385,10 @@ export function ShiftListWidgetView({ widget }: { widget: ShiftListWidget }) {
           })}
         </div>
 
-        {/* 右側：目前班表 */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, paddingRight: 4 }}>
-          <span style={{ fontSize: fs - 1, color: '#52525C', whiteSpace: 'nowrap' }}>目前班表</span>
+          <span style={{ fontSize: fs - 1, color: '#52525C', whiteSpace: 'nowrap' }}>
+            {t('dashboardExt.widgetChrome.currentSchedule', { defaultValue: '目前班表' })}
+          </span>
           {currentScheduleName ? (
             <span
               style={{
@@ -425,7 +401,7 @@ export function ShiftListWidgetView({ widget }: { widget: ShiftListWidget }) {
                 whiteSpace: 'nowrap',
               }}
             >
-              {currentScheduleName}
+              {tr(currentScheduleName)}
             </span>
           ) : (
             <span
@@ -441,7 +417,6 @@ export function ShiftListWidgetView({ widget }: { widget: ShiftListWidget }) {
         </div>
       </div>
 
-      {/* ── 表格區塊 ────────────────────────────────────────────────────── */}
       <div style={{ flex: 1, overflow: 'auto' }}>
         {currentState.loading && rows.length === 0 ? (
           <div
@@ -454,7 +429,7 @@ export function ShiftListWidgetView({ widget }: { widget: ShiftListWidget }) {
               fontSize: fs,
             }}
           >
-            載入中…
+            {t('dashboardExt.widgetChrome.loading', { defaultValue: '載入中…' })}
           </div>
         ) : rows.length === 0 && !isEditMode ? (
           <div
@@ -467,7 +442,9 @@ export function ShiftListWidgetView({ widget }: { widget: ShiftListWidget }) {
               fontSize: fs,
             }}
           >
-            暫無{isMainline ? '正線' : '整備'}班次
+            {isMainline
+              ? t('dashboardExt.widgetChrome.noMainlineTrips', { defaultValue: '暫無正線班次' })
+              : t('dashboardExt.widgetChrome.noMaintTrips', { defaultValue: '暫無整備班次' })}
           </div>
         ) : (
           <table
@@ -477,7 +454,6 @@ export function ShiftListWidgetView({ widget }: { widget: ShiftListWidget }) {
               tableLayout: 'auto',
             }}
           >
-            {/* 表頭 */}
             <thead>
               <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
                 {HEADER_COLS.map((col, i) => (
@@ -499,7 +475,6 @@ export function ShiftListWidgetView({ widget }: { widget: ShiftListWidget }) {
               </tr>
             </thead>
             <tbody>
-              {/* 編輯模式下若無資料，顯示佔位列 */}
               {rows.length === 0 && isEditMode
                 ? Array.from({ length: 3 }).map((_, i) => (
                     <tr
@@ -530,6 +505,8 @@ export function ShiftListWidgetView({ widget }: { widget: ShiftListWidget }) {
                       isMainline={isMainline}
                       fontSize={fs}
                       isEven={i % 2 === 0}
+                      tr={tr}
+                      detailsText={detailsText}
                     />
                   ))}
             </tbody>

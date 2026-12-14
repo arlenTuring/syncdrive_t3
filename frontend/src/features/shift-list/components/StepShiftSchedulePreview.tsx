@@ -258,8 +258,11 @@ function describeStationDwellSeconds(routes: ShiftScheduleSelectedRoute[]): stri
   }
   if (values.size === 0) return '—';
   const sorted = [...values].sort((a, b) => a - b);
-  if (sorted.length === 1) return `${sorted[0]} 秒`;
-  return `${sorted[0]}～${sorted[sorted.length - 1]} 秒（依站點不同）`;
+  if (sorted.length === 1) return i18n.t('wizardsExt.shiftWizard.previewExt.dwellSingle', { sec: sorted[0] });
+  return i18n.t('wizardsExt.shiftWizard.previewExt.dwellRange', {
+    min: sorted[0],
+    max: sorted[sorted.length - 1],
+  });
 }
 
 function SimpleNameLine({ label, value, wizard = false }: { label?: string; value: string; wizard?: boolean }) {
@@ -653,7 +656,7 @@ export function StepShiftSchedulePreview({
             <MetaRows
               items={[
                 { label: t('shiftList.schedulePreview.name'), value: draft.basic.name },
-                { label: '靠站時間', value: describeStationDwellSeconds(orderedRoutes) },
+                { label: t('wizardsExt.shiftWizard.previewExt.dwellLabel'), value: describeStationDwellSeconds(orderedRoutes) },
                 { label: t('shiftList.schedulePreview.version'), value: draft.basic.version },
                 { label: t('shiftList.schedulePreview.remarks'), value: draft.basic.remarks },
               ]}
@@ -683,10 +686,10 @@ export function StepShiftSchedulePreview({
           ) : wizard && !routeDetailsOpen ? (
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
               <p className="min-w-0 text-body-s text-text-primary">
-                {orderedRoutes.map((route) => route.routeName).join('、')}
+                {orderedRoutes.map((route) => route.routeName).join(t('common.listSeparator'))}
               </p>
               <Button variant="text" trailingIcon={<ChevronDown />} aria-expanded={false} onPress={() => setRouteDetailsOpen(true)}>
-                展開明細
+                {t('wizardsExt.shiftWizard.previewExt.expandDetails')}
               </Button>
             </div>
           ) : (
@@ -694,10 +697,10 @@ export function StepShiftSchedulePreview({
               {wizard ? (
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                   <p className="min-w-0 text-body-s text-text-primary">
-                    {orderedRoutes.map((route) => route.routeName).join('、')}
+                    {orderedRoutes.map((route) => route.routeName).join(t('common.listSeparator'))}
                   </p>
                   <Button variant="text" trailingIcon={<ChevronDown className="rotate-180" />} aria-expanded onPress={() => setRouteDetailsOpen(false)}>
-                    收起明細
+                    {t('wizardsExt.shiftWizard.previewExt.collapseDetails')}
                   </Button>
                 </div>
               ) : null}
@@ -763,7 +766,7 @@ export function StepShiftSchedulePreview({
               return stationCount + movingCount === 0;
             }) ? (
               wizard ? (
-                <p className="text-body-s text-text-primary">暫時不做</p>
+                <p className="text-body-s text-text-primary">{t('wizardsExt.shiftWizard.previewExt.skipActionsForNow')}</p>
               ) : (
                 <p className="text-body-s text-text-quaternary">{t('shiftList.schedulePreview.noActions')}</p>
               )
@@ -872,7 +875,7 @@ export function StepShiftSchedulePreview({
               {!output.feasibilityReport.ok && draft.creationMode !== 'manual' && (
                 <div className={wizard ? 'mb-4 space-y-2 rounded-lg bg-surface-primary px-4 py-3' : 'mb-3 space-y-2'}>
                   {wizard ? (
-                    <p className="mb-1 text-body-s-bold text-text-primary">系統可行性檢驗</p>
+                    <p className="mb-1 text-body-s-bold text-text-primary">{t('wizardsExt.shiftWizard.previewExt.feasibilityHeading')}</p>
                   ) : null}
                   {output.feasibilityReport.errors.map((issue) => (
                     <div
@@ -896,7 +899,7 @@ export function StepShiftSchedulePreview({
               )}
 
               <div className="mb-3 flex shrink-0 items-center gap-4">
-                <Tabs idBase="schedule-preview" label="班表檢視" className="shrink-0 border-b border-border-quaternary" value={activeTab} onChange={setActiveTab} items={[{ id: 'schedule', label: t('shiftList.schedulePreview.tripPreview') }, { id: 'capacity', label: t('shiftList.schedulePreview.capacityTrend') }]} />
+                <Tabs idBase="schedule-preview" label={t('wizardsExt.shiftWizard.adjustExt.tabsLabel')} className="shrink-0 border-b border-border-quaternary" value={activeTab} onChange={setActiveTab} items={[{ id: 'schedule', label: t('shiftList.schedulePreview.tripPreview') }, { id: 'capacity', label: t('shiftList.schedulePreview.capacityTrend') }]} />
 
                 <div className="flex min-w-0 flex-1 items-center gap-2 pb-2">
                   <div className={`flex min-w-0 flex-1 items-center gap-2 ${gridWizard ? 'flex-wrap justify-end' : 'overflow-x-auto'}`}>

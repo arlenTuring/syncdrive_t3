@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import type { MapAreaObject } from '../types/area'
 import type { MapBasemapObject } from '../types/basemap'
 import type { FacilityObject } from '../types/facility'
@@ -45,6 +46,7 @@ export function FacilityRefFieldPositionSection({
   onFieldFocus,
   onFieldBlur,
 }: Props) {
+  const { t } = useTranslation()
   const position = getRefFieldPosition(facility.parameters)
   const params = facility.parameters
   const hasPosition = hasValidRefFieldPosition(facility.parameters)
@@ -58,31 +60,34 @@ export function FacilityRefFieldPositionSection({
     label: string
     id: string
   }[] = [
-    { key: 'xM', label: '場域橫向座標 (m)', id: 'facility-ref-pos-x' },
-    { key: 'yM', label: '場域縱向座標 (m)', id: 'facility-ref-pos-y' },
+    { key: 'xM', label: t('mapFenceExt.refFieldPos.xM'), id: 'facility-ref-pos-x' },
+    { key: 'yM', label: t('mapFenceExt.refFieldPos.yM'), id: 'facility-ref-pos-y' },
   ]
 
   return (
     <section className="space-y-2.5 rounded-lg border border-border-theme-light bg-surface-theme p-3">
       <h3 className="text-caption-2 uppercase text-text-theme">
-        場域座標（公尺）
+        {t('mapFenceExt.refFieldPos.title')}
       </h3>
       <p className="text-caption-2 text-text-quaternary">
         {readOnly
-          ? '此元件在實際場域中的代表點（唯讀）。座標為場域公尺（原點左下，橫向／縱向）。'
+          ? t('mapFenceExt.refFieldPos.readOnlyHint')
           : autoMapped
-            ? '此元件在實際場域中的代表點。放置、載入與圖台拖曳／微調時會依高精軌道映射自動更新；亦可在此手動修改。調整像素尺寸不會改變此位置。座標為場域公尺（原點左下，橫向／縱向）。'
-            : '此元件在實際場域中的代表點；僅能在此手動設定。圖台拖曳或調整像素尺寸不會改變此位置。座標為場域公尺（原點左下，橫向／縱向）。'}
+            ? t('mapFenceExt.refFieldPos.autoHint')
+            : t('mapFenceExt.refFieldPos.manualHint')}
       </p>
       {hasPosition ? (
         <p className="rounded-md border border-border-theme-light bg-surface-theme px-2 py-1.5 font-mono text-body-xs text-text-theme-light">
-          代表點：({position.xM!.toFixed(2)}, {position.yM!.toFixed(2)}) m
+          {t('mapFenceExt.refFieldPos.pointSummary', {
+            x: position.xM!.toFixed(2),
+            y: position.yM!.toFixed(2),
+          })}
         </p>
       ) : (
         <p className="text-caption-2 text-status-warning">
           {autoMapped
-            ? '尚未設定場域座標（目前無法由圖台映射帶入）。'
-            : '尚未設定場域座標。'}
+            ? t('mapFenceExt.refFieldPos.unsetAuto')
+            : t('mapFenceExt.refFieldPos.unsetManual')}
         </p>
       )}
       <div className="grid grid-cols-1 gap-2">

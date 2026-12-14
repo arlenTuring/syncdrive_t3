@@ -8,6 +8,7 @@ import {
   emptyEditorDraft,
   isCreateTemplateStepComplete,
   isCreateTemplateStepUnlocked,
+  createTemplateStepIncompleteReason,
   isCreateTemplateStep1Complete,
   isCreateTemplateStep2Complete,
   resolveTimeTemplateDraftName,
@@ -353,6 +354,8 @@ export function CreateTimeTemplateModal({
   const autoSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const draftRef = useRef(draft);
   const savedTemplateIdRef = useRef(savedTemplateId);
+  /** 目前畫面內容對應的後端版本；別人先存過時後端回 409，不覆蓋（BUG-075） */
+  const revisionRef = useRef<string | undefined>(undefined);
 
   draftRef.current = draft;
   savedTemplateIdRef.current = savedTemplateId;
@@ -369,10 +372,12 @@ export function CreateTimeTemplateModal({
     };
     const existingId = savedTemplateIdRef.current ?? editTemplateId;
     if (existingId) {
-      await updateTimeTemplateDraft(existingId, payload);
+      const updated = await updateTimeTemplateDraft(existingId, { ...payload, expected_revision: revisionRef.current });
+      revisionRef.current = updated.revision ?? revisionRef.current;
       return existingId;
     }
     const created = await createTimeTemplateDraft(payload);
+    revisionRef.current = created.revision;
     setSavedTemplateId(created.template_id);
     savedTemplateIdRef.current = created.template_id;
     onSavedDraft?.();
@@ -428,6 +433,7 @@ export function CreateTimeTemplateModal({
       .then((detail) => {
         if (cancelled) return;
         skipAutoSaveOnce.current = true;
+        revisionRef.current = detail.revision;
         setDraft(buildEditorDraftFromStored(detail.name, detail.body ?? {}));
         setHydrated(true);
         setMaxReachedStep(3);
@@ -634,6 +640,9 @@ export function CreateTimeTemplateModal({
 
         {!(step === 2 && scheduleFullscreen) && (
         <footer className="flex shrink-0 flex-col gap-1 border-t border-border-quaternary px-8 py-4">
+          {!loading && !loadError && !canGoNext && createTemplateStepIncompleteReason(step, draft) ? (
+            <p className="text-right text-body-xs text-status-warning">{createTemplateStepIncompleteReason(step, draft)}</p>
+          ) : null}
           {(saveError || autoSaveStatus === 'error') && (
             <p className="text-body-xs text-status-error-emphasis">{saveError ?? t('timeTemplates.createWizard.autoSaveFailed')}</p>
           )}

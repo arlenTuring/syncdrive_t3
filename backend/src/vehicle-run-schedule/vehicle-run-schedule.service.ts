@@ -75,6 +75,7 @@ type OrderRow = {
   ended: string | null;
   cancel_at: string | null;
   closed_reason: string | null;
+  cancel_source: string | null;
   trip_code: string | null;
 };
 
@@ -227,8 +228,9 @@ export class VehicleRunScheduleService implements OnModuleInit, OnModuleDestroy 
     }
     const legs: Array<{ operating_day: string; shunts: RotationLegInput[] }> = await this.dataSource.query(
       `SELECT operating_day, shunts FROM vehicle_rotation_items
-       WHERE status IN ('confirmed', 'done', 'aborted') AND operating_day = ANY($1)`,
-      [days],
+       WHERE status IN ('confirmed', 'done', 'aborted') AND operating_day = ANY($1)
+         AND (clock_run IS NULL OR clock_run = $2::text)`,
+      [days, this.clock.testRun()],
     );
     const cards = collectCards({
       plans,
@@ -252,11 +254,21 @@ export class VehicleRunScheduleService implements OnModuleInit, OnModuleDestroy 
       const [row] = await this.dataSource.query('SELECT * FROM vehicle_run_schedules WHERE id = $1', [id]);
       return row ?? null;
     }
-    // 此刻在用的那一張：範圍還沒結束、最新產出的
+    // 此刻在用的那一張：相鄰兩天的範圍會重疊（前一天延到隔天清晨、隔天從前一晚開始），
+    // 重疊時段以「此刻的營運日」那一張為準；凌晨 00:00～06:00 不能還停在前一天（BUG-064）。
+    // 此刻的營運日沒有產出時，才退回範圍涵蓋此刻、最晚開始的那一張，再退回最近一張還沒結束的。
     const now = this.clock.now();
+    const today = this.clock.operatingDay();
     const [row] = await this.dataSource.query(
-      `SELECT * FROM vehicle_run_schedules WHERE window_end > $1 ORDER BY window_start ASC, generated_at DESC LIMIT 1`,
-      [now],
+      `SELECT * FROM vehicle_run_schedules
+       WHERE window_end > $1
+       ORDER BY (operating_day = $2 AND window_start <= $1) DESC,
+                (window_start <= $1) DESC,
+                CASE WHEN window_start <= $1 THEN window_start END DESC,
+                window_start ASC,
+                generated_at DESC
+       LIMIT 1`,
+      [now, today],
     );
     if (row) {
       const [latest] = await this.dataSource.query(
@@ -396,7 +408,8 @@ export class VehicleRunScheduleService implements OnModuleInit, OnModuleDestroy 
     const rows: OrderRow[] = await this.dataSource.query(
       `SELECT order_id, payload->>'plan_order_id' AS plan_order_id, vehicle_code, status, planned_start, planned_end,
               payload->>'op_started_at' AS started, payload->>'op_completed_at' AS ended,
-              payload->>'cancel_requested_at' AS cancel_at, payload->>'closed_reason' AS closed_reason, trip_code
+              payload->>'cancel_requested_at' AS cancel_at, payload->>'closed_reason' AS closed_reason,
+              payload->>'cancel_source' AS cancel_source, trip_code
        FROM operation_orders
        WHERE order_id = ANY($1) OR payload->>'plan_order_id' = ANY($1)
           OR (vehicle_code = ANY($2) AND planned_start < $4 AND planned_end > $3)
@@ -414,6 +427,7 @@ export class VehicleRunScheduleService implements OnModuleInit, OnModuleDestroy 
       endedAt: num(row.ended),
       cancelRequested: row.cancel_at != null,
       closedReason: row.closed_reason,
+      cancelSource: row.cancel_source,
       tripCode: row.trip_code,
     }));
   }

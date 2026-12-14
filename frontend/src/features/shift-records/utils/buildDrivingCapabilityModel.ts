@@ -1,4 +1,8 @@
+import type { TFunction } from 'i18next';
+import i18n from '../../../i18n';
+import { zhOperations } from '../../../i18n/locales/sections/operations.zh';
 import type { ShiftRecordAction, ShiftRecordDetail } from '../api/shiftRecordsApi';
+import { translateRouteLabel } from '../types';
 import {
   catalogVisualForActionType,
   catalogVisualForCode,
@@ -55,7 +59,7 @@ export type DrivingCapabilityModel = {
   durationSeconds: number;
   plannedDurationHms: string;
   actualDurationHms: string;
-  punctuality: '準時' | '延誤' | '進行中' | '—';
+  punctuality: string;
   rangeStartMs: number;
   rangeEndMs: number;
   statusSegments: StatusSegment[];
@@ -195,23 +199,26 @@ function routeParts(routeLabel: string): string[] {
   return routeLabel.split('→').map((s) => s.trim()).filter(Boolean);
 }
 
-/** 起訖站只看訂單的路線（route_label），不看班次代號開頭 */
-function routeEndpoints(routeLabel: string): string {
+function routeEndpoints(routeLabel: string, t: TFunction, language: string): string {
   const parts = routeParts(routeLabel);
   if (parts.length >= 2) {
-    return `${parts[0]}站 ➔ ${parts[parts.length - 1]}站`;
+    const from = translateRouteLabel(parts[0], t, language);
+    const to = translateRouteLabel(parts[parts.length - 1], t, language);
+    return t('shiftRecordsExt.capability.routeEndpoints', { from, to });
   }
-  return routeLabel || '—';
+  return translateRouteLabel(routeLabel, t, language) || '—';
 }
 
-/** 上下行看路線起訖（S2W→N2W 上行、N2W→S2W 下行）；看不出來就只寫「路線」 */
-function directionLabel(routeLabel: string): string {
+function directionLabel(routeLabel: string, t: TFunction): string {
   const parts = routeParts(routeLabel);
-  const from = parts[0]?.replace(/(上行|下行).*$/, '');
-  const to = parts[parts.length - 1]?.replace(/(上行|下行).*$/, '');
-  if (from === 'S2W' && to === 'N2W') return '上行路線';
-  if (from === 'N2W' && to === 'S2W') return '下行路線';
-  return '路線';
+  const upWord = zhOperations.shiftRecordsExt.routeTerms.upbound;
+  const downWord = zhOperations.shiftRecordsExt.routeTerms.downbound;
+  const dirRegex = new RegExp(`(${upWord}|${downWord}).*$`);
+  const from = parts[0]?.replace(dirRegex, '');
+  const to = parts[parts.length - 1]?.replace(dirRegex, '');
+  if (from === 'S2W' && to === 'N2W') return t('shiftRecordsExt.capability.upboundRoute');
+  if (from === 'N2W' && to === 'S2W') return t('shiftRecordsExt.capability.downboundRoute');
+  return t('shiftRecordsExt.capability.genericRoute');
 }
 
 function asKind(code: string | null): TimelineEventKind {
@@ -231,7 +238,6 @@ function actionChannel(
 function stationLabel(action: ShiftRecordAction): string | undefined {
   const named = String(action.station_display_name ?? '').trim();
   if (named) return named;
-  // 站點代號有大寫（N2W_U）也有小寫（t3_d，車端 task_group 帶的）
   const id = String(action.station_id ?? '').toUpperCase();
   if (id.includes('N2W') || id === 'STATION_1' || id === 'STATION_2') return 'N2W';
   if (id.includes('S2W') || id === 'STATION_5' || id === 'STATION_6') return 'S2W';
@@ -243,33 +249,43 @@ function eventLabel(
   action: ShiftRecordAction,
   visualLabel: string,
   kind: TimelineEventKind,
-  _station?: string,
+  t: TFunction,
 ): string {
   const protocol = String(action.action_type ?? '').toUpperCase();
-  if (protocol === 'EMERGENCY_BRAKE') return '緊急剎車';
-  if (kind === 'enter') return '進站';
-  if (kind === 'exit') return '出站';
-  if (kind === 'music') return '播放音樂';
-  if (kind === 'door_open') return '車門開啟';
-  if (kind === 'door_close') return '車門關閉';
-  if (kind === 'signal') return '判斷號誌';
-  if (kind === 'alert') return visualLabel === '告警' ? '告警' : visualLabel;
-  if (kind === 'dispatch') return '發車';
+  if (protocol === 'EMERGENCY_BRAKE') return t('shiftRecordsExt.capability.emergencyBrake');
+  if (kind === 'enter') return t('shiftRecordsExt.capability.enter');
+  if (kind === 'exit') return t('shiftRecordsExt.capability.exit');
+  if (kind === 'music') return t('shiftRecordsExt.capability.playMusic');
+  if (kind === 'door_open') return t('shiftRecordsExt.capability.doorOpen');
+  if (kind === 'door_close') return t('shiftRecordsExt.capability.doorClose');
+  if (kind === 'signal') return t('shiftRecordsExt.capability.checkSignal');
+  if (kind === 'alert') {
+    return visualLabel === zhOperations.shiftRecordsExt.capability.alert
+      ? t('shiftRecordsExt.capability.alert')
+      : visualLabel;
+  }
+  if (kind === 'dispatch') return t('shiftRecordsExt.capability.depart');
+  if (kind === 'charging' || kind === 'wash' || kind === 'maintenance' || kind === 'repair' || kind === 'parking') {
+    return t(`shiftRecords.capabilityModal.legend.${kind}`);
+  }
   return visualLabel || action.action_type;
 }
 
-function stationBarLabel(station: string): string {
+function stationBarLabel(station: string, t: TFunction): string {
   const name = station.trim();
-  if (!name) return '站點';
-  return name.endsWith('站') ? name : `${name}站`;
+  if (!name) return t('shiftRecordsExt.capability.stationFallback');
+  if (name.endsWith(zhOperations.shiftRecordsExt.capability.stationChar)) return name;
+  return t('shiftRecordsExt.capability.stationSuffix', { name });
 }
 
 function buildStatusSegments(
   events: TimelineEvent[],
   startMs: number,
   endMs: number,
+  t: TFunction,
   inPlace = false,
 ): StatusSegment[] {
+  const drivingLabel = t('shiftRecordsExt.capability.driving');
   const main = events
     .filter((e) => e.channel === 'action')
     .sort((a, b) => a.atMs - b.atMs);
@@ -280,8 +296,7 @@ function buildStatusSegments(
         id: 'travel-all',
         fromMs: startMs,
         toMs: endMs,
-        // 起訖同一處、又沒有任何站點動作：車沒有開，不寫「行駛中」
-        label: inPlace ? '原地，不移動' : '行駛中',
+        label: inPlace ? t('shiftRecordsExt.capability.inPlace') : drivingLabel,
         tone: inPlace ? 'blue' : 'green',
       },
     ];
@@ -300,11 +315,11 @@ function buildStatusSegments(
           id: `travel-${segments.length}`,
           fromMs: cursor,
           toMs: ev.atMs,
-          label: '行駛中',
+          label: drivingLabel,
           tone: 'green',
         });
       }
-      const station = stationBarLabel(ev.station ?? '站點');
+      const station = stationBarLabel(ev.station ?? '', t);
       const dwellEnd = Math.min(endMs, ev.atMs + 60_000);
       segments.push({
         id: `dock-${dockCount}`,
@@ -323,7 +338,7 @@ function buildStatusSegments(
         id: `travel-${segments.length}`,
         fromMs: cursor,
         toMs: ev.atMs,
-        label: '行駛中',
+        label: drivingLabel,
         tone: 'green',
       });
       cursor = ev.atMs;
@@ -335,27 +350,28 @@ function buildStatusSegments(
       id: `travel-tail`,
       fromMs: cursor,
       toMs: endMs,
-      label: '行駛中',
+      label: drivingLabel,
       tone: 'green',
     });
   }
 
   return segments.length > 0
     ? segments
-    : [{ id: 'travel-all', fromMs: startMs, toMs: endMs, label: '行駛中', tone: 'green' }];
+    : [{ id: 'travel-all', fromMs: startMs, toMs: endMs, label: drivingLabel, tone: 'green' }];
 }
 
-function punctualityLabel(detail: ShiftRecordDetail): DrivingCapabilityModel['punctuality'] {
+function punctualityLabel(detail: ShiftRecordDetail, t: TFunction): string {
   if (detail.execution_status === 'running' || detail.execution_status === 'pending') {
-    return '進行中';
+    return t('shiftRecordsExt.capability.inProgress');
   }
-  if (detail.delay_minutes > 0) return '延誤';
-  if (detail.execution_status === 'completed') return '準時';
+  if (detail.delay_minutes > 0) return t('shiftRecordsExt.capability.delayed');
+  if (detail.execution_status === 'completed') return t('shiftRecordsExt.capability.onTime');
   return '—';
 }
 
 function toTimelineEvent(
   action: ShiftRecordAction,
+  t: TFunction,
   delayLabel?: string,
 ): TimelineEvent | null {
   const atMs = actionAtMs(action);
@@ -372,7 +388,7 @@ function toTimelineEvent(
     channel,
     kind,
     atMs,
-    label: eventLabel(action, visual?.label ?? action.action_type, kind, station),
+    label: eventLabel(action, visual?.label ?? action.action_type, kind, t),
     station,
     iconUrl: visual?.iconUrl ?? null,
     actionType: action.action_type,
@@ -404,7 +420,11 @@ export function iconUrlForTimelineKind(kind: TimelineEventKind): string | null {
   return catalogVisualForCode(kind)?.iconUrl ?? null;
 }
 
-export function buildDrivingCapabilityModel(detail: ShiftRecordDetail): DrivingCapabilityModel {
+export function buildDrivingCapabilityModel(
+  detail: ShiftRecordDetail,
+  t: TFunction = i18n.t.bind(i18n),
+  language: string = i18n.language,
+): DrivingCapabilityModel {
   const timedActions = detail.actions
     .map((action) => ({ action, atMs: actionAtMs(action) }))
     .filter((row): row is { action: ShiftRecordAction; atMs: number } => row.atMs != null);
@@ -415,25 +435,26 @@ export function buildDrivingCapabilityModel(detail: ShiftRecordDetail): DrivingC
   );
 
   const delayLabel =
-    detail.delay_minutes > 0 ? `延誤 +${detail.delay_minutes}分` : undefined;
+    detail.delay_minutes > 0
+      ? t('shiftRecordsExt.capability.delayPlusMinutes', { minutes: detail.delay_minutes })
+      : undefined;
   const events = dedupeTimelineEvents(
     timedActions
-      .map((row) => toTimelineEvent(row.action, delayLabel))
+      .map((row) => toTimelineEvent(row.action, t, delayLabel))
       .filter((ev): ev is TimelineEvent => ev != null)
       .sort((a, b) => a.atMs - b.atMs || a.id.localeCompare(b.id)),
   );
 
-  // route_label 可能帶任務名稱前綴（「出場移動 · NWU → NWU」）：起點只取「·」後面
   const ends = routeParts(detail.route_label).map((part, index) => (index === 0 ? part.split('·').pop()!.trim() : part));
   const inPlace = ends.length >= 2 && ends[0] === ends[ends.length - 1];
-  const statusSegments = buildStatusSegments(events, startMs, endMs, inPlace);
-  const punctuality = punctualityLabel(detail);
+  const statusSegments = buildStatusSegments(events, startMs, endMs, t, inPlace);
+  const punctuality = punctualityLabel(detail, t);
   const minutes = Math.max(1, Math.round(durationMs / 60_000));
 
   return {
     tripCode: detail.trip_code,
-    routeEndpoints: routeEndpoints(detail.route_label),
-    directionLabel: directionLabel(detail.route_label),
+    routeEndpoints: routeEndpoints(detail.route_label, t, language),
+    directionLabel: directionLabel(detail.route_label, t),
     timeRangeLabel: `${formatHms(startMs + RANGE_PAD_MS)} - ${formatHms(endMs - RANGE_PAD_MS)}`,
     durationMinutes: minutes,
     durationSeconds: Math.round(durationMs / 1000),

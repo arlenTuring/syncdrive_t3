@@ -1,3 +1,6 @@
+import type { TFunction } from "i18next";
+import i18n from "../../i18n";
+import { zhOperations } from "../../i18n/locales/sections/operations.zh";
 import { resolveBrowserApiBaseUrl } from "../../lib/browserApiBase";
 
 export type CalendarCategory =
@@ -64,10 +67,74 @@ async function json<T>(url: string, init?: RequestInit): Promise<T> {
   if (!response.ok)
     throw new Error(
       Array.isArray(body.message)
-        ? body.message.join("、")
+        ? body.message.join(i18n.t("common.listSeparator"))
         : body.message || `HTTP ${response.status}`,
     );
   return body as T;
+}
+
+function compileZhPattern(zhTemplate: string): { regex: RegExp; names: string[] } {
+  const names: string[] = [];
+  const parts = zhTemplate.split(/\{\{(\w+)\}\}/g);
+  let src = "^";
+  for (let i = 0; i < parts.length; i += 1) {
+    if (i % 2 === 0) {
+      src += parts[i].replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    } else {
+      names.push(parts[i]);
+      const isTrailing = i === parts.length - 2 && parts[parts.length - 1] === "";
+      src += isTrailing ? "(.+)" : "(.+?)";
+    }
+  }
+  src += "$";
+  return { regex: new RegExp(src), names };
+}
+
+const ORDER_TERM_KEY_BY_ZH = new Map<string, string>(
+  Object.entries(zhOperations.scheduledOrders.backendTerms).map(([key, zh]) => [zh, key]),
+);
+const EVENT_KEY_BY_ZH = new Map<string, string>(
+  Object.entries(zhOperations.orderRecords.eventLabels).map(([key, zh]) => [zh, key]),
+);
+const ORDER_PATTERNS = Object.entries(zhOperations.scheduledOrders.backendPatterns).map(
+  ([key, zhTemplate]) => ({ key, ...compileZhPattern(zhTemplate) }),
+);
+
+function translateSingleOrderSegmentEn(segment: string, t: TFunction): string {
+  const trimmed = segment.trim();
+  if (!trimmed) return segment;
+  const termKey = ORDER_TERM_KEY_BY_ZH.get(trimmed);
+  if (termKey) return t(`scheduledOrders.backendTerms.${termKey}`);
+  const eventKey = EVENT_KEY_BY_ZH.get(trimmed);
+  if (eventKey) return t(`orderRecords.eventLabels.${eventKey}`);
+  for (const pat of ORDER_PATTERNS) {
+    const match = pat.regex.exec(trimmed);
+    if (!match) continue;
+    const params: Record<string, string> = {};
+    pat.names.forEach((name, idx) => {
+      const val = match[idx + 1] ?? "";
+      params[name] = name === "detail" ? (EVENT_KEY_BY_ZH.has(val) ? t(`orderRecords.eventLabels.${EVENT_KEY_BY_ZH.get(val)!}`) : val) : val;
+    });
+    return t(`scheduledOrders.backendPatterns.${pat.key}`, params);
+  }
+  return trimmed;
+}
+
+export function translateOrderBackendText(
+  raw: string | null | undefined,
+  t: TFunction,
+  language: string,
+): string {
+  const text = String(raw ?? "").trim();
+  if (!text) return "";
+  if (!language.startsWith("en")) return text;
+  if (text.includes("・")) {
+    return text
+      .split("・")
+      .map((part) => translateSingleOrderSegmentEn(part, t))
+      .join(" · ");
+  }
+  return translateSingleOrderSegmentEn(text, t);
 }
 export const fetchScheduleOptions = (signal?: AbortSignal) =>
   json<ScheduleOptions>(`${base()}/options`, { signal });
@@ -105,4 +172,12 @@ export const createSchedule = (input: {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(input),
+  });
+
+/** 取消還沒下發的人工排程；已下發的要到派遣調度取消那張訂單 */
+export const cancelSchedule = (scheduleId: string) =>
+  json<CalendarItem>(`${base()}/${encodeURIComponent(scheduleId)}/cancel`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: "{}",
   });

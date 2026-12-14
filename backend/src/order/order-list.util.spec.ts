@@ -114,10 +114,14 @@ describe('order-list.util', () => {
 });
 
 describe('resolveExecutionStatus：中心端取消', () => {
-  it('取消後車端回報 FAULTED：標示已中止，不說故障', () => {
+  it('取消後車端回報 FAULTED：依原因寫短名稱，不說故障', () => {
     const cancelled = resolveExecutionStatus({ status: 'FAULTED', payload: { cancel_requested_at: 1 } } as never);
-    expect(cancelled.label).toBe('已中止（中心端取消）');
+    expect(cancelled.label).toBe('已取消');
     expect(cancelled.key).toBe('cancelled');
+    const rotation = resolveExecutionStatus({ status: 'FAULTED', payload: { cancel_requested_at: 1, cancel_source: 'rotation' } } as never);
+    expect(rotation).toEqual({ key: 'cancelled', label: '已改派' });
+    const expired = resolveExecutionStatus({ status: 'FAULTED', payload: { cancel_requested_at: 1, closed_reason: 'expired_unstarted' } } as never);
+    expect(expired).toEqual({ key: 'cancelled', label: '逾時結案' });
     const faulted = resolveExecutionStatus({ status: 'FAULTED', payload: {} } as never);
     expect(faulted.label).toBe('故障');
     expect(faulted.key).toBe('faulted');

@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { useTranslation } from 'react-i18next'
 import type { OpenDrivePlan } from '../opendrive'
 import {
   laneFillColor,
@@ -64,6 +65,7 @@ export function BasemapContentLayer({
   xodrPlan,
   fileName = null,
 }: Props) {
+  const { t } = useTranslation()
   const contentStyle = { opacity: Math.max(0, Math.min(1, contentOpacity)) }
 
   if (xodrPlan) {
@@ -78,7 +80,7 @@ export function BasemapContentLayer({
     return (
       <img
         src={imageUrl}
-        alt={fileName ?? '底圖'}
+        alt={fileName ?? t('mapFenceExt.basemap.altFallback')}
         className="pointer-events-none size-full object-contain"
         style={contentStyle}
         draggable={false}

@@ -72,7 +72,7 @@ describe('即時事件清單', () => {
   it('回報兩步驟：沒內容不能按確定，最多 50 字，返回修改保留內容，確認回報才送出', async () => {
     const b = backend(); mount(b); await settle();
     act(() => document.querySelector<HTMLButtonElement>('[aria-label="回報事件 705"]')!.click());
-    expect(document.body.textContent).toContain('#事件編號 705');
+    expect(document.body.textContent).toContain('#事件編號 EVT-705');
     expect(button('確定').disabled).toBe(true);
     const textarea = document.querySelector<HTMLTextAreaElement>('textarea')!;
     type(textarea, '界'.repeat(60));
@@ -91,10 +91,10 @@ describe('即時事件清單', () => {
     expect(document.body.textContent).toContain('事件已回報');
   });
 
-  it('缺管理權限仍顯示回報，點擊只提示權限不足且不開視窗', async () => {
+  it('缺管理權限不顯示回報按鈕（BUG-083），也不開視窗', async () => {
     permissions.delete('events.events.manage'); const b = backend(); mount(b); await settle();
-    act(() => document.querySelector<HTMLButtonElement>('[aria-label="回報事件 705"]')!.click());
-    expect(denied).toEqual(['events.events.manage']);
+    expect(document.querySelector('[aria-label="回報事件 705"]')).toBeNull();
+    expect(denied).toEqual([]);
     expect(document.querySelector('textarea')).toBeNull();
   });
 });

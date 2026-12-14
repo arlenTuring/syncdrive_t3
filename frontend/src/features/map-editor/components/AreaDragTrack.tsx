@@ -1,4 +1,5 @@
 import type { PointerEvent as ReactPointerEvent } from 'react'
+import { useTranslation } from 'react-i18next'
 
 /** Area 外側拖曳軌道寬度（局部 px） */
 export const AREA_DRAG_TRACK_PX = 14
@@ -49,6 +50,7 @@ export function AreaDragTrack({
   onMovePointerDown,
   onResizePointerDown,
 }: AreaDragTrackProps) {
+  const { t: tr } = useTranslation()
   const t = AREA_DRAG_TRACK_PX
   const style = trackStyle(active)
   const moveCursor = { cursor: 'move' as const }
@@ -86,7 +88,7 @@ export function AreaDragTrack({
           ...moveCursor,
         }}
         onPointerDown={onMoveDown}
-        title="拖曳以移動 Area"
+        title={tr('mapFenceExt.areaDrag.moveArea')}
       />
       <div
         data-area-drag-track
@@ -101,7 +103,7 @@ export function AreaDragTrack({
           ...moveCursor,
         }}
         onPointerDown={onMoveDown}
-        title="拖曳以移動 Area"
+        title={tr('mapFenceExt.areaDrag.moveArea')}
       />
       <div
         data-area-drag-track
@@ -116,7 +118,7 @@ export function AreaDragTrack({
           ...moveCursor,
         }}
         onPointerDown={onMoveDown}
-        title="拖曳以移動 Area"
+        title={tr('mapFenceExt.areaDrag.moveArea')}
       />
       <div
         data-area-drag-track
@@ -131,7 +133,7 @@ export function AreaDragTrack({
           ...moveCursor,
         }}
         onPointerDown={onMoveDown}
-        title="拖曳以移動 Area"
+        title={tr('mapFenceExt.areaDrag.moveArea')}
       />
       {corners.map(({ edge, left, top }) => (
         <div
@@ -151,7 +153,7 @@ export function AreaDragTrack({
             zIndex: 5001,
           }}
           onPointerDown={onResizeDown(edge)}
-          title="拖曳以調整 Area 大小"
+          title={tr('mapFenceExt.areaDrag.resizeArea')}
         />
       ))}
     </>

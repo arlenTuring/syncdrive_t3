@@ -3,7 +3,7 @@ import { Reflector } from '@nestjs/core';
 import { from, lastValueFrom, Observable } from 'rxjs';
 import type { AuthenticatedRequest } from '../access-control/access.guard';
 import { ActionResult } from '../database/entities/operator-action-log.entity';
-import { AUDIT_ACTION, type AuditActionOptions } from './audit-action.decorator';
+import { AUDIT_ACTION, auditChanges, auditNameOf, getAuditContext, type AuditActionOptions } from './audit-action.decorator';
 import { AuditService } from './audit.service';
 
 /** 只記錄變更了哪些欄位（名稱），不存值：值可能很大或含敏感資料 */
@@ -11,15 +11,6 @@ function changedFields(body: unknown): Record<string, unknown> | undefined {
   if (!body || typeof body !== 'object' || Array.isArray(body)) return undefined;
   const keys = Object.keys(body as Record<string, unknown>).filter((key) => !['expected_version', 'version'].includes(key));
   return keys.length ? { fields: keys.slice(0, 40) } : undefined;
-}
-
-function pickName(value: unknown): string | null {
-  if (!value || typeof value !== 'object') return null;
-  const v = value as Record<string, unknown>;
-  for (const key of ['name', 'display_name', 'displayName', 'title', 'shift_name', 'shiftName', 'template_name', 'templateName', 'plan_name']) {
-    if (typeof v[key] === 'string' && v[key]) return String(v[key]);
-  }
-  return null;
 }
 
 @Injectable()
@@ -51,19 +42,24 @@ export class AuditInterceptor implements NestInterceptor {
       }
     };
     const target = safe(() => options.target?.(request, result)) ?? null;
+    const context = getAuditContext(request);
+    const changes = context && (context.before !== undefined || context.after !== undefined) && !error
+      ? auditChanges(context.before, context.after)
+      : undefined;
+    const contextDetail = context?.detail || changes ? { ...(context?.detail ?? {}), ...(changes ? { changes } : {}) } : undefined;
     const paramId = request.params?.[options.param ?? 'id'];
     const user = request.authUser;
     // 稽核寫入失敗：操作已經完成（不能回滾），回應照常，但失敗計數可監測（見 AuditService.write）
     await this.audit.write({
-      operatorId: user?.id ?? (request.header('x-api-key') ? 'external-api' : 'anonymous'),
-      operatorName: user?.display_name ?? null,
+      operatorId: user?.id ?? context?.operatorId ?? (request.header('x-api-key') ? 'external-api' : 'anonymous'),
+      operatorName: user?.display_name ?? context?.operatorName ?? null,
       sourceIp: request.ip,
       userAgent: request.header('user-agent') ?? null,
-      actionType: code,
-      targetId: target?.id ?? (paramId ? String(paramId) : null),
-      targetName: target?.name ?? (error ? null : pickName(result)) ?? pickName(request.body),
-      targetVehicle: target?.vehicle ?? undefined,
-      actionDetail: safe(() => options.detail?.(request, result)) ?? changedFields(request.body),
+      actionType: context?.action ?? code,
+      targetId: context?.id ?? target?.id ?? (paramId ? String(paramId) : null),
+      targetName: context?.name ?? target?.name ?? (error ? null : auditNameOf(result)) ?? auditNameOf(request.body),
+      targetVehicle: context?.vehicle ?? target?.vehicle ?? undefined,
+      actionDetail: contextDetail ?? safe(() => options.detail?.(request, result)) ?? changedFields(request.body),
       result: !error ? ActionResult.SUCCESS : status < 500 ? ActionResult.REJECTED : ActionResult.FAILED,
       failureReason: error ? (error instanceof Error ? error.message : String(error)).slice(0, 500) : undefined,
       correlationId: error ? null : safe(() => options.correlation?.(request, result)) ?? null,

@@ -9,30 +9,31 @@ import type { AreaVehicleLive } from '../map-editor/vehicles/types';
 import { useMapVehicleModel } from '../vehicle-editor/model/useMapVehicleModel';
 import type { VehicleRealtimeItem } from './types';
 import { vehiclePhaseLabel } from './vehiclePhaseLabel';
+import { getSystemTimeZone } from '../../i18n/LocaleBootstrap';
 
 type Parsed = Awaited<ReturnType<typeof resolveParsedMapForPlatform>>;
 
 export function VehicleLocationDialog({ item, fleet, onClose }: { item: VehicleRealtimeItem; fleet: VehicleRealtimeItem[]; onClose: () => void }) {
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [map, setMap] = useState<Parsed>(null);
-  const [mapError, setMapError] = useState<string | null>(null);
+  const [mapErrorKey, setMapErrorKey] = useState<'noMap' | 'mapNotFound' | 'mapLoadFailed' | null>(null);
   const model = useMapVehicleModel(item.mapId);
 
   useEffect(() => {
     let cancelled = false;
     setMap(null);
-    setMapError(null);
+    setMapErrorKey(null);
     if (!item.mapId) {
-      setMapError('此載具尚無可用地圖');
+      setMapErrorKey('noMap');
       return;
     }
     void resolveParsedMapForPlatform(item.mapId)
       .then((parsed) => {
         if (cancelled) return;
-        if (!parsed) setMapError('找不到載具所屬地圖');
+        if (!parsed) setMapErrorKey('mapNotFound');
         else setMap(parsed);
       })
-      .catch(() => { if (!cancelled) setMapError('地圖載入失敗'); });
+      .catch(() => { if (!cancelled) setMapErrorKey('mapLoadFailed'); });
     return () => { cancelled = true; };
   }, [item.mapId]);
 
@@ -94,21 +95,21 @@ export function VehicleLocationDialog({ item, fleet, onClose }: { item: VehicleR
             ) : (
               <div className="flex h-full items-center justify-center text-text-tertiary">
                 <AlertTriangle className="mr-2 size-5 text-status-warning" />
-                {mapError ?? (!item.location ? '尚無有效位置，不會畫在原點' : '地圖載入中…')}
+                {mapErrorKey ? t(`vehicleRealtime.dialog.${mapErrorKey}`) : (!item.location ? t('vehicleRealtime.dialog.noValidLocation') : t('vehicleRealtime.dialog.mapLoading'))}
               </div>
             )}
           </div>
         </div>
         <div className="grid shrink-0 grid-cols-2 gap-x-8 gap-y-3 border-t border-border-quaternary px-7 py-5 text-body-s md:grid-cols-3">
-          <Info icon={<MapPin />} label="目前位置" value={item.location?.label ?? (item.location ? `${item.location.x.toFixed(2)}, ${item.location.y.toFixed(2)}` : '未知')} />
-          <Info label="車輛階段" value={phase} />
-          <Info label="訂單契約狀態" value={item.contractOrder?.status ?? '目前無執行任務'} />
-          <Info label="目前任務" value={activeTasks.length ? activeTasks.map((task) => `${String(task.task_name ?? task.task_id ?? '任務')}（${String(task.status)}）`).join('、') : '目前無執行任務'} />
-          <Info label="目前班次" value={trip} />
-          <Info icon={<Battery />} label="電量" value={item.batteryLevel == null ? '未知' : `${Math.round(item.batteryLevel)}%`} />
-          <Info icon={<Gauge />} label="速度" value={item.speedKph == null ? '未知' : `${item.speedKph.toFixed(1)} km/h`} />
-          <Info label="連線狀態" value={item.connectionStatus === 'ONLINE' ? '在線' : item.connectionStatus === 'NO_DATA' ? '尚無資料' : '離線（最後資料）'} />
-          <Info label="最後更新" value={lastAt ? new Date(lastAt).toLocaleString(i18n.language.startsWith('en') ? 'en-US' : 'zh-TW') : '—'} />
+          <Info icon={<MapPin />} label={t('vehicleRealtime.dialog.currentLocation')} value={item.location?.label ?? (item.location ? `${item.location.x.toFixed(2)}, ${item.location.y.toFixed(2)}` : t('vehicleRealtime.status.unknown'))} />
+          <Info label={t('vehicleRealtime.dialog.vehiclePhase')} value={phase} />
+          <Info label={t('vehicleRealtime.dialog.contractStatus')} value={item.contractOrder?.status ?? t('vehicleRealtime.dialog.noActiveTask')} />
+          <Info label={t('vehicleRealtime.dialog.currentTask')} value={activeTasks.length ? activeTasks.map((task) => t('vehicleRealtime.dialog.taskWithStatus', { name: String(task.task_name ?? task.task_id ?? t('vehicleRealtime.dialog.taskFallback')), status: String(task.status) })).join(t('common.listSeparator')) : t('vehicleRealtime.dialog.noActiveTask')} />
+          <Info label={t('vehicleRealtime.dialog.currentTrip')} value={trip} />
+          <Info icon={<Battery />} label={t('vehicleRealtime.dialog.battery')} value={item.batteryLevel == null ? t('vehicleRealtime.status.unknown') : `${Math.round(item.batteryLevel)}%`} />
+          <Info icon={<Gauge />} label={t('vehicleRealtime.dialog.speed')} value={item.speedKph == null ? t('vehicleRealtime.status.unknown') : `${item.speedKph.toFixed(1)} km/h`} />
+          <Info label={t('vehicleRealtime.dialog.connection')} value={item.connectionStatus === 'ONLINE' ? t('vehicleRealtime.connection.online') : item.connectionStatus === 'NO_DATA' ? t('vehicleRealtime.connection.noData') : t('vehicleRealtime.connection.offlineLastData')} />
+          <Info label={t('vehicleRealtime.dialog.lastUpdated')} value={lastAt ? new Date(lastAt).toLocaleString(i18n.language.startsWith('en') ? 'en-US' : 'zh-TW', { timeZone: getSystemTimeZone() }) : '—'} />
         </div>
     </Dialog>
   );

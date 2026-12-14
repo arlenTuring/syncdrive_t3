@@ -1,6 +1,7 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
+import * as mqtt from 'mqtt';
 import { DegradedReplayMap } from '../database/entities/degraded-replay.entities';
 import {
   VehicleHistoryFrame,
@@ -27,6 +28,8 @@ export type HistoryStream =
 /** 緩衝上限：超過就不收新資料並記成缺段（backpressure），不無限堆積 */
 export const HISTORY_MAX_BUFFER = 50_000;
 const FLUSH_INTERVAL_MS = 500;
+/** 資料庫中斷時，缺段紀錄重試的間隔 */
+const GAP_RETRY_MS = 5_000;
 const INSERT_CHUNK = 500;
 /** 一批寫入失敗後的重試次數與間隔；都失敗才記成缺段 */
 const MAX_WRITE_ATTEMPTS = 3;
@@ -56,6 +59,8 @@ type PendingFrame = {
   derived: Record<string, unknown> | null;
   attempts: number;
 };
+
+type GapRow = Partial<VehicleHistoryGap>;
 
 type OpenGap = { fromReal: number; toReal: number; fromOperating: number | null; toOperating: number | null; count: number };
 
@@ -95,7 +100,13 @@ export class VehicleHistoryRecorder implements OnModuleInit, OnModuleDestroy {
   private lastHeartbeat = 0;
   private lastVersionCheck = 0;
   private lastStreamKeyFlush = 0;
+  private lastGapRetry = 0;
   private droppedGap: OpenGap | null = null;
+  /** 資料庫暫時寫不進去的缺段：留在記憶體，下次再寫（資料庫中斷時缺段本身也寫不進去） */
+  private pendingGaps: GapRow[] = [];
+  /** 監看 MQTT broker 連線：斷線期間收不到任何車輛訊息，記成缺段 */
+  private mqttWatch?: mqtt.MqttClient;
+  private mqttDownSince: number | null = null;
   private readonly lastHealth = new Map<string, { key: string; at: number }>();
   private readonly streamKeys = new Map<string, { stream: string; vehicleCode: string | null; first: number; last: number; dirty: boolean }>();
   private mapHash: string | null = null;
@@ -154,10 +165,85 @@ export class VehicleHistoryRecorder implements OnModuleInit, OnModuleDestroy {
     }
     this.timer = setInterval(() => void this.tick(), FLUSH_INTERVAL_MS);
     this.timer.unref();
+    this.watchMqtt();
+  }
+
+  /**
+   * 另開一條只看連線狀態的 MQTT 連線（不訂閱任何主題）。broker 斷線到恢復這段，車輛訊息一筆都進不來，
+   * 錄製區段卻仍在，回放會以為那段只是車沒動；所以記一筆 mqtt_disconnected 缺段。
+   */
+  private watchMqtt() {
+    if (process.env.NODE_ENV === 'test' || process.env.VEHICLE_HISTORY_MQTT_WATCH === '0') return;
+    const url = process.env.MQTT_URL || 'mqtt://127.0.0.1:1883';
+    try {
+      const client = mqtt.connect(url, { clientId: `vtms-history-watch-${process.pid}`, reconnectPeriod: 2_000, connectTimeout: 5_000 });
+      const down = () => {
+        if (this.mqttDownSince == null && !this.stopping) {
+          this.mqttDownSince = Date.now();
+          this.logger.warn('MQTT broker 連線中斷，恢復後記為運行歷史缺段');
+        }
+      };
+      client.on('close', down);
+      client.on('offline', down);
+      client.on('error', () => undefined);
+      client.on('connect', () => {
+        const since = this.mqttDownSince;
+        this.mqttDownSince = null;
+        if (since == null) return;
+        const now = Date.now();
+        this.logger.log(`MQTT broker 已恢復，中斷 ${Math.round((now - since) / 1000)} 秒`);
+        this.queueGap({
+          fromReal: String(since),
+          toReal: String(now),
+          fromOperating: this.operatingAt(since),
+          toOperating: this.operatingAt(now),
+          reason: 'mqtt_disconnected',
+          count: 0,
+          detail: `MQTT broker 中斷 ${Math.round((now - since) / 1000)} 秒，期間沒有收到車輛訊息`,
+        });
+      });
+      this.mqttWatch = client;
+    } catch (error) {
+      this.logger.warn(`無法監看 MQTT 連線：${(error as Error).message}`);
+    }
+  }
+
+  private operatingAt(real: number): string | null {
+    try {
+      const value = this.clock.toOperating(real);
+      return Number.isFinite(value) ? String(Math.round(value)) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** 寫一筆缺段；資料庫寫不進去就留著，之後的 tick 再補 */
+  private queueGap(row: GapRow) {
+    this.pendingGaps.push({ ...row, segmentId: row.segmentId ?? this.segmentId });
+    if (this.pendingGaps.length > 200) this.pendingGaps.splice(0, this.pendingGaps.length - 200);
+    void this.flushGaps();
+  }
+
+  private flushingGaps = false;
+
+  private async flushGaps() {
+    if (this.flushingGaps || this.pendingGaps.length === 0) return;
+    this.flushingGaps = true;
+    try {
+      while (this.pendingGaps.length > 0) {
+        await this.gaps.insert(this.pendingGaps[0] as VehicleHistoryGap);
+        this.pendingGaps.shift();
+      }
+    } catch (error) {
+      this.logger.warn(`缺段暫時寫不進去（${this.pendingGaps.length} 筆），稍後再試：${(error as Error).message}`);
+    } finally {
+      this.flushingGaps = false;
+    }
   }
 
   async onModuleDestroy(): Promise<void> {
     if (this.timer) clearInterval(this.timer);
+    this.mqttWatch?.end(true);
     if (!this.segmentId) return;
     this.stopping = true;
     const deadline = Date.now() + SHUTDOWN_FLUSH_LIMIT_MS;
@@ -169,6 +255,7 @@ export class VehicleHistoryRecorder implements OnModuleInit, OnModuleDestroy {
     if (left > 0) this.recordLostOnShutdown([...this.retry, ...this.buffer]);
     await this.flushStreamKeys().catch(() => undefined);
     await this.closeDroppedGap();
+    await this.flushGaps();
     await this.segments
       .update(
         { id: this.segmentId },
@@ -296,6 +383,10 @@ export class VehicleHistoryRecorder implements OnModuleInit, OnModuleDestroy {
       await this.closeDroppedGap();
     }
     await this.flush();
+    if (this.pendingGaps.length > 0 && now - this.lastGapRetry >= GAP_RETRY_MS) {
+      this.lastGapRetry = now;
+      await this.flushGaps();
+    }
     if (now - this.lastStreamKeyFlush >= STREAM_KEY_FLUSH_MS) {
       this.lastStreamKeyFlush = now;
       await this.flushStreamKeys().catch((error: Error) =>
@@ -383,18 +474,17 @@ export class VehicleHistoryRecorder implements OnModuleInit, OnModuleDestroy {
   private async recordGap(reason: string, frames: PendingFrame[], detail: string | null) {
     const real = frames.map((frame) => frame.receivedAt);
     const operating = frames.map((frame) => frame.operatingAt).filter((value): value is number => value != null);
-    await this.gaps
-      .insert({
-        segmentId: this.segmentId,
-        fromReal: String(Math.min(...real)),
-        toReal: String(Math.max(...real)),
-        fromOperating: operating.length ? String(Math.min(...operating)) : null,
-        toOperating: operating.length ? String(Math.max(...operating)) : null,
-        reason,
-        count: frames.length,
-        detail: detail?.slice(0, 500) ?? null,
-      })
-      .catch((error: Error) => this.logger.error(`缺段紀錄也寫不進去：${error.message}`));
+    this.queueGap({
+      segmentId: this.segmentId,
+      fromReal: String(Math.min(...real)),
+      toReal: String(Math.max(...real)),
+      fromOperating: operating.length ? String(Math.min(...operating)) : null,
+      toOperating: operating.length ? String(Math.max(...operating)) : null,
+      reason,
+      count: frames.length,
+      detail: detail?.slice(0, 500) ?? null,
+    });
+    await this.flushGaps();
   }
 
   private async closeDroppedGap() {
@@ -402,18 +492,17 @@ export class VehicleHistoryRecorder implements OnModuleInit, OnModuleDestroy {
     if (!gap) return;
     this.droppedGap = null;
     this.logger.error(`歷史錄製緩衝滿載，丟棄 ${gap.count} 筆，記為缺段`);
-    await this.gaps
-      .insert({
-        segmentId: this.segmentId,
-        fromReal: String(gap.fromReal),
-        toReal: String(gap.toReal),
-        fromOperating: gap.fromOperating == null ? null : String(gap.fromOperating),
-        toOperating: gap.toOperating == null ? null : String(gap.toOperating),
-        reason: 'backpressure',
-        count: gap.count,
-        detail: `緩衝上限 ${HISTORY_MAX_BUFFER} 筆`,
-      })
-      .catch((error: Error) => this.logger.error(`缺段紀錄寫入失敗：${error.message}`));
+    this.queueGap({
+      segmentId: this.segmentId,
+      fromReal: String(gap.fromReal),
+      toReal: String(gap.toReal),
+      fromOperating: gap.fromOperating == null ? null : String(gap.fromOperating),
+      toOperating: gap.toOperating == null ? null : String(gap.toOperating),
+      reason: 'backpressure',
+      count: gap.count,
+      detail: `緩衝上限 ${HISTORY_MAX_BUFFER} 筆`,
+    });
+    await this.flushGaps();
   }
 
   private async flushStreamKeys() {

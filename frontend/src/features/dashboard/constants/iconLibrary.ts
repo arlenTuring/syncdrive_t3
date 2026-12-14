@@ -191,3 +191,35 @@ export function dashboardIconUrl(_folder: string, file: string): string {
   if (normalized.includes('/')) return presetIconUrl(normalized);
   return presetIconUrl(`navigation/${file}`);
 }
+
+type IconTranslateFn = (key: string, opts?: Record<string, unknown>) => string;
+
+export function getIconSetLabel(set: IconLibrarySet, t: IconTranslateFn): string {
+  return t(`dashboardExt.iconPicker.sets.${set.id}`, { defaultValue: set.label });
+}
+
+export function getIconSetDescription(set: IconLibrarySet, t: IconTranslateFn): string {
+  if (!set.description) return '';
+  return t(`dashboardExt.iconPicker.sets.${set.id}Desc`, { defaultValue: set.description });
+}
+
+export function getIconCategoryLabel(cat: IconCategory, t: IconTranslateFn): string {
+  return t(`dashboardExt.iconPicker.categories.${cat.id}`, { defaultValue: cat.label });
+}
+
+export function getIconCategoryDescription(cat: IconCategory | undefined, t: IconTranslateFn): string {
+  if (!cat?.description) return '';
+  return t(`dashboardExt.iconPicker.categories.${cat.id}Desc`, { defaultValue: cat.description });
+}
+
+export function getPresetIconLabel(icon: { path: string; label: string }, t: IconTranslateFn): string {
+  return t(`dashboardExt.iconPicker.icons.${icon.path}`, { defaultValue: icon.label });
+}
+
+export function getLibraryIconLabel(icon: IconLibraryEntry, t: IconTranslateFn): string {
+  if (icon.code) {
+    return t(`dashboardExt.iconPicker.actions.${icon.code}`, { defaultValue: icon.label });
+  }
+  return t(`dashboardExt.iconPicker.icons.${icon.file}`, { defaultValue: icon.label });
+}
+

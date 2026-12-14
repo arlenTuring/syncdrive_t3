@@ -1,13 +1,19 @@
 import { AlertCircle, AlertTriangle } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import type { VehicleAlertBannerWidget } from '../types';
 import { useVariables } from '../VariableContext';
+import { useIsEditMode } from '../utils/widgetEditPreview';
+import { translateDashboardText } from '../utils/translateDashboardDisplay';
 
 export function VehicleAlertBannerWidgetView({ widget }: { widget: VehicleAlertBannerWidget }) {
+  const { i18n } = useTranslation();
+  const isEditMode = useIsEditMode();
   const variables = useVariables();
-  const msg = String(variables[widget.messageVarKey ?? 'alert_message'] ?? '').trim();
-  if (!msg) {
+  const rawMsg = String(variables[widget.messageVarKey ?? 'alert_message'] ?? '').trim();
+  if (!rawMsg) {
     return <div style={{ width: '100%', height: '100%', pointerEvents: 'none' }} />;
   }
+  const msg = !isEditMode ? translateDashboardText(rawMsg, i18n.language) : rawMsg;
 
   const overall = String(variables[widget.severityVarKey ?? 'overall_health'] ?? 'WARNING').toUpperCase();
   const isError = overall === 'ERROR';

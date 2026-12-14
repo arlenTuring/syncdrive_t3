@@ -401,11 +401,14 @@ function ScheduleGeneratingSkeleton({
         {t('shiftList.scheduleAdjust.generating')}
         {progress ? (
           <span className="text-text-quaternary">
-            {progress.message}（約 {Math.round(progress.fraction * 100)}%）
+            {t('wizardsExt.shiftWizard.adjustExt.progressPct', {
+              message: progress.message,
+              pct: Math.round(progress.fraction * 100),
+            })}
           </span>
         ) : null}
         {onCancel ? (
-          <Button hierarchy="subordinate" variant="outlined" className="ml-auto" onPress={onCancel}>取消生成</Button>
+          <Button hierarchy="subordinate" variant="outlined" className="ml-auto" onPress={onCancel}>{t('wizardsExt.shiftWizard.adjustExt.cancelGenerate')}</Button>
         ) : null}
         </div>
       {progress ? (
@@ -723,7 +726,9 @@ function describeGenerationFailure(
     .filter((message): message is string => Boolean(message));
   if (reasons.length === 0) return headline;
   const shown = reasons.slice(0, 8).map((message) => `• ${message}`);
-  if (reasons.length > shown.length) shown.push(`…另有 ${reasons.length - shown.length} 則`);
+  if (reasons.length > shown.length) {
+    shown.push(i18n.t('wizardsExt.shiftWizard.adjustExt.moreReasons', { count: reasons.length - shown.length }));
+  }
   return `${headline}：\n${shown.join('\n')}`;
 }
 
@@ -944,7 +949,7 @@ export function StepShiftScheduleAdjust({
         if (!cancelled) {
           setError(
             e instanceof ScheduleEngineCancelledError
-              ? '已取消生成。設定沒有改變；回到上一步再進來就會重新生成。'
+              ? i18n.t('wizardsExt.shiftWizard.adjustExt.cancelledNotice')
               : e instanceof Error ? e.message : String(e),
           );
           setPlan(null);
@@ -1395,7 +1400,7 @@ export function StepShiftScheduleAdjust({
         <div className="max-w-3xl whitespace-pre-line rounded-lg border border-border-danger-light bg-status-error-light px-4 py-3 text-body-s text-status-error-emphasis">
           {error}
         </div>
-        <Button hierarchy="subordinate" variant="outlined" onPress={() => setGenerationAttempt((attempt) => attempt + 1)}>重新生成</Button>
+        <Button hierarchy="subordinate" variant="outlined" onPress={() => setGenerationAttempt((attempt) => attempt + 1)}>{t('wizardsExt.shiftWizard.adjustExt.regenerateBtn')}</Button>
       </div>
     );
   }
@@ -1533,13 +1538,13 @@ export function StepShiftScheduleAdjust({
       ) : null}
       {!isMaximized ? (
         <h2 className="mb-6 shrink-0 text-headline-5 text-text-primary">
-          {isManual ? '編排班表細節' : '調整自動生成的班表細節'}
+          {isManual ? t('wizardsExt.shiftWizard.adjustExt.headingManual') : t('wizardsExt.shiftWizard.adjustExt.headingAuto')}
         </h2>
       ) : null}
       <div className={`flex min-h-0 flex-1 flex-col rounded-xl border border-border-theme-light bg-surface-secondary p-4 ${isMaximized ? '' : 'min-h-[520px]'}`}>
       {/* 分頁、時段模式、工具列排成一行：模式標籤放不下時橫向捲動，不換行把工具列擠到第二行 */}
       <div className="mb-4 flex shrink-0 items-center gap-3">
-        <Tabs idBase="schedule-adjust" label="班表檢視" className="shrink-0" value={activeTab} onChange={setActiveTab} items={[{ id: 'schedule', label: t('shiftList.scheduleAdjust.tripPreview') }, { id: 'capacity', label: t('shiftList.scheduleAdjust.capacityTrend') }]} />
+        <Tabs idBase="schedule-adjust" label={t('wizardsExt.shiftWizard.adjustExt.tabsLabel')} className="shrink-0" value={activeTab} onChange={setActiveTab} items={[{ id: 'schedule', label: t('shiftList.scheduleAdjust.tripPreview') }, { id: 'capacity', label: t('shiftList.scheduleAdjust.capacityTrend') }]} />
 
         <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto">
           {periodLegends.map((item) => (
@@ -1644,7 +1649,7 @@ export function StepShiftScheduleAdjust({
               data-card-code-issues={cardCodeCheck.lines.length}
             >
               <div className="mb-1 font-semibold text-status-error-emphasis">
-                班次代號檢查未通過（禁止部署／採用；仍可儲存）：請調整代號或計畫安排
+                {t('wizardsExt.shiftWizard.adjustExt.cardCodeFailedBanner')}
               </div>
               <ul className="list-disc space-y-0.5 pl-4">
                 {cardCodeCheck.lines.map((line) => (

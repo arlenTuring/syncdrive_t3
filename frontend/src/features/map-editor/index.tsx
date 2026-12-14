@@ -4254,11 +4254,11 @@ export default function MapEditorApp({
     >
       {isMapWorkspace && mapScreen === 'library' && (
         <div className="flex min-h-0 flex-1 flex-col">
-          <div className="flex shrink-0 gap-1 border-b border-border-quaternary bg-surface-sub-background px-4 pt-2" role="tablist" aria-label="圖資管理">
+          <div className="flex shrink-0 gap-1 border-b border-border-quaternary bg-surface-sub-background px-4 pt-2" role="tablist" aria-label={t('mapFenceExt.libraryTabs.aria')}>
             {(
               [
-                ['maps', '地圖'],
-                ['vehicles', '車輛模型'],
+                ['maps', t('mapFenceExt.libraryTabs.maps')],
+                ['vehicles', t('mapFenceExt.libraryTabs.vehicles')],
               ] as const
             ).map(([value, label]) => (
               <button

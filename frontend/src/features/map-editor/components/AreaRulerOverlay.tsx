@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { useTranslation } from 'react-i18next'
 import type { MapAreaDomain, MapAreaLayout, MapAreaObject } from '../types/area'
 import {
   areaPxPerMeter,
@@ -122,6 +123,7 @@ export function AreaRulerOverlay({
   showMoveHint = false,
   selectionGuides = [],
 }: AreaRulerOverlayProps) {
+  const { t: tr } = useTranslation()
   const uiScale = clamp(1 / Math.max(0.15, mapScale), 1, 2.75)
   const fieldMode = displayMode === 'field' && !!area
 
@@ -259,8 +261,11 @@ export function AreaRulerOverlay({
   }, [area, domain, fieldMode, labelMinGapPx, layout, mapScale])
 
   const axisHint = fieldMode
-    ? { x: 'x 場域 (m)', y: 'y 場域 (m)' }
-    : { x: `x 刻度 (m) · ${xStep}m`, y: `y 刻度 (m) · ${yStep}m` }
+    ? { x: tr('mapFenceExt.rulers.xField'), y: tr('mapFenceExt.rulers.yField') }
+    : {
+        x: tr('mapFenceExt.rulers.xScaleStep', { step: xStep }),
+        y: tr('mapFenceExt.rulers.yScaleStep', { step: yStep }),
+      }
 
   return (
     <div className="pointer-events-none absolute inset-0 z-[40] overflow-visible">
@@ -343,7 +348,7 @@ export function AreaRulerOverlay({
           top: -bandTop,
           height: bandTop,
         }}
-        title={showMoveHint ? '拖曳移動 Area' : undefined}
+        title={showMoveHint ? tr('mapFenceExt.areaDrag.moveAreaShort') : undefined}
       >
         {xTicks.map((t, i) => {
           if (t.cssPos < -40 || t.cssPos > layout.wPx + 40) return null
@@ -441,7 +446,7 @@ export function AreaRulerOverlay({
           bottom: 0,
           width: bandLeft,
         }}
-        title={showMoveHint ? '拖曳移動 Area' : undefined}
+        title={showMoveHint ? tr('mapFenceExt.areaDrag.moveAreaShort') : undefined}
       >
         {yTicks.map((t, i) => {
           if (t.cssPos < -20 || t.cssPos > layout.hPx + 20) return null
@@ -539,7 +544,7 @@ export function AreaRulerOverlay({
           width: bandLeft,
           height: bandTop,
         }}
-        title={showMoveHint ? '拖曳移動 Area' : undefined}
+        title={showMoveHint ? tr('mapFenceExt.areaDrag.moveAreaShort') : undefined}
         aria-hidden
       />
 

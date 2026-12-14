@@ -19,10 +19,12 @@ export type EventItem = {
   acknowledgedAt: number | null;
   acknowledgedByName: string | null;
   acknowledgementNote: string | null;
-  recoveryStatus: 'UNKNOWN';
 };
 
 export type EventDetail = EventItem & {
+  /** 事件之後這台車有沒有再正常跑完訂單（BUG-068） */
+  recoveryStatus?: 'RECOVERED' | 'NOT_RECOVERED' | 'NOT_APPLICABLE';
+  recoveredAt?: number | null;
   location: unknown;
   params: unknown;
   detail: string | null;

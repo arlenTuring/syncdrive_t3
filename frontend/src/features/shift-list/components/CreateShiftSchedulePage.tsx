@@ -48,6 +48,7 @@ import { StepShiftTimeTemplate } from './StepShiftTimeTemplate';
 import { syncActionSettingsWithSelectedRoutes } from '../utils/actionSettings';
 import type { ShiftScheduleStoredOutput } from '../utils/shiftScheduleEngine.types';
 import { systemAlert, systemConfirm } from '../../../lib/systemDialog';
+import { findDuplicateRouteCodes } from '../utils/cardCode';
 import { Button, cn, fieldClass } from '../../../components/ui';
 
 type CreateShiftSchedulePageProps = {
@@ -234,24 +235,25 @@ function StepBasicInfo({
   nameUniqueState: NameUniqueState;
   onChange: (next: ShiftScheduleCreateDraft['basic']) => void;
 }) {
+  const { t } = useTranslation();
   const nameHasValue = draft.name.trim().length > 0;
   const nameInvalid = nameHasValue && (nameUniqueState === 'duplicate' || nameUniqueState === 'error');
 
   return (
     <div className="w-full">
-      <h2 className="mb-5 text-headline-5 text-text-primary">設定班表名稱與時間基準</h2>
+      <h2 className="mb-5 text-headline-5 text-text-primary">{t('wizardsExt.shiftWizard.basicHeading')}</h2>
       <div className="space-y-5">
         <label className="block">
           <span className="mb-2 flex items-center px-1 text-body-s text-text-secondary">
             <span className="text-status-error">*</span>
-            班表名稱
+            {t('shiftList.schedulePreview.name')}
           </span>
           <div className="relative">
             <input
               type="text"
               value={draft.name}
               onChange={(e) => onChange({ ...draft, name: e.target.value })}
-              placeholder="請輸入"
+              placeholder={t('wizardsExt.shiftWizard.inputPlaceholder')}
               className={`${INPUT_CLASS} ${nameInvalid ? 'border-status-error pr-9 focus:border-status-error focus:ring-status-error-light' : ''}`}
             />
             {nameInvalid && (
@@ -262,29 +264,29 @@ function StepBasicInfo({
             )}
           </div>
           {nameUniqueState === 'duplicate' && (
-            <p className="mt-1 text-body-xs text-status-error">此班表名稱已存在，請重新輸入</p>
+            <p className="mt-1 text-body-xs text-status-error">{t('wizardsExt.shiftWizard.duplicateName')}</p>
           )}
         </label>
         <label className="block">
           <span className="mb-2 flex items-center px-1 text-body-s text-text-secondary">
             <span className="text-status-error">*</span>
-            版本編號
+            {t('shiftList.schedulePreview.version')}
           </span>
           <input
             type="text"
             value={draft.version}
             onChange={(e) => onChange({ ...draft, version: e.target.value })}
-            placeholder="請輸入"
+            placeholder={t('wizardsExt.shiftWizard.inputPlaceholder')}
             className={INPUT_CLASS}
           />
         </label>
         <label className="block">
-          <span className="mb-2 block px-1 text-body-s text-text-secondary">備註說明</span>
+          <span className="mb-2 block px-1 text-body-s text-text-secondary">{t('shiftList.schedulePreview.remarks')}</span>
           <input
             type="text"
             value={draft.remarks}
             onChange={(e) => onChange({ ...draft, remarks: e.target.value })}
-            placeholder="請輸入"
+            placeholder={t('wizardsExt.shiftWizard.inputPlaceholder')}
             className={INPUT_CLASS}
           />
         </label>
@@ -319,6 +321,8 @@ export function CreateShiftSchedulePage({
   const autoSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const draftRef = useRef(draft);
   const savedShiftIdRef = useRef(savedShiftId);
+  /** 目前畫面內容對應的後端版本；別人先存過時後端回 409，不覆蓋（BUG-075） */
+  const revisionRef = useRef<string | undefined>(undefined);
 
   draftRef.current = draft;
   savedShiftIdRef.current = savedShiftId;
@@ -331,10 +335,12 @@ export function CreateShiftSchedulePage({
     };
     const existingId = savedShiftIdRef.current ?? editShiftId;
     if (existingId) {
-      await updateOperationShiftDraft(existingId, payload);
+      const updated = await updateOperationShiftDraft(existingId, { ...payload, expected_revision: revisionRef.current });
+      revisionRef.current = updated.revision ?? revisionRef.current;
       return existingId;
     }
     const created = await createOperationShiftDraft(payload);
+    revisionRef.current = created.revision;
     setSavedShiftId(created.shift_id);
     savedShiftIdRef.current = created.shift_id;
     onSavedDraft?.();
@@ -430,6 +436,7 @@ export function CreateShiftSchedulePage({
       .then((detail) => {
         if (cancelled) return;
         skipAutoSaveOnce.current = true;
+        revisionRef.current = detail.revision;
         setDraft(buildShiftScheduleDraftFromStored(detail.name, detail.body ?? {}));
         setSavedShiftId(detail.shift_id);
         savedShiftIdRef.current = detail.shift_id;
@@ -554,6 +561,13 @@ export function CreateShiftSchedulePage({
     );
 
   const handleRebuildAndGoToAdjust = async () => {
+    // 重新生成前先擋掉看得出原因的設定錯誤（BUG-041：路線代號重複時只顯示 THROUGH_VERIFICATION_INVALID）
+    const duplicates = findDuplicateRouteCodes(draft.routeGroups.selectedRoutes);
+    if (duplicates.length > 0) {
+      void systemAlert(t('wizardsExt.shiftWizard.duplicateRouteCodesAlert', { codes: duplicates.join('\n') }));
+      setDraft((prev) => ({ ...prev, currentStep: 4 }));
+      return;
+    }
     setLoading(true);
     try {
       await flushAutoSave();
@@ -565,7 +579,7 @@ export function CreateShiftSchedulePage({
         scheduleOutput: null,
       }));
     } catch (e) {
-      void systemAlert('儲存草稿失敗：' + (e instanceof Error ? e.message : String(e)));
+      void systemAlert(t('wizardsExt.shiftWizard.saveDraftFailed', { error: e instanceof Error ? e.message : String(e) }));
     } finally {
       setLoading(false);
     }
@@ -639,7 +653,7 @@ export function CreateShiftSchedulePage({
         await flushAutoSave();
         onSavedDraft?.();
       } catch (e) {
-        await systemAlert(`班表儲存失敗：${e instanceof Error ? e.message : String(e)}`);
+        await systemAlert(t('wizardsExt.shiftWizard.saveScheduleFailed', { error: e instanceof Error ? e.message : String(e) }));
         return;
       }
       onBack();
@@ -812,7 +826,7 @@ export function CreateShiftSchedulePage({
                   || Boolean(loadError)
                   || !draft.routeGroups.mapId.trim()
                   || draft.routeGroups.selectedRoutes.length === 0
-                }>檢查</Button>
+                }>{t('wizardsExt.shiftWizard.checkBtn')}</Button>
             ) : (
               <Button onPress={draft.currentStep === 7 ? handleFinish : handleNext} disabled={!canGoNext || loading || Boolean(loadError)}>
                 {draft.currentStep === 7

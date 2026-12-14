@@ -2,7 +2,8 @@ import { SiteDateTimeInput } from '../../components/SiteDateTimeInput';
 import { SiteSelect } from '../../components/SiteSelect';
 import { Clock3, Hash, Search } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { GAP_REASON } from "../replay-core/replayLabels";
+import { useTranslation } from "react-i18next";
+import { gapReasonLabel } from "../replay-core/replayLabels";
 import { epochToZonedInput, formatDateTime, formatDuration, REPLAY_TIME_ZONE } from "../replay-core/time";
 import {
   fetchInvestigableVehicles,
@@ -21,13 +22,14 @@ export type { Resolved } from "./queryConditions";
 
 const TIME_ZONES = [REPLAY_TIME_ZONE, "UTC"] as const;
 
-const RANGE_BASIS: Record<string, string> = {
-  actual_start: "車端回報的實際開始時刻",
-  first_operation_report: "沒有開始紀錄，改用這次執行的第一筆營運回報",
-  actual_end: "實際結束時刻（到站／故障／取消／完成）",
-  last_operation_report: "沒有結束紀錄，改用這次執行的最後一筆營運回報",
-  now_running: "仍在執行，到查詢當下為止",
-};
+const RUN_ORDER_STATUS_KEYS = new Set(["PENDING", "PROCESSING", "END", "FAULTED", "CANCELLED"]);
+const RANGE_BASIS_KEYS = new Set([
+  "actual_start",
+  "first_operation_report",
+  "actual_end",
+  "last_operation_report",
+  "now_running",
+]);
 
 const SHIFT_TONE: Record<string, string> = {
   complete: "border-status-success-light bg-status-success-light text-status-success",
@@ -55,6 +57,7 @@ export function QueryPanel({
   resolved: Resolved | null;
   onResolved: (value: Resolved | null) => void;
 }) {
+  const { t } = useTranslation();
   const [mode, setMode] = useState<"range" | "shift">("range");
   const [draft, setDraft] = useState<RangeDraft>(() => ({
     vehicleId: null,
@@ -92,7 +95,7 @@ export function QueryPanel({
       onResolved(value);
     } catch (reason) {
       if (controller.signal.aborted) return;
-      setError(reason instanceof Error ? reason.message : "查詢失敗");
+      setError(reason instanceof Error ? reason.message : t("vehicleRunHistory.query.queryFailed"));
     } finally {
       if (controllerRef.current === controller) {
         controllerRef.current = null;
@@ -117,7 +120,7 @@ export function QueryPanel({
   const submitShift = (event: React.FormEvent) => {
     event.preventDefault();
     const value = code.trim();
-    if (!value) return setError("請輸入或貼上班次唯一碼");
+    if (!value) return setError(t("vehicleRunHistory.query.enterShiftCode"));
     runShift(value, null);
   };
 
@@ -129,7 +132,7 @@ export function QueryPanel({
       <AppliedConditions resolved={resolved} />
       <SegmentedControl
         className="mb-4 grid w-full grid-cols-2"
-        label="查詢方式"
+        label={t("vehicleRunHistory.query.modeLabel")}
         value={mode}
         onChange={(id) => {
           setMode(id);
@@ -137,8 +140,8 @@ export function QueryPanel({
         }}
         options={(
           [
-            ["range", "指定時間區間", Clock3],
-            ["shift", "指定班次播放", Hash],
+            ["range", t("vehicleRunHistory.query.modeRange"), Clock3],
+            ["shift", t("vehicleRunHistory.query.modeShift"), Hash],
           ] as const
         ).map(([id, label, Icon]) => ({
           id,
@@ -152,7 +155,7 @@ export function QueryPanel({
       />
 
       {mode === "range" ? (
-        <form onSubmit={submitRange} className="space-y-3" noValidate aria-label="待查詢條件">
+        <form onSubmit={submitRange} className="space-y-3" noValidate aria-label={t("vehicleRunHistory.query.pendingFormAria")}>
           <VehiclePicker
             options={vehicles.items}
             value={draft.vehicleId}
@@ -161,22 +164,23 @@ export function QueryPanel({
             error={vehicles.error}
           />
           <label className="block">
-            <span className="mb-1 block text-text-tertiary">時區</span>
+            <span className="mb-1 block text-text-tertiary">{t("vehicleRunHistory.query.timeZone")}</span>
             <SiteSelect
               value={draft.timeZone}
               onChange={(event) => setDraft((current) => ({ ...current, timeZone: event.target.value }))}
+              aria-label={t("vehicleRunHistory.query.timeZone")}
               size="md"
               className="w-full"
             >
               {TIME_ZONES.map((zone) => (
                 <option key={zone} value={zone}>
-                  {zone === REPLAY_TIME_ZONE ? `${zone}（台北，UTC+08:00）` : "UTC"}
+                  {zone === REPLAY_TIME_ZONE ? t("vehicleRunHistory.query.taipeiTzOption", { zone }) : "UTC"}
                 </option>
               ))}
             </SiteSelect>
           </label>
           <label className="block">
-            <span className="mb-1 block text-text-tertiary">開始</span>
+            <span className="mb-1 block text-text-tertiary">{t("vehicleRunHistory.query.start")}</span>
             <SiteDateTimeInput
               type="datetime-local"
               step={1}
@@ -189,12 +193,12 @@ export function QueryPanel({
           </label>
           <label className="block">
             <span className="mb-1 flex items-center justify-between text-text-tertiary">
-              <span>結束</span>
+              <span>{t("vehicleRunHistory.query.end")}</span>
               <Button
                 variant="outlined"
                 onPress={() => setDraft((current) => ({ ...current, to: epochToZonedInput(Date.now(), current.timeZone) }))}
               >
-                此刻
+                {t("vehicleRunHistory.query.now")}
               </Button>
             </span>
             <SiteDateTimeInput
@@ -208,31 +212,31 @@ export function QueryPanel({
             />
           </label>
           <p className="text-body-xs text-text-quaternary">
-            以 {draft.timeZone} 當地時間解讀；一次最多 12 小時。會查詢該載具在此區間內由後端實際收到並保存的全部紀錄，不套用任務或班次起訖。
+            {t("vehicleRunHistory.query.rangeHint", { tz: draft.timeZone })}
           </p>
           {!rangeCheck.ok ? <p className="text-body-xs text-status-warning">{rangeCheck.error}</p> : null}
           {pending && applied ? (
             <p className="rounded-lg border border-border-theme-light bg-surface-theme px-3 py-2 text-body-xs text-text-theme" role="status">
-              待查詢：條件已修改，尚未套用。目前仍在播放 {applied.display_name} 的已套用結果。
+              {t("vehicleRunHistory.query.pendingBanner", { name: applied.display_name })}
             </p>
           ) : null}
           <SubmitButton loading={loading} disabled={!rangeCheck.ok} />
         </form>
       ) : (
-        <form onSubmit={submitShift} className="space-y-3" noValidate aria-label="待查詢條件">
+        <form onSubmit={submitShift} className="space-y-3" noValidate aria-label={t("vehicleRunHistory.query.pendingFormAria")}>
           <label className="block">
-            <span className="mb-1 block text-text-tertiary">班次唯一碼</span>
+            <span className="mb-1 block text-text-tertiary">{t("vehicleRunHistory.query.shiftCodeLabel")}</span>
             <input
               type="text"
               value={code}
               onChange={(event) => setCode(event.target.value)}
-              placeholder="例：261015-E021830@1791000900000"
+              placeholder={t("vehicleRunHistory.query.shiftCodePlaceholder")}
               spellCheck={false}
               className={cn(fieldClass(), "font-mono")}
             />
           </label>
           <p className="text-body-xs text-text-quaternary">
-            在「班次運行紀錄 → 運行紀錄」視窗複製。後端解析該次執行實際的載具並固定為調查載具；涉及多台時會先請你選。
+            {t("vehicleRunHistory.query.shiftCodeHint")}
           </p>
           <SubmitButton loading={loading} disabled={!code.trim()} />
         </form>
@@ -266,16 +270,17 @@ export function QueryPanel({
 
 /** 已套用條件：本次調查對象與範圍（播放、地圖、面板都只看這一份） */
 function AppliedConditions({ resolved }: { resolved: Resolved | null }) {
+  const { t } = useTranslation();
   const vehicle = appliedVehicle(resolved);
   const window_ = resolved?.value.window ?? null;
   if (!resolved || !vehicle || !window_) return null;
   return (
-    <section aria-label="已套用條件" className="mb-4 rounded-lg border border-status-warning-light bg-status-warning-light px-3 py-2">
-      <p className="text-body-xs text-status-warning">已套用條件</p>
+    <section aria-label={t("vehicleRunHistory.query.appliedAria")} className="mb-4 rounded-lg border border-status-warning-light bg-status-warning-light px-3 py-2">
+      <p className="text-body-xs text-status-warning">{t("vehicleRunHistory.query.appliedAria")}</p>
       <p className="mt-0.5 text-text-primary" data-testid="applied-vehicle">
-        調查載具：{vehicle.display_name}
+        {t("vehicleRunHistory.query.appliedVehicleLine", { name: vehicle.display_name })}
         {vehicle.display_name !== vehicle.vehicle_code ? <span className="ml-1.5 font-mono text-body-xs text-text-tertiary">{vehicle.vehicle_code}</span> : null}
-        {!vehicle.is_active ? <span className="ml-1.5 rounded bg-link-standard-hover px-1 text-caption-2">已停用</span> : null}
+        {!vehicle.is_active ? <span className="ml-1.5 rounded bg-link-standard-hover px-1 text-caption-2">{t("vehicleRunHistory.picker.deactivated")}</span> : null}
       </p>
       <p className="font-mono text-body-xs text-text-secondary">
         {formatDateTime(window_.from_real)}～{formatDateTime(window_.to_real)}
@@ -285,36 +290,40 @@ function AppliedConditions({ resolved }: { resolved: Resolved | null }) {
 }
 
 function SubmitButton({ loading, disabled }: { loading: boolean; disabled: boolean }) {
+  const { t } = useTranslation();
   return (
     <Button type="submit" block disabled={disabled} leadingIcon={<Search />}>
-      {loading ? "查詢中…" : "查詢"}
+      {loading ? t("vehicleRunHistory.query.querying") : t("vehicleRunHistory.query.submit")}
     </Button>
   );
 }
 
 function RangeSummary({ value }: { value: RangeResolution }) {
+  const { t } = useTranslation();
   return (
     <div className="space-y-3">
-      <h3 className="text-text-primary">查詢結果</h3>
+      <h3 className="text-text-primary">{t("vehicleRunHistory.query.resultTitle")}</h3>
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-body-xs">
-        <dt className="text-text-quaternary">回放範圍</dt>
+        <dt className="text-text-quaternary">{t("vehicleRunHistory.query.replayWindow")}</dt>
         <dd className="font-mono text-text-primary">
           {formatDateTime(value.window.from_real)}～{formatDateTime(value.window.to_real)}
         </dd>
         {value.window.ongoing ? (
           <>
-            <dt className="text-text-quaternary">說明</dt>
-            <dd className="text-status-warning">結束時間在未來，只回放到查詢當下（{formatDateTime(value.window.to_real)}）</dd>
+            <dt className="text-text-quaternary">{t("vehicleRunHistory.query.noteLabel")}</dt>
+            <dd className="text-status-warning">
+              {t("vehicleRunHistory.query.ongoingNote", { time: formatDateTime(value.window.to_real) })}
+            </dd>
           </>
         ) : null}
-        <dt className="text-text-quaternary">時區</dt>
+        <dt className="text-text-quaternary">{t("vehicleRunHistory.query.timeZone")}</dt>
         <dd>{value.timezone}</dd>
       </dl>
       <VehicleRecordsSummary name={value.vehicle.display_name} records={value.vehicle_records} />
       <CoverageSummary coverage={value.coverage} />
       {value.clock_runs.length > 1 ? (
         <p className="rounded-lg border border-status-warning-light bg-status-warning-light px-3 py-2 text-body-xs text-status-warning">
-          此範圍包含 {value.clock_runs.length} 輪營運時鐘；時間軸以後端收到時間為準，營運時間在換輪處不連續，畫面會標示目前所在的輪次。
+          {t("vehicleRunHistory.query.clockRunsWarn", { count: value.clock_runs.length })}
         </p>
       ) : null}
     </div>
@@ -330,13 +339,21 @@ function ShiftSummary({
   onPick: (code: string) => void;
   onPickVehicle: (vehicleId: string) => void;
 }) {
+  const { t, i18n } = useTranslation();
+  const stateLabel = i18n.language.startsWith("en")
+    ? t(`vehicleRunHistory.shiftState.${value.state}`, { defaultValue: value.state_label })
+    : value.state_label;
+  const resolveBasis = (raw: string | null | undefined) => {
+    if (!raw) return "—";
+    return RANGE_BASIS_KEYS.has(raw) ? t(`vehicleRunHistory.rangeBasis.${raw}`) : raw;
+  };
   return (
     <div className="space-y-3">
       <div className={`rounded-lg border px-3 py-2 ${SHIFT_TONE[value.state] ?? "border-border-quaternary"}`} role="status">
-        {value.state_label}
+        {stateLabel}
       </div>
       {value.state === "multi_vehicle" && value.vehicle_candidates?.length ? (
-        <ul className="space-y-1.5" aria-label="選擇調查載具">
+        <ul className="space-y-1.5" aria-label={t("vehicleRunHistory.query.pickVehicleAria")}>
           {value.vehicle_candidates.map((candidate) => (
             <li key={candidate.vehicle_code}>
               <button
@@ -345,9 +362,11 @@ function ShiftSummary({
                 onClick={() => candidate.vehicle && onPickVehicle(candidate.vehicle.id)}
                 className="w-full rounded-lg border border-border-quaternary px-3 py-2 text-left hover:border-status-warning disabled:opacity-50"
               >
-                <span className="text-text-primary">{candidate.vehicle?.display_name ?? "未註冊的車"}</span>
+                <span className="text-text-primary">{candidate.vehicle?.display_name ?? t("vehicleRunHistory.query.unregisteredVehicle")}</span>
                 <span className="ml-1.5 font-mono text-body-xs text-text-tertiary">{candidate.vehicle_code}</span>
-                <span className="block text-body-xs text-text-quaternary">這次執行期間的相關紀錄 {candidate.records} 筆</span>
+                <span className="block text-body-xs text-text-quaternary">
+                  {t("vehicleRunHistory.query.candidateRecords", { count: candidate.records })}
+                </span>
               </button>
             </li>
           ))}
@@ -365,7 +384,7 @@ function ShiftSummary({
               >
                 <span className="block font-mono text-body-xs break-all text-text-primary">{candidate.code}</span>
                 <span className="text-body-xs text-text-tertiary">
-                  {candidate.trip_code ?? "—"}・{candidate.vehicle_code ?? "—"}・{candidate.status}
+                  {candidate.trip_code ?? "—"}・{candidate.vehicle_code ?? "—"}・{RUN_ORDER_STATUS_KEYS.has(candidate.status) ? t(`vehicleRunHistory.orderStatus.${candidate.status}`) : candidate.status}
                 </span>
               </button>
             </li>
@@ -374,11 +393,11 @@ function ShiftSummary({
       ) : null}
       {value.state !== "not_found" && value.state !== "ambiguous" ? (
         <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-body-xs">
-          <dt className="text-text-quaternary">班次唯一碼</dt>
+          <dt className="text-text-quaternary">{t("vehicleRunHistory.query.shiftCodeLabel")}</dt>
           <dd className="font-mono break-all text-text-primary">{value.code}</dd>
-          <dt className="text-text-quaternary">營運日</dt>
+          <dt className="text-text-quaternary">{t("vehicleRunHistory.query.operatingDay")}</dt>
           <dd>{value.operating_day ?? "—"}</dd>
-          <dt className="text-text-quaternary">調查載具</dt>
+          <dt className="text-text-quaternary">{t("vehicleRunHistory.query.investigatedVehicle")}</dt>
           <dd>
             {value.vehicle ? (
               <>
@@ -386,38 +405,46 @@ function ShiftSummary({
                 {value.vehicle.display_name !== value.vehicle.vehicle_code ? <span className="ml-1.5 font-mono text-text-quaternary">{value.vehicle.vehicle_code}</span> : null}
               </>
             ) : (
-              "尚未固定"
+              t("vehicleRunHistory.query.notFixedShort")
             )}
           </dd>
-          <dt className="text-text-quaternary">班次代碼</dt>
+          <dt className="text-text-quaternary">{t("vehicleRunHistory.query.tripCode")}</dt>
           <dd className="font-mono">{value.trip_code ?? "—"}</dd>
-          <dt className="text-text-quaternary">訂單狀態</dt>
-          <dd>{value.status ?? "—"}</dd>
-          <dt className="text-text-quaternary">實際範圍</dt>
+          <dt className="text-text-quaternary">{t("vehicleRunHistory.query.orderStatus")}</dt>
+          <dd title={value.status ?? undefined}>
+            {value.status
+              ? (RUN_ORDER_STATUS_KEYS.has(value.status) ? t(`vehicleRunHistory.orderStatus.${value.status}`) : value.status)
+              : "—"}
+          </dd>
+          <dt className="text-text-quaternary">{t("vehicleRunHistory.query.actualWindow")}</dt>
           <dd className="font-mono">
             {value.window ? (
               <>
                 {formatDateTime(value.window.from_real)}～{formatDateTime(value.window.to_real)}
-                <span className="block text-text-quaternary">（{formatDuration(value.window.to_real - value.window.from_real)}）</span>
+                <span className="block text-text-quaternary">
+                  {t("vehicleRunHistory.query.windowDurationParen", {
+                    duration: formatDuration(value.window.to_real - value.window.from_real),
+                  })}
+                </span>
               </>
             ) : (
-              "—（沒有實際執行範圍）"
+              t("vehicleRunHistory.query.noActualWindow")
             )}
           </dd>
           {value.range_basis ? (
             <>
-              <dt className="text-text-quaternary">範圍依據</dt>
+              <dt className="text-text-quaternary">{t("vehicleRunHistory.query.rangeBasisLabel")}</dt>
               <dd>
-                開始：{RANGE_BASIS[value.range_basis.from ?? ""] ?? value.range_basis.from ?? "—"}
+                {t("vehicleRunHistory.query.basisStart", { basis: resolveBasis(value.range_basis.from) })}
                 <br />
-                結束：{RANGE_BASIS[value.range_basis.to ?? ""] ?? value.range_basis.to ?? "—"}
+                {t("vehicleRunHistory.query.basisEnd", { basis: resolveBasis(value.range_basis.to) })}
               </dd>
             </>
           ) : null}
           {value.record_source === "history" ? (
             <>
-              <dt className="text-text-quaternary">資料來源</dt>
-              <dd className="text-status-warning">訂單主檔已不是這一次執行，以歷史中保存的訂單紀錄為準</dd>
+              <dt className="text-text-quaternary">{t("vehicleRunHistory.query.dataSource")}</dt>
+              <dd className="text-status-warning">{t("vehicleRunHistory.query.historyOrderSource")}</dd>
             </>
           ) : null}
         </dl>
@@ -428,17 +455,27 @@ function ShiftSummary({
 }
 
 function VehicleRecordsSummary({ name, records }: { name: string; records: { count: number; first_real: number | null; last_real: number | null; last_before_real: number | null } }) {
+  const { t } = useTranslation();
   return (
     <div className="text-body-xs">
-      <h4 className="mb-1 text-text-tertiary">調查載具紀錄</h4>
+      <h4 className="mb-1 text-text-tertiary">{t("vehicleRunHistory.query.vehicleRecordsTitle")}</h4>
       {records.count > 0 ? (
         <p className="text-text-secondary">
-          {name} 在範圍內有 {records.count} 筆紀錄（{formatDateTime(records.first_real!)}～{formatDateTime(records.last_real!)}）
+          {t("vehicleRunHistory.query.vehicleRecordsFound", {
+            name,
+            count: records.count,
+            from: formatDateTime(records.first_real!),
+            to: formatDateTime(records.last_real!),
+          })}
         </p>
       ) : (
         <p className="text-status-warning">
-          {name} 在這段範圍內沒有任何保存的紀錄，沒有可逐幀的資料
-          {records.last_before_real != null ? `；範圍前最後一筆在 ${formatDateTime(records.last_before_real)}` : ""}
+          {t("vehicleRunHistory.query.vehicleRecordsEmpty", { name })}
+          {records.last_before_real != null
+            ? t("vehicleRunHistory.query.vehicleRecordsLastBefore", {
+                time: formatDateTime(records.last_before_real),
+              })
+            : ""}
         </p>
       )}
     </div>
@@ -446,26 +483,32 @@ function VehicleRecordsSummary({ name, records }: { name: string; records: { cou
 }
 
 function CoverageSummary({ coverage }: { coverage: Coverage }) {
-  const label = coverage.state === "complete" ? "已完整錄製" : coverage.state === "partial" ? "部分錄製" : "未錄製";
+  const { t } = useTranslation();
+  const label =
+    coverage.state === "complete"
+      ? t("vehicleRunHistory.query.coverageComplete")
+      : coverage.state === "partial"
+        ? t("vehicleRunHistory.query.coveragePartial")
+        : t("vehicleRunHistory.query.coverageNone");
   return (
     <div className="text-body-xs">
       <h4 className="mb-1 text-text-tertiary">
-        錄製涵蓋：<span className={coverage.state === "complete" ? "text-status-success" : "text-status-warning"}>{label}</span>
+        {t("vehicleRunHistory.query.coverageHeading")}<span className={coverage.state === "complete" ? "text-status-success" : "text-status-warning"}>{label}</span>
       </h4>
       {coverage.gaps.length ? (
         <ul className="space-y-1">
           {coverage.gaps.map((gap, index) => (
             <li key={index} className={`rounded px-2 py-1 ${gap.reason === "not_recorded" ? "bg-surface-secondary" : "bg-status-error-light text-status-error-emphasis"}`}>
-              {GAP_REASON[gap.reason] ?? gap.reason}：{formatDateTime(gap.from_real)}～{formatDateTime(gap.to_real)}
-              {gap.count ? `（遺失 ${gap.count} 筆）` : ""}
+              {gapReasonLabel(gap.reason)}：{formatDateTime(gap.from_real)}～{formatDateTime(gap.to_real)}
+              {gap.count ? t("vehicleRunHistory.query.gapLostParen", { count: gap.count }) : ""}
             </li>
           ))}
         </ul>
       ) : (
-        <p className="text-text-quaternary">範圍內沒有缺段</p>
+        <p className="text-text-quaternary">{t("vehicleRunHistory.query.noGaps")}</p>
       )}
       <p className="mt-1 text-text-disabled">
-        健康資料內容沒變時每 {Math.round(coverage.health_keepalive_ms / 1000)} 秒保存一筆（降頻），內容有變一定保存；遙測、營運狀態逐筆保存。
+        {t("vehicleRunHistory.query.keepaliveNote", { seconds: Math.round(coverage.health_keepalive_ms / 1000) })}
       </p>
     </div>
   );

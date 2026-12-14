@@ -10,10 +10,12 @@ import type { ShiftDeploymentAction } from './types';
 import { systemConfirm } from '../../lib/systemDialog';
 import { Button } from '../../components/ui';
 import { VehicleFleetMqttProvider } from '../dashboard/context/VehicleFleetMqttContext';
+import { useVehicleOnline, VehicleCommBanner } from '../vehicle-realtime/vehicleConnection';
 
 function ShiftDeploymentContent() {
   const { t } = useTranslation();
   const data = useDeploymentData();
+  const online = useVehicleOnline();
   const [hint, setHint] = useState<string | null>(null);
   const [adjustOpen, setAdjustOpen] = useState(false);
   const [detailOrderId, setDetailOrderId] = useState<string | null>(null);
@@ -68,6 +70,8 @@ function ShiftDeploymentContent() {
       const confirmed = await systemConfirm(t(`shiftDeployment.actions.${key}`), {
         title: t(`shiftDeployment.actions.${key}Title`),
         confirmLabel: t(enabling ? 'shiftDeployment.dispatch.start' : 'shiftDeployment.dispatch.pause'),
+        // 設計稿確認框左上是黃色警示圖示（.ev-ic）
+        tone: 'warning',
       });
       if (!confirmed) return;
       setHint(null);
@@ -97,6 +101,7 @@ function ShiftDeploymentContent() {
       ) : null}
       {/* 版面照設計稿（Figma T3 System「營運管理模組-班表部署管理」）：卡片內距 12、區塊間距 12 */}
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto px-3 pb-3">
+        <VehicleCommBanner online={online} />
         <SummaryCards
           mode={data.mode}
           stats={data.stats}
@@ -105,7 +110,7 @@ function ShiftDeploymentContent() {
           dispatchEnabled={data.dispatchEnabled}
           onAction={onAction}
         />
-        <VehicleControlSection vehicles={data.vehicles} onAction={onAction} />
+        <VehicleControlSection vehicles={data.vehicles} online={online} onAction={onAction} />
         <div className="flex min-h-[320px] flex-1 flex-col">
           <DeploymentShiftTable
             scheduleName={data.schedule.scheduleName}

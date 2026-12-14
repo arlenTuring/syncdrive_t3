@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import type { TextWidget } from '../types';
 import { useWidgetData } from './useWidgetData';
 import { useMqttData } from './useMqttData';
@@ -26,8 +27,11 @@ import {
   textHorizontalToJustify,
   textVerticalToAlignItems,
 } from '../../../lib/textAlignment';
+import { useVehicleOnline } from '../../vehicle-realtime/vehicleConnection';
+import { translateDashboardText } from '../utils/translateDashboardDisplay';
 
 export function TextWidgetView({ widget }: { widget: TextWidget }) {
+  const { t, i18n } = useTranslation();
   const isEditMode = useIsEditMode();
   const variables = useVariables();
   const hasBinding = widgetHasDataBinding(widget);
@@ -72,6 +76,7 @@ export function TextWidgetView({ widget }: { widget: TextWidget }) {
         variables,
       )
       : undefined;
+  const online = useVehicleOnline();
   const telemetryMqttData = useMqttData({
     mqttDataSourceId: widget.mqttDataSourceId,
     mqttTopic: telemetryTopic,
@@ -110,6 +115,11 @@ export function TextWidgetView({ widget }: { widget: TextWidget }) {
     if (hasLocContext) {
       displayValue = loc;
       if (loc !== '—') rawValue = loc;
+      // 通訊中斷（BUG-051）：位置是最後一次回報的，不當現況顯示
+      if (online?.get(String(variables.vehicle_code ?? '')) === false) {
+        const localizedLoc = !isEditMode ? translateDashboardText(loc, i18n.language) : loc;
+        displayValue = t('common.lastKnownPosition', { position: localizedLoc });
+      }
     }
   } else if (mqttData.data !== null && !widget.colorOnlyField) {
     const mqttScalar = formatMqttDisplayScalar(extractMqttWrappedValue(mqttData.data));
@@ -257,6 +267,10 @@ export function TextWidgetView({ widget }: { widget: TextWidget }) {
     }
   }
 
+  const renderedDisplayValue = !isEditMode && displayValue !== ''
+    ? translateDashboardText(displayValue, i18n.language)
+    : displayValue;
+
   const isValueFieldDisplay = Boolean(widget.valueField?.trim()) && !widget.content.trim();
   const singleLine = widget.textWrap === 'nowrap'
     || (isTemplatePlaceholder && !isValueFieldDisplay);
@@ -290,7 +304,11 @@ export function TextWidgetView({ widget }: { widget: TextWidget }) {
         ...(isEditPreview ? editPreviewTextStyle : {}),
       }}
     >
-      {displayValue !== '' ? displayValue : (widget.dataSourceId || isPureVariableTemplate || isIconOnly ? '' : '（無資料）')}
+      {renderedDisplayValue !== ''
+        ? renderedDisplayValue
+        : (widget.dataSourceId || isPureVariableTemplate || isIconOnly
+            ? ''
+            : t('dashboardExt.widgetChrome.noDataParen', { defaultValue: '（無資料）' }))}
     </span>
   );
 
@@ -314,7 +332,8 @@ export function TextWidgetView({ widget }: { widget: TextWidget }) {
     </>
   );
 
-  const tooltip = widget.tooltip ? interpolateVariables(widget.tooltip, variables).trim() : undefined;
+  const rawTooltip = widget.tooltip ? interpolateVariables(widget.tooltip, variables).trim() : undefined;
+  const tooltip = rawTooltip && !isEditMode ? translateDashboardText(rawTooltip, i18n.language) : rawTooltip;
   return (
     <div
       title={tooltip || undefined}

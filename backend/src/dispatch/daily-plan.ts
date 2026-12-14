@@ -63,8 +63,13 @@ export type DailyPlanAdoption = {
   shift_version: string | null;
   /** 班表儲存時間（毫秒）：同一份班表改過就不同 */
   shift_updated_at: number | null;
-  /** 展開後計畫的摘要；訂單的 plan_digest 必須相同才算這個版本 */
+  /** 展開後計畫的摘要（含輪替的換車與調車）；訂單沒有 plan_version 時，plan_digest 必須相同才算這個版本 */
   plan_digest: string;
+  /**
+   * 計畫版本：不含輪替的換車、調車與取消（dispatch.simulation-plan.ts planVersionOf）。
+   * 有這個欄位的訂單以它比對，輪替生效後的訂單才不會被當成另一個版本。舊紀錄沒有。
+   */
+  plan_version?: string;
   /** 模擬器的完整載入身分（含地圖）；只用來追溯 */
   load_digest: string | null;
   tasks: DailyPlanTask[];
@@ -95,6 +100,8 @@ export const DAILY_PLAN_PAYLOAD_KEYS = {
   operatingDay: 'operating_day',
   shiftId: 'plan_shift_id',
   planDigest: 'plan_digest',
+  /** 不含輪替的計畫版本；班次中心優先比這個 */
+  planVersion: 'plan_version',
   tripCode: 'plan_trip_code',
   /** 班表卡 block id：代號只在同一份計畫內唯一，追查時以它為準 */
   blockId: 'plan_block_id',
@@ -129,6 +136,7 @@ export function buildAdoption(args: {
   operatingDay: string;
   shift: { id: string; name: string; version: string | null; updatedAt: number | null };
   planDigest: string;
+  planVersion: string;
   loadDigest: string | null;
   planned: Array<{
     tripCode: string;
@@ -195,9 +203,12 @@ export function buildAdoption(args: {
   const tasks = [...tasksByCode.values()]
     .sort((a, b) => (a.start ?? Infinity) - (b.start ?? Infinity) || a.code.localeCompare(b.code));
   const previous = args.previous;
+  // 同一份計畫只因輪替而摘要不同，仍是同一版本（不另記歷史、不改採用時間）
   const sameVersion = previous
     && previous.shift_id === args.shift.id
-    && previous.plan_digest === args.planDigest;
+    && (previous.plan_version
+      ? previous.plan_version === args.planVersion
+      : previous.plan_digest === args.planDigest);
   const history = previous && !sameVersion
     ? [
         {
@@ -220,6 +231,7 @@ export function buildAdoption(args: {
     shift_version: args.shift.version,
     shift_updated_at: args.shift.updatedAt,
     plan_digest: args.planDigest,
+    plan_version: args.planVersion,
     load_digest: args.loadDigest,
     tasks,
     passenger_trips: passengerTrips,
@@ -240,7 +252,10 @@ export function describeSwitch(previous: DailyPlanAdoption | null, next: DailyPl
   if (!previous) {
     return { changed: true, kind: 'new' as const, message: `${next.operating_day} 採用「${next.shift_name}」，載客班次 ${next.passenger_trips.length}` };
   }
-  if (previous.shift_id === next.shift_id && previous.plan_digest === next.plan_digest) {
+  const sameVersion = previous.plan_version && next.plan_version
+    ? previous.plan_version === next.plan_version
+    : previous.plan_digest === next.plan_digest;
+  if (previous.shift_id === next.shift_id && sameVersion) {
     return { changed: false, kind: 'same' as const, message: `${next.operating_day} 已採用「${next.shift_name}」同一版本，不變` };
   }
   return {
@@ -264,6 +279,8 @@ export type DailyPlanOrderRow = {
   tripCode: string;
   status: string;
   planDigest: string | null;
+  /** 不含輪替的計畫版本；舊訂單沒有 */
+  planVersion?: string | null;
   closedReason: string | null;
   /** 完成時的營運時刻；舊訂單沒有就退回實際完成時刻 */
   completedAt: number | null;
@@ -327,6 +344,18 @@ export function noPlanSummary(operatingDay: string, operatingNow: number): Shift
   };
 }
 
+/**
+ * 訂單是否屬於這份採用計畫。兩邊都有計畫版本就比版本（輪替換車、調車不算改版）；
+ * 舊訂單或舊採用紀錄沒有版本，退回比展開摘要。
+ */
+export function orderMatchesAdoption(
+  order: { planDigest: string | null; planVersion?: string | null },
+  adoption: Pick<DailyPlanAdoption, 'plan_digest' | 'plan_version'>,
+): boolean {
+  if (order.planVersion && adoption.plan_version) return order.planVersion === adoption.plan_version;
+  return order.planDigest === adoption.plan_digest;
+}
+
 /** 依計畫快照與當天訂單算班次中心 */
 export function summarizeDailyPlan(
   adoption: DailyPlanAdoption,
@@ -336,7 +365,7 @@ export function summarizeDailyPlan(
   const byTrip = new Map<string, DailyPlanOrderRow[]>();
   let otherVersion = 0;
   for (const order of orders) {
-    if (order.planDigest !== adoption.plan_digest) {
+    if (!orderMatchesAdoption(order, adoption)) {
       otherVersion += 1;
       continue;
     }

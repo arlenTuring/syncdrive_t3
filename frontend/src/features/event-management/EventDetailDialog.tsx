@@ -1,13 +1,22 @@
 import { Copy, PlayCircle } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import '../../components/ensureAuthLogsI18n';
+import { isEnglishLocale, translateAccountDisplayName } from '../access-control/translateAccessDisplay';
+import { translateRedactedValue } from '../log-management/translateLogDisplay';
 import { Dialog, ErrorLine, GhostButton, Toast } from '../media-groups/dialogs';
 import { Badge, DetailRow, JsonBlock } from '../event-log-shared/ui';
 import { formatDateTime } from '../event-log-shared/time';
 import { fetchEvent, type EventDetail } from './api';
-import { SEVERITY_LABEL } from './eventSeverity';
 import { Button } from '../../components/ui';
-
-const SOURCE_LABEL = { VEHICLE: '載具', FACILITY: '設施', SYSTEM: '系統' } as const;
+import {
+  translateEventError,
+  translateEventSummary,
+  translateEventTypeName,
+  translateSeverityLabel,
+  translateSourceName,
+  translateSourceTypeLabel,
+} from './translateEventDisplay';
 
 async function copyText(text: string) {
   try {
@@ -34,9 +43,10 @@ async function copyText(text: string) {
  * 這裡開啟、查看或開回放都不會寫入回報或標記已讀。最上方先顯示處理紀錄摘要，再顯示事件原始資料。
  */
 export function EventDetailDialog({ id, timeZone, refreshSignal = 0, onClose, onReplay }: { id: string; timeZone: string; refreshSignal?: number; onClose: () => void; onReplay: (id: string) => void }) {
+  const { t, i18n } = useTranslation();
   const [event, setEvent] = useState<EventDetail | null>(null);
   const [loadError, setLoadError] = useState('');
-  const [copyNotice, setCopyNotice] = useState<{ text: string; tone: 'success' | 'error'; id: number } | null>(null);
+  const [copyNotice, setCopyNotice] = useState<{ ok: boolean; id: number } | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -51,103 +61,122 @@ export function EventDetailDialog({ id, timeZone, refreshSignal = 0, onClose, on
     return () => window.clearTimeout(timer);
   }, [copyNotice]);
 
-  const t = (ms: number | null | undefined) => formatDateTime(ms, timeZone);
+  const fmt = (ms: number | null | undefined) => formatDateTime(ms, timeZone);
+  const en = isEnglishLocale(i18n.language);
+  const colon = en ? ': ' : '：';
+  const dot = en ? ' · ' : '・';
+  const openParen = en ? ' (' : '（';
+  const closeParen = en ? ')' : '）';
+
   return <>
     <Dialog
-      title="事件詳情"
+      title={t('eventLog.detail.title')}
       width="max-w-3xl"
       onClose={onClose}
       footer={
         <>
           {event?.vehicleCode ? (
             <Button hierarchy="subordinate" variant="outlined" className="mr-auto" onPress={() => onReplay(event.id)} leadingIcon={<PlayCircle />}>
-              事件回放（前後 30 秒）
+              {t('eventLog.detail.replayBtn')}
             </Button>
           ) : (
-            <span className="mr-auto self-center text-body-xs text-text-quaternary">{event ? '非載具事件，沒有載具軌跡可回放' : ''}</span>
+            <span className="mr-auto self-center text-body-xs text-text-quaternary">{event ? t('eventLog.detail.noVehicleReplay') : ''}</span>
           )}
-          <GhostButton onClick={onClose}>關閉</GhostButton>
+          <GhostButton onClick={onClose}>{t('eventLog.shared.close')}</GhostButton>
         </>
       }
     >
       {loadError ? (
-        <ErrorLine text={`載入失敗：${loadError}`} />
+        <ErrorLine text={t('eventLog.detail.loadFailed', { error: translateEventError(loadError, i18n.language) })} />
       ) : !event ? (
-        <p className="py-10 text-center text-text-quaternary">載入中…</p>
+        <p className="py-10 text-center text-text-quaternary">{t('eventLog.shared.loading')}</p>
       ) : (
         <div className="space-y-5">
-          <section className="rounded-xl bg-surface-secondary p-4" aria-label="處理紀錄">
-            <h3 className="text-body-m-bold">處理紀錄</h3>
+          <section className="rounded-xl bg-surface-secondary p-4" aria-label={t('eventLog.detail.handlingRecord')}>
+            <h3 className="text-body-m-bold">{t('eventLog.detail.handlingRecord')}</h3>
             {event.acknowledged ? (
               <div className="mt-2 space-y-1 text-body-s">
                 <div>
-                  <Badge tone="zinc">已回報</Badge>
-                  <span className="ml-2">{event.acknowledgedByName ?? '—'}・{event.acknowledgedAt ? t(event.acknowledgedAt) : '回報時間未記錄（舊資料）'}</span>
+                  <Badge tone="zinc">{t('eventLog.reportStatus.reported')}</Badge>
+                  <span className="ml-2">
+                    {event.acknowledgedByName ? translateAccountDisplayName(event.acknowledgedByName, i18n.language) : '—'}
+                    {dot}
+                    {event.acknowledgedAt ? fmt(event.acknowledgedAt) : t('eventLog.detail.reportedTimeMissing')}
+                  </span>
                 </div>
-                <div className="text-text-secondary">回報內容：{event.acknowledgementNote || '舊資料未記錄'}</div>
+                <div className="text-text-secondary">
+                  {t('eventLog.detail.reportNotePrefix', { note: event.acknowledgementNote || t('eventLog.detail.legacyNoteMissing') })}
+                </div>
               </div>
             ) : (
               <div className="mt-2 text-body-s">
-                <Badge tone="sky">尚未回報</Badge>
-                <span className="ml-2 text-body-xs text-text-tertiary">請在「即時事件清單」按該筆的「回報」</span>
+                <Badge tone="sky">{t('eventLog.reportStatus.unreported')}</Badge>
+                <span className="ml-2 text-body-xs text-text-tertiary">{t('eventLog.detail.unreportedHint')}</span>
               </div>
             )}
-            <p className="mt-2 text-body-xs text-text-quaternary">回報只記錄中心端的處理說明，不下發車控，也不代表設備已恢復。</p>
+            <p className="mt-2 text-body-xs text-text-quaternary">{t('eventLog.detail.reportDisclaimer')}</p>
           </section>
           <dl>
-            <DetailRow label="事件 ID">
+            <DetailRow label={t('eventLog.detail.eventId')}>
               <span className="inline-flex items-center gap-2">
                 <span className="select-all font-mono">{event.id}</span>
-                <Button hierarchy="subordinate" variant="text" aria-label="複製事件 ID" onPress={async () => { const ok = await copyText(event.id); setCopyNotice({ text: ok ? '已複製事件 ID' : '複製失敗，請手動選取事件 ID', tone: ok ? 'success' : 'error', id: Date.now() }); }} leadingIcon={<Copy />}>複製</Button>
+                <Button hierarchy="subordinate" variant="text" aria-label={t('eventLog.detail.copyEventIdAria')} onPress={async () => { const ok = await copyText(event.id); setCopyNotice({ ok, id: Date.now() }); }} leadingIcon={<Copy />}>{t('eventLog.detail.copy')}</Button>
               </span>
             </DetailRow>
-            <DetailRow label="來源事件 ID">{event.eventId}</DetailRow>
-            <DetailRow label="發生時間">
-              {t(event.occurredAt)}
-              {event.occurredAtValid === false ? <span className="ml-2 text-body-xs text-status-warning">來源未提供時間，以接收時間代替</span> : event.occurredAtValid === null ? <span className="ml-2 text-body-xs text-text-quaternary">（舊資料，無法判斷是否為來源時間）</span> : null}
+            <DetailRow label={t('eventLog.detail.sourceEventId')}>{event.eventId}</DetailRow>
+            <DetailRow label={t('eventLog.detail.occurredAt')}>
+              {fmt(event.occurredAt)}
+              {event.occurredAtValid === false ? <span className="ml-2 text-body-xs text-status-warning">{t('eventLog.history.fallbackReceivedTimeHint')}</span> : event.occurredAtValid === null ? <span className="ml-2 text-body-xs text-text-quaternary">{t('eventLog.detail.legacyOccurredAtUnknown')}</span> : null}
             </DetailRow>
-            <DetailRow label="接收時間">{t(event.receivedAt)}</DetailRow>
-            <DetailRow label="來源">
-              {SOURCE_LABEL[event.sourceType]}：{event.sourceName ?? event.sourceId ?? '—'}
-              {event.origin === 'CENTER' ? <span className="ml-2 text-body-xs text-text-tertiary">（中心端依健康資料衍生，非車端事件回報）</span> : null}
+            <DetailRow label={t('eventLog.detail.receivedAt')}>{fmt(event.receivedAt)}</DetailRow>
+            <DetailRow label={t('eventLog.detail.source')}>
+              {translateSourceTypeLabel(event.sourceType, i18n.language)}{colon}{translateSourceName(event.sourceName, i18n.language) ?? event.sourceId ?? '—'}
+              {event.origin === 'CENTER' ? <span className="ml-2 text-body-xs text-text-tertiary">{t('eventLog.detail.centerDerivedDetail')}</span> : null}
             </DetailRow>
-            <DetailRow label="載具 ID">{event.vehicleCode ?? <span className="text-text-quaternary">不適用</span>}</DetailRow>
-            <DetailRow label="事件類型">{event.eventLabel}（{event.eventCode}）</DetailRow>
-            <DetailRow label="建議處置SOP">
+            <DetailRow label={t('eventLog.detail.vehicleId')}>{event.vehicleCode ?? <span className="text-text-quaternary">{t('eventLog.shared.notApplicable')}</span>}</DetailRow>
+            <DetailRow label={t('eventLog.detail.eventType')}>{translateEventTypeName(event.eventLabel, event.eventCode, i18n.language)}{openParen}{event.eventCode}{closeParen}</DetailRow>
+            <DetailRow label={t('eventLog.detail.sop')}>
               {event.sop ? (
                 <span className="space-y-1">
                   {event.sop.text ? <span className="block">{event.sop.text}</span> : null}
                   {event.sop.url ? <a href={event.sop.url} target="_blank" rel="noreferrer noopener" className="block break-all text-text-theme hover:underline">{event.sop.url}</a> : null}
                 </span>
-              ) : <span className="text-text-quaternary">尚未設定（可在「事件類型管理」設定）</span>}
+              ) : <span className="text-text-quaternary">{t('eventLog.detail.sopNotConfigured')}</span>}
             </DetailRow>
-            <DetailRow label="嚴重度">{SEVERITY_LABEL[event.severity] ?? event.severity}</DetailRow>
-            <DetailRow label="摘要">{event.summary || '—'}</DetailRow>
-            <DetailRow label="事件內容">{event.detail || '—'}</DetailRow>
-            <DetailRow label="位置"><JsonBlock value={event.location} /></DetailRow>
-            <DetailRow label="原始內容"><JsonBlock value={event.params} /></DetailRow>
-            <DetailRow label="設備恢復">未知（沒有來源回報設備恢復的介接資料）</DetailRow>
+            <DetailRow label={t('eventLog.detail.severity')}>{translateSeverityLabel(event.severity, i18n.language)}</DetailRow>
+            {event.recoveryStatus && event.recoveryStatus !== 'NOT_APPLICABLE' ? (
+              <DetailRow label={t('eventLog.detail.serviceRecovery')}>
+                {event.recoveryStatus === 'RECOVERED'
+                  ? t('eventLog.detail.recoveredDetail', { time: fmt(event.recoveredAt ?? null) })
+                  : t('eventLog.detail.notRecoveredDetail')}
+              </DetailRow>
+            ) : null}
+            <DetailRow label={t('eventLog.detail.summary')}>{translateEventSummary(event.summary, i18n.language) || '—'}</DetailRow>
+            <DetailRow label={t('eventLog.detail.eventContent')}>{translateEventSummary(event.detail, i18n.language) || '—'}</DetailRow>
+            <DetailRow label={t('eventLog.detail.location')}><JsonBlock value={translateRedactedValue(event.location, i18n.language)} /></DetailRow>
+            <DetailRow label={t('eventLog.detail.rawPayload')}><JsonBlock value={translateRedactedValue(event.params, i18n.language)} /></DetailRow>
+            <DetailRow label={t('eventLog.detail.deviceRecovery')}>{t('eventLog.detail.deviceRecoveryUnknown')}</DetailRow>
           </dl>
 
           <section>
-            <h3 className="mb-2 text-body-m-bold">操作軌跡</h3>
+            <h3 className="mb-2 text-body-m-bold">{t('eventLog.detail.actionTrail')}</h3>
             {event.trail.length ? (
               <ul className="space-y-1 text-body-s">
                 {event.trail.map((item) => (
                   <li key={item.id} className="text-text-secondary">
-                    {t(item.at)}・{item.operatorName ?? '未知使用者'}・{item.action === 'EVENT_ACKNOWLEDGE' ? '回報事件' : item.action}・{item.result}
-                    {item.note ? `・回報內容：${item.note}` : ''}
-                    {item.sourceIp ? <span className="text-text-quaternary">（{item.sourceIp}）</span> : null}
+                    {fmt(item.at)}{dot}{item.operatorName ? translateAccountDisplayName(item.operatorName, i18n.language) : t('eventLog.detail.unknownUser')}{dot}{item.action === 'EVENT_ACKNOWLEDGE' ? t('eventLog.detail.actionReportEvent') : item.action}{dot}{item.result}
+                    {item.note ? t('eventLog.detail.trailNotePrefix', { note: item.note }) : ''}
+                    {item.sourceIp ? <span className="text-text-quaternary">{openParen}{item.sourceIp}{closeParen}</span> : null}
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="text-body-s text-text-quaternary">尚無操作</p>
+              <p className="text-body-s text-text-quaternary">{t('eventLog.detail.noActionsYet')}</p>
             )}
           </section>
         </div>
       )}
     </Dialog>
-    {copyNotice ? <Toast key={copyNotice.id} text={copyNotice.text} tone={copyNotice.tone} /> : null}
+    {copyNotice ? <Toast key={copyNotice.id} text={copyNotice.ok ? t('eventLog.detail.copiedEventId') : t('eventLog.detail.copyFailedEventId')} tone={copyNotice.ok ? 'success' : 'error'} /> : null}
   </>;
 }

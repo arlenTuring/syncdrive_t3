@@ -159,10 +159,10 @@ function AlertRulesEditor({
         <p className="text-caption-2 text-status-warning">{t('dashboard.properties.alertRules.empty')}</p>
       )}
       {rules.map((rule, i) => (
-        <div key={rule.id} className="p-2.5 bg-zinc-800/40 rounded-md border border-border-quaternary space-y-2">
+        <div key={rule.id} className="p-2.5 bg-surface-secondary rounded-md border border-border-quaternary space-y-2">
           <div className="flex items-center justify-between">
             <span className="text-caption-2 text-text-tertiary">{t('dashboard.properties.alertRules.ruleN', { n: i + 1 })}</span>
-            <IconButton size="small" hierarchy="danger" variant="standard" onPress={() => remove(i)} label="移除" icon={<X />} />
+            <IconButton size="small" hierarchy="danger" variant="standard" onPress={() => remove(i)} label={t('dashboardExt.propsExt.remove', { defaultValue: '移除' })} icon={<X />} />
           </div>
 
           <Field label={t('dashboard.properties.alertRules.content')}>
@@ -273,13 +273,13 @@ function ColorRulesEditor({
           <SH icon={<Palette size={12} />} label={t('dashboard.properties.colorRules.title')} color="#F6339A" />
         </div>
         {enabled && (
-          <IconButton size="small" hierarchy="subordinate" variant="standard" onPress={addRule} type="submit" label="新增" icon={<Plus />} />
+          <IconButton size="small" hierarchy="subordinate" variant="standard" onPress={addRule} type="submit" label={t('dashboard.properties.add')} icon={<Plus />} />
         )}
       </div>
-      
+
       {enabled && rules.map((rule, i) => (
-        <div key={i} className="p-2 bg-zinc-800/40 rounded-md border border-border-quaternary space-y-2 relative group">
-          <IconButton size="small" hierarchy="subordinate" variant="tonal" className="absolute -top-1.5 -right-1.5 opacity-0 group-hover:opacity-100" onPress={() => removeRule(i)} type="submit" label="移除" icon={<X />} />
+        <div key={i} className="p-2 bg-surface-secondary rounded-md border border-border-quaternary space-y-2 relative group">
+          <IconButton size="small" hierarchy="subordinate" variant="tonal" className="absolute -top-1.5 -right-1.5 opacity-0 group-hover:opacity-100" onPress={() => removeRule(i)} type="submit" label={t('dashboardExt.propsExt.remove', { defaultValue: '移除' })} icon={<X />} />
           <div className="flex gap-1.5 items-center">
             <SiteSelect value={rule.condition} onChange={e => updateRule(i, { condition: e.target.value as any })} className={`${selectCls} flex-1`}>
               <option value="gt">{t('dashboard.properties.colorRules.opGt')}</option><option value="lt">{t('dashboard.properties.colorRules.opLt')}</option>
@@ -545,24 +545,24 @@ function GaugeSettings({ w, onUpdate, onDelete }: { w: GaugeWidget; onUpdate: (p
           <option value="default">{t('dashboard.properties.widgets.gauge.variantDefault')}</option>
           <option value="semi-arc">{t('dashboard.properties.widgets.gauge.variantSemiArc')}</option>
           <option value="ring">{t('dashboard.properties.widgets.gauge.variantRing')}</option>
-          <option value="band">數字＋水平色帶</option>
+          <option value="band">{t('dashboardExt.propsExt.gaugeBandOption', { defaultValue: '數字＋水平色帶' })}</option>
         </SiteSelect>
       </Field>
       {w.gaugeVariant === 'band' || w.gaugeVariant === 'semi-arc' ? (
-        <Field label="色帶方向">
+        <Field label={t('dashboardExt.propsExt.bandDirection', { defaultValue: '色帶方向' })}>
           <SiteSelect
             value={w.arcVariant ?? 'speed'}
             onChange={e => onUpdate({ arcVariant: e.target.value as GaugeWidget['arcVariant'] })}
             className={selectCls}
           >
-            <option value="speed">速度：低綠 → 高紅</option>
-            <option value="load">電量：低紅 → 高綠</option>
+            <option value="speed">{t('dashboardExt.propsExt.bandSpeed', { defaultValue: '速度：低綠 → 高紅' })}</option>
+            <option value="load">{t('dashboardExt.propsExt.bandLoad', { defaultValue: '電量：低紅 → 高綠' })}</option>
           </SiteSelect>
         </Field>
       ) : null}
       {w.gaugeVariant === 'band' ? (
         <div className="grid grid-cols-2 gap-2">
-          <Field label="小數位數">
+          <Field label={t('dashboardExt.propsExt.decimals', { defaultValue: '小數位數' })}>
             <NumberInput
               min={0}
               max={4}
@@ -571,7 +571,7 @@ function GaugeSettings({ w, onUpdate, onDelete }: { w: GaugeWidget; onUpdate: (p
               className={inputCls}
             />
           </Field>
-          <Field label="色帶高度（px）">
+          <Field label={t('dashboardExt.propsExt.bandHeightPx', { defaultValue: '色帶高度（px）' })}>
             <NumberInput
               min={2}
               max={24}
@@ -1295,11 +1295,11 @@ function AxisBandFields({
       <div className="space-y-1.5 pt-1 border-t border-border-quaternary">
         <div className="flex items-center justify-between">
           <span className="text-caption-2 text-text-quaternary uppercase">{t('dashboard.properties.widgets.chart.valueColorMap')}</span>
-          <IconButton size="small" hierarchy="subordinate" variant="standard" onPress={addRule} label="新增" icon={<Plus />} />
+          <IconButton size="small" hierarchy="subordinate" variant="standard" onPress={addRule} label={t('dashboard.properties.add')} icon={<Plus />} />
         </div>
         {rules.map((rule, i) => (
-          <div key={i} className="flex items-center gap-1.5 p-1.5 bg-zinc-800/40 rounded border border-border-quaternary relative group">
-            <IconButton size="small" hierarchy="subordinate" variant="tonal" className="absolute -top-1.5 -right-1.5 opacity-0 group-hover:opacity-100" onPress={() => removeRule(i)} label="移除" icon={<X />} />
+          <div key={i} className="flex items-center gap-1.5 p-1.5 bg-surface-secondary rounded border border-border-quaternary relative group">
+            <IconButton size="small" hierarchy="subordinate" variant="tonal" className="absolute -top-1.5 -right-1.5 opacity-0 group-hover:opacity-100" onPress={() => removeRule(i)} label={t('dashboardExt.propsExt.remove', { defaultValue: '移除' })} icon={<X />} />
             <input value={rule.value} onChange={e => updateRule(i, { value: e.target.value })} className={`${inputCls} flex-1 font-mono`} placeholder="IN_SERVICE" />
             <SiteColorInput value={rule.color.startsWith('#') ? rule.color : '#6A7282'} onChange={e => updateRule(i, { color: e.target.value })} className="w-8 h-8 rounded border border-border-quaternary bg-transparent cursor-pointer shrink-0"  />
           </div>
@@ -1550,6 +1550,7 @@ function ObstacleRingSettings({
   onUpdate: (p: Partial<ObstacleRingWidget>) => void;
   onDelete: () => void;
 }) {
+  const { t } = useTranslation();
   const patchDirection = (direction: ObstacleDirection, patch: Partial<ObstacleDirectionBinding>) =>
     onUpdate({
       directions: {
@@ -1559,34 +1560,38 @@ function ObstacleRingSettings({
     });
   return (
     <div className="space-y-4">
-      <SH icon={<AlertTriangle size={13} />} label="八方向障礙指示" color="#FF637E" />
+      <SH icon={<AlertTriangle size={13} />} label={t('dashboardExt.propsExt.obstacleTitle', { defaultValue: '八方向障礙指示' })} color="#FF637E" />
       <p className="text-caption-2 text-text-quaternary">
-        方向以卡片上的車頭（朝上）為準。只有資料明確表示偵測到才變紅；沒填路徑、沒資料、斷線、過期或值看不懂都顯示為半透明（未知），不當成安全。
-        字串 "false" 視為沒有偵測到。
+        {t('dashboardExt.propsExt.obstacleHint', {
+          defaultValue: '方向以卡片上的車頭（朝上）為準。只有資料明確表示偵測到才變紅；沒填路徑、沒資料、斷線、過期或值看不懂都顯示為半透明（未知），不當成安全。字串 "false" 視為沒有偵測到。',
+        })}
       </p>
       <DataBindingSettings w={w} onUpdate={onUpdate} />
       <div className="grid grid-cols-3 gap-2">
-        <Field label="點大小">
+        <Field label={t('dashboardExt.propsExt.dotSize', { defaultValue: '點大小' })}>
           <NumberInput min={2} max={40} value={w.dotSize ?? 8} onChange={n => onUpdate({ dotSize: Math.max(2, n) })} className={inputCls} />
         </Field>
-        <Field label="無障礙（灰）">
+        <Field label={t('dashboardExt.propsExt.obstacleIdle', { defaultValue: '無障礙（灰）' })}>
           <SiteColorInput value={w.idleColor} onChange={e => onUpdate({ idleColor: e.target.value })} className="h-8 w-full cursor-pointer rounded border border-border-quaternary bg-transparent"  />
         </Field>
-        <Field label="有障礙（紅）">
+        <Field label={t('dashboardExt.propsExt.obstacleAlert', { defaultValue: '有障礙（紅）' })}>
           <SiteColorInput value={w.alertColor} onChange={e => onUpdate({ alertColor: e.target.value })} className="h-8 w-full cursor-pointer rounded border border-border-quaternary bg-transparent"  />
         </Field>
       </div>
       <div className="space-y-2">
         {OBSTACLE_DIRECTIONS.map((direction) => {
           const binding = w.directions?.[direction] ?? { path: '', mode: 'boolean' as const };
+          const dirLabel = t(`dashboardExt.propsExt.directions.${direction}`, {
+            defaultValue: OBSTACLE_DIRECTION_LABELS[direction],
+          });
           return (
             <div key={direction} className="space-y-1 rounded border border-border-quaternary bg-link-standard p-2">
               <div className="flex items-center gap-2">
-                <span className="w-8 shrink-0 text-body-xs-bold text-text-secondary">{OBSTACLE_DIRECTION_LABELS[direction]}</span>
+                <span className="w-8 shrink-0 text-body-xs-bold text-text-secondary">{dirLabel}</span>
                 <input
                   value={binding.path}
                   onChange={e => patchDirection(direction, { path: e.target.value })}
-                  placeholder="JSON 路徑（未設定＝未知）"
+                  placeholder={t('dashboardExt.propsExt.jsonPathUnknown', { defaultValue: 'JSON 路徑（未設定＝未知）' })}
                   className={`${inputCls} font-mono`}
                   style={{ fontSize: 10 }}
                 />
@@ -1598,15 +1603,15 @@ function ObstacleRingSettings({
                   className={selectCls}
                   style={{ fontSize: 10 }}
                 >
-                  <option value="boolean">布林：true＝偵測到</option>
-                  <option value="distance">距離：≤ 門檻＝偵測到</option>
+                  <option value="boolean">{t('dashboardExt.propsExt.modeBoolean', { defaultValue: '布林：true＝偵測到' })}</option>
+                  <option value="distance">{t('dashboardExt.propsExt.modeDistance', { defaultValue: '距離：≤ 門檻＝偵測到' })}</option>
                 </SiteSelect>
                 {binding.mode === 'distance' ? (
                   <input
                     type="number"
                     value={binding.threshold ?? ''}
                     onChange={e => patchDirection(direction, { threshold: e.target.value === '' ? undefined : Number(e.target.value) })}
-                    placeholder="門檻（單位依協議）"
+                    placeholder={t('dashboardExt.propsExt.thresholdProtocol', { defaultValue: '門檻（單位依協議）' })}
                     className={inputCls}
                     style={{ fontSize: 10 }}
                   />
@@ -1637,10 +1642,18 @@ function BackgroundImagePicker({
   isGroup: boolean;
   onChange: (url: string) => void;
 }) {
-  const options = [{ id: '', label: '無背景圖片', url: '', width: 339, height: 191 }, ...BUILTIN_BACKGROUND_IMAGES];
+  const { t } = useTranslation();
+  const options = [
+    { id: '', label: t('dashboardExt.propsExt.noBgImage', { defaultValue: '無背景圖片' }), url: '', width: 339, height: 191 },
+    ...BUILTIN_BACKGROUND_IMAGES.map((img) => ({
+      ...img,
+      label: t(`dashboardExt.propsExt.bgImages.${img.id}`, { defaultValue: img.label }),
+    })),
+  ];
+  const bgImageLabel = t('dashboardExt.propsExt.bgImage', { defaultValue: '背景圖片' });
   return (
-    <Field label="背景圖片">
-      <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="背景圖片">
+    <Field label={bgImageLabel}>
+      <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label={bgImageLabel}>
         {options.map((option) => {
           const selected = (value || '') === option.url;
           return (
@@ -1666,7 +1679,9 @@ function BackgroundImagePicker({
         })}
       </div>
       {isGroup ? (
-        <p className="mt-1 text-caption-2 text-text-quaternary">群組：背景圖畫在每一張樣板卡片上，背景顏色仍是整個群組的底色。</p>
+        <p className="mt-1 text-caption-2 text-text-quaternary">
+          {t('dashboardExt.propsExt.bgGroupHint', { defaultValue: '群組：背景圖畫在每一張樣板卡片上，背景顏色仍是整個群組的底色。' })}
+        </p>
       ) : null}
     </Field>
   );
@@ -1759,31 +1774,39 @@ function CanvasSettings({ el, onUpdate, onDelete, onEnterEditGroupMode, onEnterT
 
       {isShiftCenter && (
         <div className="space-y-3 rounded-lg border border-border-theme-light-trn bg-surface-theme-light p-3">
-          <div className="text-body-xs-bold text-text-theme">班次中心統計時間</div>
-          <Field label="統計日期">
+          <div className="text-body-xs-bold text-text-theme">
+            {t('dashboardExt.propsExt.shiftCenterTimeTitle', { defaultValue: '班次中心統計時間' })}
+          </div>
+          <Field label={t('dashboardExt.propsExt.statDate', { defaultValue: '統計日期' })}>
             <SiteSelect
               value={shiftRange.dateMode}
               onChange={e => onUpdate({ shiftCenterRange: { ...shiftRange, dateMode: e.target.value as 'operating' | 'fixed' } })}
               className={selectCls}
             >
-              <option value="operating">跟隨目前營運日期</option>
-              <option value="fixed">選定日期</option>
+              <option value="operating">{t('dashboardExt.propsExt.followOperatingDay', { defaultValue: '跟隨目前營運日期' })}</option>
+              <option value="fixed">{t('dashboardExt.propsExt.fixedDate', { defaultValue: '選定日期' })}</option>
             </SiteSelect>
           </Field>
           {shiftRange.dateMode === 'fixed' && (
-            <Field label="日期">
+            <Field label={t('dashboardExt.propsExt.date', { defaultValue: '日期' })}>
               <SiteDateTimeInput type="date" value={shiftRange.date ?? ''} onChange={e => onUpdate({ shiftCenterRange: { ...shiftRange, date: e.target.value } })} className={inputCls} />
             </Field>
           )}
           <div className="grid grid-cols-2 gap-2">
-            <Field label="起始時間">
+            <Field label={t('dashboardExt.propsExt.startTime', { defaultValue: '起始時間' })}>
               <SiteDateTimeInput type="time" value={shiftRange.startTime} onChange={e => onUpdate({ shiftCenterRange: { ...shiftRange, startTime: e.target.value || '00:00' } })} className={inputCls} />
             </Field>
-            <Field label="結束時間">
-              <input readOnly value={`隔日 ${shiftRange.startTime}`} className={inputCls} />
+            <Field label={t('dashboardExt.propsExt.endTime', { defaultValue: '結束時間' })}>
+              <input
+                readOnly
+                value={t('dashboardExt.propsExt.nextDayTime', { time: shiftRange.startTime, defaultValue: `隔日 ${shiftRange.startTime}` })}
+                className={inputCls}
+              />
             </Field>
           </div>
-          <p className="text-caption-2 text-text-tertiary">時區：{shiftRange.timezone}；區間包含起點、不包含終點。</p>
+          <p className="text-caption-2 text-text-tertiary">
+            {t('dashboardExt.propsExt.timezoneRangeHint', { tz: shiftRange.timezone, defaultValue: `時區：${shiftRange.timezone}；區間包含起點、不包含終點。` })}
+          </p>
         </div>
       )}
 
@@ -2125,11 +2148,11 @@ function StatusBadgeSettings({ w, onUpdate, onDelete }: { w: StatusBadgeWidget; 
       <div className="space-y-1.5">
         <div className="flex items-center justify-between">
           <span className="text-caption-2 text-text-quaternary uppercase">{t('dashboard.properties.widgets.statusBadge.rules')}</span>
-          <IconButton size="small" hierarchy="subordinate" variant="standard" onPress={addRule} type="submit" label="新增" icon={<Plus />} />
+          <IconButton size="small" hierarchy="subordinate" variant="standard" onPress={addRule} type="submit" label={t('dashboard.properties.add')} icon={<Plus />} />
         </div>
         {w.rules.map((rule, i) => (
-          <div key={i} className="p-2 bg-zinc-800/40 rounded border border-border-quaternary space-y-1.5 relative group">
-            <IconButton size="small" hierarchy="subordinate" variant="tonal" className="absolute -top-1.5 -right-1.5 opacity-0 group-hover:opacity-100" onPress={() => removeRule(i)} type="submit" label="移除" icon={<X />} />
+          <div key={i} className="p-2 bg-surface-secondary rounded border border-border-quaternary space-y-1.5 relative group">
+            <IconButton size="small" hierarchy="subordinate" variant="tonal" className="absolute -top-1.5 -right-1.5 opacity-0 group-hover:opacity-100" onPress={() => removeRule(i)} type="submit" label={t('dashboardExt.propsExt.remove', { defaultValue: '移除' })} icon={<X />} />
             <div className="grid grid-cols-2 gap-1">
               <input value={rule.value} onChange={e => updateRule(i, { value: e.target.value })} className={`${inputCls} font-mono`} placeholder={t('dashboard.properties.widgets.statusBadge.valuePlaceholder')} />
               <input value={rule.label} onChange={e => updateRule(i, { label: e.target.value })} className={inputCls} placeholder={t('dashboard.properties.widgets.statusBadge.labelPlaceholder')} />
@@ -2345,37 +2368,47 @@ function ClockSettings({ w, onUpdate, onDelete }: { w: ClockWidget; onUpdate: (p
   );
 }
 /** 屬性框一行 ↔ 一個停靠點設定：「站點ID=名稱=到站／出發／到站出發」 */
-function stationLine(s: StationEtaWidget['stations'][number]): string {
+function stationLine(s: StationEtaWidget['stations'][number], isEn = false): string {
   const events = stationEvents(s);
-  const mode = events.includes('arrive') && events.includes('depart') ? '到站出發' : events.includes('depart') ? '出發' : '到站';
+  const mode = events.includes('arrive') && events.includes('depart')
+    ? (isEn ? 'both' : '到站出發')
+    : events.includes('depart')
+      ? (isEn ? 'depart' : '出發')
+      : (isEn ? 'arrive' : '到站');
   return `${s.stationId}=${s.label}=${mode}`;
 }
 function parseStationLine(line: string): StationEtaWidget['stations'][number] {
   const [id = '', label = '', mode = ''] = line.split('=').map((part) => part.trim());
   const events: Array<'arrive' | 'depart'> = [];
-  if (/到站|arrive/i.test(mode) || !mode) events.push('arrive');
-  if (/出發|depart/i.test(mode)) events.push('depart');
+  if (/到站|arrive|both/i.test(mode) || !mode) events.push('arrive');
+  if (/出發|depart|both/i.test(mode)) events.push('depart');
   return { stationId: id, label: label || id, events };
 }
 /** 站點到站／出發清單：站點用真實 ID，每列的方向／停靠點名稱另外填；顯示真正採用的資料來源 */
 function StationEtaSettings({ w, onUpdate, onDelete }: { w: StationEtaWidget; onUpdate: (p: Partial<StationEtaWidget>) => void; onDelete: () => void }) {
+  const { t, i18n } = useTranslation();
+  const isEn = i18n.language.toLowerCase().startsWith('en');
   const resolveSource = usePlaneSourceResolver();
   const backendUrl = getDataSourceById(resolveSource('default-internal'))?.backendUrl;
   const effectiveUrl = resolvePlaneRestUrl(stationEtaUrl(w), backendUrl);
-  const [stationsText, setStationsText] = useState(() => w.stations.map(stationLine).join('\n'));
+  const [stationsText, setStationsText] = useState(() => w.stations.map(s => stationLine(s, isEn)).join('\n'));
   useEffect(() => {
-    setStationsText(w.stations.map(stationLine).join('\n'));
+    setStationsText(w.stations.map(s => stationLine(s, isEn)).join('\n'));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [w.id]);
+  }, [w.id, isEn]);
   const commitStations = (text: string) => {
     const stations = text.split('\n').map((line) => line.trim()).filter(Boolean).map(parseStationLine).filter((s) => s.stationId);
     onUpdate({ stations });
   };
+  const listSep = t('common.listSeparator', { defaultValue: '、' });
+  const tagsLabel = (w.invalidateTags ?? []).join(listSep) || t('dashboardExt.propsExt.none', { defaultValue: '無' });
   return (
     <div className="space-y-4">
-      <SH icon={<Clock size={13} />} label="到站動態卡片" color="#00D492" />
-      <Field label="標題（站名 進站動態；站名放大顯示）"><input value={w.title} onChange={e => onUpdate({ title: e.target.value })} className={inputCls} /></Field>
-      <Field label="停靠點（每行：站點ID=方向／停靠點名稱=到站、出發或到站出發；名稱與 ID 相同時顯示圖資站名）">
+      <SH icon={<Clock size={13} />} label={t('dashboardExt.propsExt.stationEtaTitle', { defaultValue: '到站動態卡片' })} color="#00D492" />
+      <Field label={t('dashboardExt.propsExt.stationEtaHeaderField', { defaultValue: '標題（站名 進站動態；站名放大顯示）' })}>
+        <input value={w.title} onChange={e => onUpdate({ title: e.target.value })} className={inputCls} />
+      </Field>
+      <Field label={t('dashboardExt.propsExt.stationEtaStopsField', { defaultValue: '停靠點（每行：站點ID=方向／停靠點名稱=到站、出發或到站出發；名稱與 ID 相同時顯示圖資站名）' })}>
         <textarea
           value={stationsText}
           rows={4}
@@ -2385,16 +2418,33 @@ function StationEtaSettings({ w, onUpdate, onDelete }: { w: StationEtaWidget; on
         />
       </Field>
       <div className="grid grid-cols-2 gap-2">
-        <Field label="最多幾列（上限 3；兩班放大只排 2）"><NumberInput value={w.limit} onChange={n => onUpdate({ limit: Math.max(1, Math.min(3, n)) })} className={inputCls} /></Field>
-        <Field label="到站／出發剩幾秒內放大"><NumberInput min={0} max={600} value={w.emphasisSeconds ?? DEFAULT_EMPHASIS_SECONDS} onChange={n => onUpdate({ emphasisSeconds: Math.max(0, Math.min(600, n)) })} className={inputCls} /></Field>
-        <Field label="沒車的班次過時後保留幾秒"><NumberInput min={0} max={3600} value={w.planKeepSeconds ?? 30} onChange={n => onUpdate({ planKeepSeconds: Math.max(0, Math.min(3600, n)) })} className={inputCls} /></Field>
-        <Field label="字級倍率（12＝設計稿；隨卡片寬度÷320 等比）"><NumberInput value={w.fontSize} onChange={n => onUpdate({ fontSize: n })} className={inputCls} /></Field>
+        <Field label={t('dashboardExt.propsExt.stationEtaMaxRows', { defaultValue: '最多幾列（上限 3；兩班放大只排 2）' })}>
+          <NumberInput value={w.limit} onChange={n => onUpdate({ limit: Math.max(1, Math.min(3, n)) })} className={inputCls} />
+        </Field>
+        <Field label={t('dashboardExt.propsExt.stationEtaEmphasisSec', { defaultValue: '到站／出發剩幾秒內放大' })}>
+          <NumberInput min={0} max={600} value={w.emphasisSeconds ?? DEFAULT_EMPHASIS_SECONDS} onChange={n => onUpdate({ emphasisSeconds: Math.max(0, Math.min(600, n)) })} className={inputCls} />
+        </Field>
+        <Field label={t('dashboardExt.propsExt.stationEtaKeepSec', { defaultValue: '沒車的班次過時後保留幾秒' })}>
+          <NumberInput min={0} max={3600} value={w.planKeepSeconds ?? 30} onChange={n => onUpdate({ planKeepSeconds: Math.max(0, Math.min(3600, n)) })} className={inputCls} />
+        </Field>
+        <Field label={t('dashboardExt.propsExt.stationEtaScale', { defaultValue: '字級倍率（12＝設計稿；隨卡片寬度÷320 等比）' })}>
+          <NumberInput value={w.fontSize} onChange={n => onUpdate({ fontSize: n })} className={inputCls} />
+        </Field>
       </div>
-      <Field label="資料端點（登入端內部 API）"><input value={w.dataUrl ?? ''} onChange={e => onUpdate({ dataUrl: e.target.value })} className={`${inputCls} font-mono`} /></Field>
+      <Field label={t('dashboardExt.propsExt.stationEtaEndpoint', { defaultValue: '資料端點（登入端內部 API）' })}>
+        <input value={w.dataUrl ?? ''} onChange={e => onUpdate({ dataUrl: e.target.value })} className={`${inputCls} font-mono`} />
+      </Field>
       <div className="rounded border border-border-quaternary bg-surface-primary p-2 text-caption-2 text-text-tertiary">
-        <div className="text-text-secondary">實際採用的來源</div>
-        <div className="break-all font-mono text-status-success">{effectiveUrl || '（未設定站點）'}</div>
-        <div>每日計畫站序＋車端即時回報，時間為營運時間；重查：訂單開始／結束、車換路段、營運時鐘、每日計畫切換（{(w.invalidateTags ?? []).join('、') || '無'}）</div>
+        <div className="text-text-secondary">{t('dashboardExt.propsExt.actualSource', { defaultValue: '實際採用的來源' })}</div>
+        <div className="break-all font-mono text-status-success">
+          {effectiveUrl || t('dashboardExt.propsExt.noStationSetParen', { defaultValue: '（未設定站點）' })}
+        </div>
+        <div>
+          {t('dashboardExt.propsExt.stationEtaSourceHint', {
+            tags: tagsLabel,
+            defaultValue: `每日計畫站序＋車端即時回報，時間為營運時間；重查：訂單開始／結束、車換路段、營運時鐘、每日計畫切換（${tagsLabel}）`,
+          })}
+        </div>
       </div>
       <PositionFields widget={w as any} onUpdate={onUpdate as any} />
       <DeleteBtn onDelete={onDelete} />
@@ -2552,11 +2602,14 @@ function VehicleContainerSettings({
 
       {managedByMap ? (
         <div className="space-y-2 rounded-lg border border-border-theme-light-trn bg-surface-theme p-3 text-body-xs text-text-theme">
-          <p>這張地圖的車輛外觀由圖資管理設定（模型、顯示尺寸、行為圖示）。</p>
+          <p>{t('dashboardExt.propsExt.managedByMapHint', { defaultValue: '這張地圖的車輛外觀由圖資管理設定（模型、顯示尺寸、行為圖示）。' })}</p>
           <p className="text-text-theme-light">
-            目前使用：{mapModel.resolution?.definition?.name ?? mapModel.resolution?.setting?.definitionKey}
+            {t('dashboardExt.propsExt.currentlyUsing', {
+              name: mapModel.resolution?.definition?.name ?? mapModel.resolution?.setting?.definitionKey ?? '',
+              defaultValue: `目前使用：${mapModel.resolution?.definition?.name ?? mapModel.resolution?.setting?.definitionKey ?? ''}`,
+            })}
             {mapModel.resolution?.setting
-              ? `（${mapModel.resolution.setting.displayWidthPx}×${mapModel.resolution.setting.displayHeightPx}）`
+              ? ` (${mapModel.resolution.setting.displayWidthPx}×${mapModel.resolution.setting.displayHeightPx})`
               : ''}
           </p>
           <Button className="w-full" leadingIcon={<ExternalLink />} onPress={() =>
@@ -2564,34 +2617,44 @@ function VehicleContainerSettings({
                 definitionKey: mapModel.resolution?.setting?.definitionKey ?? null,
                 mapId,
               })
-            }>前往圖資管理編輯</Button>
+            }>{t('dashboardExt.propsExt.openMapVehicleModels', { defaultValue: '前往圖資管理編輯' })}</Button>
         </div>
       ) : (
         <>
-          <Field label="車輛模型">
+          <Field label={t('dashboardExt.propsExt.vehicleModel', { defaultValue: '車輛模型' })}>
             <SiteSelect
               value={w.vehicleDefinitionId ?? ''}
               onChange={(e) => onUpdate({ vehicleDefinitionId: e.target.value || undefined })}
               className={selectCls}
             >
-              <option value="">（未選擇）</option>
+              <option value="">{t('dashboardExt.propsExt.unselectedParen', { defaultValue: '（未選擇）' })}</option>
               {(models ?? []).map((m) => (
                 <option key={m.id} value={m.id}>
                   {m.name}
                 </option>
               ))}
               {w.vehicleDefinitionId && models && !current ? (
-                <option value={w.vehicleDefinitionId}>（找不到模型 {w.vehicleDefinitionId}）</option>
+                <option value={w.vehicleDefinitionId}>
+                  {t('dashboardExt.propsExt.missingModelParen', { id: w.vehicleDefinitionId, defaultValue: `（找不到模型 ${w.vehicleDefinitionId}）` })}
+                </option>
               ) : null}
             </SiteSelect>
           </Field>
-          {error ? <p className="text-caption-2 text-status-error-emphasis">模型清單讀取失敗：{error}</p> : null}
-          {mapId ? (
-            <p className="text-caption-2 text-status-warning">
-              這張地圖還沒在圖資管理設定車輛模型，暫用這個容器的模型與尺寸。可到圖資管理 → 車輛模型 → 遷移，把它搬成地圖設定。
+          {error ? (
+            <p className="text-caption-2 text-status-error-emphasis">
+              {t('dashboardExt.propsExt.modelListLoadFailed', { error, defaultValue: `模型清單讀取失敗：${error}` })}
             </p>
           ) : null}
-          <Button hierarchy="subordinate" variant="outlined" className="w-full" leadingIcon={<ExternalLink />} onPress={() => requestOpenVehicleModels({ definitionKey: w.vehicleDefinitionId ?? null, mapId })}>前往圖資管理編輯</Button>
+          {mapId ? (
+            <p className="text-caption-2 text-status-warning">
+              {t('dashboardExt.propsExt.unmigratedModelHint', {
+                defaultValue: '這張地圖還沒在圖資管理設定車輛模型，暫用這個容器的模型與尺寸。可到圖資管理 → 車輛模型 → 遷移，把它搬成地圖設定。',
+              })}
+            </p>
+          ) : null}
+          <Button hierarchy="subordinate" variant="outlined" className="w-full" leadingIcon={<ExternalLink />} onPress={() => requestOpenVehicleModels({ definitionKey: w.vehicleDefinitionId ?? null, mapId })}>
+            {t('dashboardExt.propsExt.openMapVehicleModels', { defaultValue: '前往圖資管理編輯' })}
+          </Button>
         </>
       )}
 
@@ -2841,7 +2904,7 @@ function TabListSettings({
       <SH icon={<List size={14} />} label={t('dashboard.properties.widgets.tabList.title')} color="#00BCFF" />
 
       <label className="flex items-center justify-between gap-2 text-text-secondary">
-        <span>顯示欄位名稱</span>
+        <span>{t('dashboardExt.propsExt.showColumnHeaders', { defaultValue: '顯示欄位名稱' })}</span>
         <Checkbox checked={w.showHeader !== false} onCheckedChange={e => onUpdate({ showHeader: e })} />
       </label>
 
@@ -2894,15 +2957,20 @@ function TabListSettings({
 
           <WidgetDataBindingSettings w={activeTab} onUpdate={(patch) => updateTab(activeTab.id, patch)} />
           <div className="grid grid-cols-2 gap-2">
-            <Field label="資料列 JSON 路徑"><input value={activeTab.dataRowPath ?? ''} onChange={e => updateTab(activeTab.id, { dataRowPath: e.target.value })} className={inputCls} placeholder="events" /></Field>
-            <Field label="每列識別路徑"><input value={activeTab.rowKeyField ?? ''} onChange={e => updateTab(activeTab.id, { rowKeyField: e.target.value })} className={inputCls} placeholder="key" /></Field>
+            <Field label={t('dashboardExt.propsExt.dataRowJsonPath', { defaultValue: '資料列 JSON 路徑' })}><input value={activeTab.dataRowPath ?? ''} onChange={e => updateTab(activeTab.id, { dataRowPath: e.target.value })} className={inputCls} placeholder="events" /></Field>
+            <Field label={t('dashboardExt.propsExt.rowKeyPath', { defaultValue: '每列識別路徑' })}><input value={activeTab.rowKeyField ?? ''} onChange={e => updateTab(activeTab.id, { rowKeyField: e.target.value })} className={inputCls} placeholder="key" /></Field>
           </div>
-          <Field label="API／MQTT 合併識別路徑">
-            <input value={activeTab.mergeKeyField ?? ''} onChange={e => updateTab(activeTab.id, { mergeKeyField: e.target.value })} className={inputCls} placeholder="event_id（同時使用兩來源時必填）" />
+          <Field label={t('dashboardExt.propsExt.mergeKeyPath', { defaultValue: 'API／MQTT 合併識別路徑' })}>
+            <input
+              value={activeTab.mergeKeyField ?? ''}
+              onChange={e => updateTab(activeTab.id, { mergeKeyField: e.target.value })}
+              className={inputCls}
+              placeholder={t('dashboardExt.propsExt.mergeKeyPlaceholder', { defaultValue: 'event_id（同時使用兩來源時必填）' })}
+            />
           </Field>
           <div className="pt-2 border-t border-border-quaternary space-y-2">
             <label className="flex items-center justify-between gap-2 text-text-secondary">
-              <span>耦合同一業務事件</span>
+              <span>{t('dashboardExt.propsExt.coupleSameEvent', { defaultValue: '耦合同一業務事件' })}</span>
               <Checkbox checked={activeTab.rowCoupling?.enabled === true} onCheckedChange={e => updateTab(activeTab.id, {
                   rowCoupling: {
                     enabled: e,
@@ -2916,12 +2984,12 @@ function TabListSettings({
             </label>
             {activeTab.rowCoupling?.enabled && <>
               <div className="grid grid-cols-2 gap-2">
-                <Field label="關聯欄位"><input value={activeTab.rowCoupling.relationKeyField} onChange={e => updateTab(activeTab.id, { rowCoupling: { ...activeTab.rowCoupling!, relationKeyField: e.target.value } })} className={inputCls} /></Field>
-                <Field label="穩定列識別"><input value={activeTab.rowCoupling.stableKeyField} onChange={e => updateTab(activeTab.id, { rowCoupling: { ...activeTab.rowCoupling!, stableKeyField: e.target.value } })} className={inputCls} /></Field>
-                <Field label="狀態欄位"><input value={activeTab.rowCoupling.statusField} onChange={e => updateTab(activeTab.id, { rowCoupling: { ...activeTab.rowCoupling!, statusField: e.target.value } })} className={inputCls} /></Field>
-                <Field label="狀態順序"><input value={activeTab.rowCoupling.statusOrder.join(',')} onChange={e => updateTab(activeTab.id, { rowCoupling: { ...activeTab.rowCoupling!, statusOrder: e.target.value.split(',').map(v => v.trim()).filter(Boolean) } })} className={inputCls} /></Field>
+                <Field label={t('dashboardExt.propsExt.relationField', { defaultValue: '關聯欄位' })}><input value={activeTab.rowCoupling.relationKeyField} onChange={e => updateTab(activeTab.id, { rowCoupling: { ...activeTab.rowCoupling!, relationKeyField: e.target.value } })} className={inputCls} /></Field>
+                <Field label={t('dashboardExt.propsExt.stableRowKey', { defaultValue: '穩定列識別' })}><input value={activeTab.rowCoupling.stableKeyField} onChange={e => updateTab(activeTab.id, { rowCoupling: { ...activeTab.rowCoupling!, stableKeyField: e.target.value } })} className={inputCls} /></Field>
+                <Field label={t('dashboard.properties.statusField')}><input value={activeTab.rowCoupling.statusField} onChange={e => updateTab(activeTab.id, { rowCoupling: { ...activeTab.rowCoupling!, statusField: e.target.value } })} className={inputCls} /></Field>
+                <Field label={t('dashboardExt.propsExt.statusOrder', { defaultValue: '狀態順序' })}><input value={activeTab.rowCoupling.statusOrder.join(',')} onChange={e => updateTab(activeTab.id, { rowCoupling: { ...activeTab.rowCoupling!, statusOrder: e.target.value.split(',').map(v => v.trim()).filter(Boolean) } })} className={inputCls} /></Field>
               </div>
-              <Field label="各狀態欄位映射（JSON）">
+              <Field label={t('dashboardExt.propsExt.statusFieldMappingsJson', { defaultValue: '各狀態欄位映射（JSON）' })}>
                 <textarea
                   key={JSON.stringify(activeTab.rowCoupling.fieldMappings ?? {})}
                   defaultValue={JSON.stringify(activeTab.rowCoupling.fieldMappings ?? {}, null, 2)}
@@ -2981,11 +3049,12 @@ function TabListSettings({
                       value={effectiveFieldKey}
                       onChange={e => updateColumn(col.id, { fieldKey: e.target.value })}
                       className={`${inputCls} w-full text-body-xs py-1.5 font-mono`}
-                      placeholder="欄位或 JSON 路徑"
+                      placeholder={t('dashboardExt.propsExt.fieldOrJsonPathPlaceholder', { defaultValue: '欄位或 JSON 路徑' })}
                     />
                     <datalist id={`tab-list-fields-${activeTab.id}`}>{detectedSqlFields.map(f => <option key={f} value={f} />)}</datalist>
                     <SiteSelect value={col.format ?? 'text'} onChange={e => updateColumn(col.id, { format: e.target.value as 'text' | 'countdown' })} className={`${selectCls} mt-1`}>
-                      <option value="text">文字</option><option value="countdown">時間欄位轉倒數</option>
+                      <option value="text">{t('dashboardExt.propsExt.formatText', { defaultValue: '文字' })}</option>
+                      <option value="countdown">{t('dashboardExt.propsExt.formatCountdown', { defaultValue: '時間欄位轉倒數' })}</option>
                     </SiteSelect>
                   </div>
 

@@ -22,7 +22,12 @@ export async function saveSystemFoundationSettings(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(settings),
   })
-  if (!res.ok) throw new Error(`系統基礎設定儲存失敗（${res.status}）`)
+  if (!res.ok) {
+    // 後端檢查不過時回 400，message 是逐欄的中文原因（BUG-036）
+    const body = (await res.json().catch(() => null)) as { message?: string | string[] } | null
+    const reasons = Array.isArray(body?.message) ? body.message.join('；') : body?.message
+    throw new Error(reasons ? `系統基礎設定沒有儲存：${reasons}` : `系統基礎設定儲存失敗（${res.status}）`)
+  }
   return res.json()
 }
 

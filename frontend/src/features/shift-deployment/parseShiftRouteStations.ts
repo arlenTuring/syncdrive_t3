@@ -1,3 +1,4 @@
+import i18n from '../../i18n';
 import { isStoppingStation, type RouteStationJsonItem } from '../dashboard/route-progress/resolveStations';
 
 export type ShiftRouteStation = {
@@ -23,7 +24,7 @@ export function parseShiftRouteStations(routeStations: string): ShiftRouteStatio
   }
   return items.map((item, index) => ({
     id: item.station_id || item.name || `s${index}`,
-    name: item.name || item.station_id || `站${index + 1}`,
+    name: item.name || item.station_id || i18n.t('shiftDeployment.stationN', { n: index + 1 }),
     stationId: item.station_id,
     passThrough: !isStoppingStation(item),
   }));

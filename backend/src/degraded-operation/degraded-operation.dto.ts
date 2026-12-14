@@ -8,8 +8,16 @@ import {
   IsOptional,
   IsString,
   Matches,
+  Max,
   Min,
 } from 'class-validator';
+
+/** 降級限速上限，與系統基礎設定的車速上限一致（BUG-045：原本 9999 km/h 也能存） */
+/**
+ * DTO 只擋不可能的值；實際上限是全域參數的車輛最高設計車速，由 service 檢查（BUG-036）。
+ */
+export const DEGRADED_SPEED_LIMIT_MAX_KMH = 200;
+const SPEED_MAX_MESSAGE = `限速最多 ${DEGRADED_SPEED_LIMIT_MAX_KMH} km/h`;
 
 const DEGRADED_LEVELS = [1, 2, 3] as const;
 
@@ -29,6 +37,7 @@ export class CreateDegradedOperationPlanDto {
   @Type(() => Number)
   @IsNumber({ allowInfinity: false, allowNaN: false })
   @Min(0)
+  @Max(DEGRADED_SPEED_LIMIT_MAX_KMH, { message: SPEED_MAX_MESSAGE })
   speed_limit_kmh!: number;
 }
 
@@ -51,6 +60,7 @@ export class UpdateDegradedOperationPlanDto {
   @Type(() => Number)
   @IsNumber({ allowInfinity: false, allowNaN: false })
   @Min(0)
+  @Max(DEGRADED_SPEED_LIMIT_MAX_KMH, { message: SPEED_MAX_MESSAGE })
   speed_limit_kmh?: number;
 
   @IsOptional()
@@ -89,6 +99,7 @@ export class AdjustExecutionDto {
   @Type(() => Number)
   @IsNumber({ allowInfinity: false, allowNaN: false })
   @Min(0)
+  @Max(DEGRADED_SPEED_LIMIT_MAX_KMH, { message: SPEED_MAX_MESSAGE })
   speed_limit_kmh!: number;
 
   @Type(() => Number)

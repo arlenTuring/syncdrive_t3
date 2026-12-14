@@ -1,11 +1,13 @@
 import {
+  ArrowLeft,
+  ArrowRight,
   Clock,
   Info,
   Loader2 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { subscribeDatasourceInvalidation } from '../../dashboard/utils/datasourceInvalidationBus';
-import { fetchShiftRecordDetail } from '../api/shiftRecordsApi';
+import { fetchShiftRecordDetail, type ShiftRecordDetail } from '../api/shiftRecordsApi';
 import { RunCodeRow } from './RunCodeRow';
 import {
   buildDrivingCapabilityModel,
@@ -16,7 +18,7 @@ import {
   type TimelineEvent,
   type TimelineEventKind,
 } from '../utils/buildDrivingCapabilityModel';
-import { Dialog, SegmentedControl } from '../../../components/ui';
+import { Dialog, IconButton, SegmentedControl } from '../../../components/ui';
 
 /** 圖例順序對齊設計稿：線型 → 常用動作 → 號誌／告警 → 整備類 */
 const LEGEND_ITEMS: Array<{ kind: TimelineEventKind; channel?: 'action' | 'event' }> = [
@@ -414,6 +416,9 @@ function TaskTrackRow({
   );
 }
 
+/** 時軸左右按鈕一次捲動的距離（deploy.html：三格 × 90px） */
+const SCROLL_STEP_PX = 270;
+
 function TimelinePanel({
   model,
   filter,
@@ -473,8 +478,10 @@ function TimelinePanel({
     + (showEvent ? LANE_H : 0);
   const labelPadTop = AXIS_H + (showStatus ? STATUS_H + 8 : 0);
   const { t } = useTranslation();
+  const scrollRef = useRef<HTMLDivElement>(null);
 
   return (
+    <>
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-border-quaternary bg-[#0c0c0e]/80">
       <div className="flex min-h-0 flex-1">
         <div
@@ -499,7 +506,7 @@ function TimelinePanel({
           ) : null}
         </div>
 
-        <div className="min-w-0 flex-1 overflow-x-auto overflow-y-hidden">
+        <div ref={scrollRef} className="min-w-0 flex-1 overflow-x-auto overflow-y-hidden">
           <div style={{ width: width + 48, minWidth: '100%' }} className="relative px-3 pb-2 pt-3">
             {/* 時間軸刻度 + 垂直格線（貫穿狀態列／動作／事件） */}
             <div className="relative" style={{ width, height: AXIS_H + bodyH }}>
@@ -561,52 +568,43 @@ function TimelinePanel({
         </div>
       </div>
 
-      <div className="flex items-center gap-1.5 border-t border-border-quaternary px-4 py-2.5 text-body-xs text-text-quaternary">
-        <Info className="size-3.5 shrink-0" aria-hidden />
-        {t('shiftRecords.capabilityModal.scrollHint')}
-        <span className="text-text-disabled">← →</span>
-      </div>
     </div>
+    {/* deploy.html .tl-hint：時間軸下方置中「ⓘ 時軸可以左右滑動，查看更多任務 ← →」，兩顆按鈕真的會捲動時間軸（一次 270px） */}
+    <div className="flex shrink-0 items-center justify-center gap-2 text-body-m text-text-secondary">
+      <Info className="size-5 shrink-0" aria-hidden />
+      {t('shiftRecords.capabilityModal.scrollHint')}
+      <IconButton size="small" hierarchy="subordinate" variant="standard" label={t('shiftRecords.capabilityModal.scrollBack')} icon={<ArrowLeft />} onPress={() => scrollRef.current?.scrollBy({ left: -SCROLL_STEP_PX, behavior: 'smooth' })} />
+      <IconButton size="small" hierarchy="subordinate" variant="standard" label={t('shiftRecords.capabilityModal.scrollForward')} icon={<ArrowRight />} onPress={() => scrollRef.current?.scrollBy({ left: SCROLL_STEP_PX, behavior: 'smooth' })} />
+    </div>
+    </>
   );
 }
 
-function LegendLine({
-  color,
-  dashed,
-}: {
-  color: string;
-  dashed?: boolean;
-}) {
-  return (
-    <span
-      className="inline-block w-9"
-      style={{
-        height: 2,
-        backgroundColor: dashed ? 'transparent' : color,
-        backgroundImage: dashed
-          ? `repeating-linear-gradient(to right, ${color} 0 5px, transparent 5px 9px)`
-          : undefined,
-      }}
-    />
-  );
+/** deploy.html .legend .ln：主任務 20×2 主題色實線；次任務 2px 點線 text-tertiary */
+function LegendLine({ dashed }: { dashed?: boolean }) {
+  return dashed
+    ? <span className="inline-block w-5 shrink-0 border-t-2 border-dotted border-text-tertiary" aria-hidden />
+    : <span className="inline-block h-0.5 w-5 shrink-0 bg-text-theme" aria-hidden />;
 }
 
+/** 照 deploy.html .legend：sub-popup 底、主題色淡框、圓角 16、內距 16／28；每項最少 76 寬置中、字級 body-m */
 function TimelineLegend() {
   const { t } = useTranslation();
+  const ITEM = 'flex min-w-19 items-center justify-center gap-2 py-1 whitespace-nowrap';
   return (
-    <div className="rounded-xl border border-link-theme-filled/35 bg-[#0c0c0e]/60 px-4 py-3.5">
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-3.5 text-body-xs text-text-secondary">
-        <div className="flex items-center gap-2">
-          <LegendLine color="#3b82f6" />
+    <div className="rounded-2xl bg-surface-sub-popup px-7 py-4 ring-1 ring-inset ring-border-theme-light">
+      <div className="flex flex-wrap content-start gap-x-11 gap-y-3 text-body-m text-text-primary">
+        <div className={ITEM}>
+          <LegendLine />
           {t('shiftRecords.capabilityModal.primaryTask')}
         </div>
-        <div className="flex items-center gap-2">
-          <LegendLine color="#a1a1aa" dashed />
+        <div className={ITEM}>
+          <LegendLine dashed />
           {t('shiftRecords.capabilityModal.secondaryTask')}
         </div>
         {LEGEND_ITEMS.map((item) => (
-          <div key={item.kind} className="flex items-center gap-2">
-            <EventIcon kind={item.kind} channel={item.channel} size={26} />
+          <div key={item.kind} className={ITEM}>
+            <EventIcon kind={item.kind} channel={item.channel} size={20} />
             {t(`shiftRecords.capabilityModal.legend.${item.kind}`)}
           </div>
         ))}
@@ -615,14 +613,32 @@ function TimelineLegend() {
   );
 }
 
+/** 「S2W站 ➔ N2W站」拆成兩站，中間放箭頭圖示；拆不開（例如暫停卡只有類型）就原樣顯示 */
+function RouteEndpoints({ label }: { label: string }) {
+  const parts = label.split(/\s*[➔→]\s*/).filter(Boolean);
+  if (parts.length !== 2) return <span className="truncate px-1 text-body-l-bold">{label}</span>;
+  return (
+    <span className="inline-flex min-w-0 items-center gap-1 px-1 text-body-l-bold">
+      <span className="truncate">{parts[0]}</span>
+      <ArrowRight className="size-5 shrink-0 text-text-tertiary" aria-hidden />
+      <span className="truncate">{parts[1]}</span>
+    </span>
+  );
+}
+
 export function DrivingCapabilityModal({ orderId, onClose }: DrivingCapabilityModalProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<TaskLaneFilter>('all');
-  const [model, setModel] = useState<DrivingCapabilityModel | null>(null);
+  const [rawDetail, setRawDetail] = useState<ShiftRecordDetail | null>(null);
   const [selected, setSelected] = useState<TimelineEvent | null>(null);
   const [runCode, setRunCode] = useState<string | null>(null);
+
+  const model = useMemo(
+    () => (rawDetail ? buildDrivingCapabilityModel(rawDetail, t, i18n.language) : null),
+    [rawDetail, t, i18n.language],
+  );
 
   const filterLabels: Record<TaskLaneFilter, string> = {
     all: t('shiftRecords.capabilityModal.filterAll'),
@@ -635,13 +651,12 @@ export function DrivingCapabilityModal({ orderId, onClose }: DrivingCapabilityMo
     setError(null);
     try {
       const detail = await fetchShiftRecordDetail(orderId);
-      const next = buildDrivingCapabilityModel(detail);
-      setModel(next);
+      setRawDetail(detail);
       setRunCode(typeof detail.run_code === 'string' && detail.run_code ? detail.run_code : null);
       setSelected(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
-      setModel(null);
+      setRawDetail(null);
     } finally {
       setLoading(false);
     }
@@ -673,18 +688,22 @@ export function DrivingCapabilityModal({ orderId, onClose }: DrivingCapabilityMo
     <Dialog padded={false} title={t('shiftRecords.capabilityModal.title')} onClose={onClose} widthClassName="w-full max-w-300" heightClassName="max-h-[calc(100dvh-48px)]">
         <div className="shrink-0 px-5 pt-3 pb-1">
           {model ? (
-            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-              <div className="flex min-w-0 flex-wrap items-center gap-2.5 text-body-s text-text-primary">
-                <span className="rounded-md bg-link-theme-filled px-2.5 py-0.5 font-mono text-body-s-bold text-text-primary">
+            // 照 deploy.html 運行紀錄標頭（.rl-head）：左欄「班次代號」在上、「起站 → 訖站」在下；
+            // 右欄「時段｜總時長」在上、「班次唯一碼｜值 複製」在下（雙環境比對 D07-2）
+            <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
+              <div className="flex min-w-0 flex-col items-start gap-0.5 text-text-primary">
+                <span className="inline-flex h-6 items-center rounded-lg bg-link-tonal px-1.5 font-mono text-body-m-bold text-text-primary">
                   {model.tripCode}
                 </span>
-                <span className="truncate">{model.routeEndpoints.replace(/➔|→/g, '→')}</span>
+                {/* 設計稿 deploy.html（rl-path）：起站 → 訖站，用大一級粗體、箭頭是圖示（雙環境比對 D07-2） */}
+                <RouteEndpoints label={model.routeEndpoints} />
               </div>
-              <div className="flex min-w-0 shrink-0 flex-col items-end gap-1">
-                <div className="inline-flex shrink-0 items-center gap-2 text-body-xs text-text-tertiary">
-                  <Clock className="size-3.5 shrink-0" aria-hidden />
-                  <span className="font-mono tabular-nums">{model.timeRangeLabel}</span>
-                  <span className="text-text-quaternary">
+              <div className="ml-auto flex min-w-0 shrink-0 flex-col items-end gap-1">
+                <div className="inline-flex shrink-0 items-stretch gap-1 text-body-m text-text-secondary">
+                  <Clock className="size-5 shrink-0 self-center" aria-hidden />
+                  <span className="self-center font-mono tabular-nums">{model.timeRangeLabel}</span>
+                  <span aria-hidden className="mx-1 w-px shrink-0 bg-border-quaternary" />
+                  <span>
                     {model.durationSeconds < 60
                       ? t('shiftRecords.capabilityModal.durationSeconds', { seconds: model.durationSeconds })
                       : t('shiftRecords.capabilityModal.durationMinutes', {

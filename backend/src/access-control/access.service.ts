@@ -13,6 +13,15 @@ import { type AuthUser } from './auth.service';
 import { AccountQueryDto, CreateAccountDto, RoleQueryDto, SaveRoleDto } from './access.dto';
 import { hashPassword } from './password';
 
+/** 系統內建最高管理員角色代碼（auth.service 開機時補齊全部權限） */
+export const SUPER_ADMIN_ROLE_CODE = 'SUPER_ADMIN';
+
+export function samePermissionSet(a: string[], b: string[]): boolean {
+  const left = new Set(a);
+  const right = new Set(b);
+  return left.size === right.size && [...left].every((id) => right.has(id));
+}
+
 type AuditClient = { ip?: string };
 
 @Injectable()
@@ -102,7 +111,7 @@ export class AccessService {
     });
   }
 
-  async updateAccountRoles(id: string, roleIds: string[], actor: AuthUser, client: AuditClient) {
+  async updateAccountRoles(id: string, roleIds: string[], actor: AuthUser, client: AuditClient, expectedRoleIds?: string[]) {
     if (new Set(roleIds).size !== roleIds.length) throw new BadRequestException('角色不可重複');
     await this.dataSource.transaction(async (manager) => {
       await manager.query(`SELECT pg_advisory_xact_lock(hashtext('access-control-admin-guard'))`);
@@ -110,6 +119,9 @@ export class AccessService {
       if (!account || account.deletedAt) throw new NotFoundException('帳號不存在');
       const roles = await this.allowedRoles(manager, roleIds, actor);
       const before = (await manager.findBy(AccountRole, { accountId: id })).map((item) => item.roleId);
+      if (expectedRoleIds && [...expectedRoleIds].sort().join(',') !== [...before].sort().join(',')) {
+        throw new ConflictException('這個帳號的角色已被其他人修改，請重新整理後再改（你這次的修改沒有存）');
+      }
       await manager.delete(AccountRole, { accountId: id });
       await manager.insert(AccountRole, roles.map((role) => ({ accountId: id, roleId: role.id, assignedBy: actor.id, createdAt: Date.now() })));
       if (await this.adminCount(manager) < 1) throw new ForbiddenException('此修改會讓系統失去有效最高管理者');
@@ -214,8 +226,12 @@ export class AccessService {
       const role = await manager.findOne(Role, { where: { id } });
       if (!role) throw new NotFoundException('角色不存在');
       if (input.expected_updated_at && input.expected_updated_at !== role.updatedAt) throw new ConflictException('角色已由其他使用者更新，請重新載入');
-      const permissions = await this.allowedPermissions(manager, input.permission_ids, actor);
       const beforeIds = (await manager.findBy(RolePermission, { roleId: id })).map((r) => r.permissionId);
+      // 內建最高管理員一律擁有全部權限：拿掉一項後，連最高管理員自己也加不回來（不能授予自己沒有的權限）
+      if (role.roleCode === SUPER_ADMIN_ROLE_CODE && !samePermissionSet(beforeIds, input.permission_ids ?? [])) {
+        throw new ForbiddenException('內建最高管理員角色的權限不可修改');
+      }
+      const permissions = await this.allowedPermissions(manager, input.permission_ids, actor);
       const before = { role_code: role.roleCode, display_name: role.displayName, description: role.description, permission_ids: beforeIds };
       try {
         await manager.query(`SELECT pg_advisory_xact_lock(hashtext(lower($1)))`, [input.display_name]);
@@ -297,7 +313,9 @@ export class AccessService {
   }
 
   private publicAccount(account: Account, roles: Role[]) {
-    return { id: account.id, account_name: account.accountName, display_name: account.displayName, status: account.status,
+    // 連續輸錯被暫時鎖定時，帳號管理中心要看得到（BUG-056）；status 仍是帳號本身的啟用狀態
+    const lockedUntil = account.lockedUntil && Number(account.lockedUntil) > Date.now() ? Number(account.lockedUntil) : null;
+    return { id: account.id, account_name: account.accountName, display_name: account.displayName, status: account.status, locked_until: lockedUntil,
       roles: roles.map((r) => ({ id: r.id, code: r.roleCode, name: r.displayName })), created_at: account.createdAt, updated_at: account.updatedAt };
   }
 

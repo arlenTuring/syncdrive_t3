@@ -73,6 +73,14 @@ export class OperatingClockService implements OnModuleInit {
     return first ? { runId: this.state.runId, startedAt: first.opStart } : null;
   }
 
+  /**
+   * 測試時鐘（加速、重播）的執行身分：'replay:<runId>'；正式營運回 null。
+   * 測試期間寫入、會影響之後營運的紀錄（例如車輛輪替）用它標記，回到實際時間後不採用、並清除（BUG-065／066）。
+   */
+  testRun(): string | null {
+    return this.state.mode === 'replay' ? `replay:${this.state.runId ?? ''}` : null;
+  }
+
   snapshot(realNow = Date.now()) {
     return describeClock(this.state, realNow);
   }

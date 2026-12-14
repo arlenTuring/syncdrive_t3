@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { getValidRefFieldBounds } from '../utils/facilityRefFieldBounds'
 import {
   clampPointToRefFieldBounds,
@@ -30,6 +31,7 @@ export function FacilityDockingPointInspectorSection({
   onFieldFocus,
   onFieldBlur,
 }: Props) {
+  const { t } = useTranslation()
   if (facility.type !== 'Facility') return null
 
   const bounds = getValidRefFieldBounds(facility.parameters)
@@ -69,10 +71,10 @@ export function FacilityDockingPointInspectorSection({
       <div className="flex items-start justify-between gap-2">
         <div>
           <h3 className="text-caption-2 uppercase text-status-success">
-            設施停靠點
+            {t('mapFenceExt.facilityDocking.title')}
           </h3>
           <p className="mt-1 text-caption-2 text-text-quaternary">
-            設於本設施場域範圍內；圖上為綠色圓點，可拖曳但不可離開設施外框。設定後會出現在點位清單「設施停靠點」。
+            {t('mapFenceExt.facilityDocking.hint')}
           </p>
         </div>
         {point ? (
@@ -85,10 +87,10 @@ export function FacilityDockingPointInspectorSection({
 
       {!bounds ? (
         <p className="rounded-md border border-dashed border-border-quaternary px-2 py-2 text-caption-2 text-text-quaternary">
-          請先填寫有效的「場域範圍」，才能設定設施停靠點。
+          {t('mapFenceExt.facilityDocking.needFieldBounds')}
         </p>
       ) : !point ? (
-        <Button hierarchy="subordinate" variant="outlined" className="w-full" disabled={readOnly} onPress={() => commitPoint(defaultFacilityDockingPoint(bounds))}>新增設施停靠點（左側 1/3、上下置中）</Button>
+        <Button hierarchy="subordinate" variant="outlined" className="w-full" disabled={readOnly} onPress={() => commitPoint(defaultFacilityDockingPoint(bounds))}>{t('mapFenceExt.facilityDocking.addDefault')}</Button>
       ) : (
         <>
           <div>
@@ -96,7 +98,7 @@ export function FacilityDockingPointInspectorSection({
               htmlFor={`facility-dock-alias-${facility.id}`}
               className="mb-1 block text-caption-2 text-text-quaternary"
             >
-              別名
+              {t('mapFenceExt.facilityDocking.alias')}
             </label>
             <input
               id={`facility-dock-alias-${facility.id}`}
@@ -116,15 +118,15 @@ export function FacilityDockingPointInspectorSection({
                 }
               }}
               className="w-full rounded border border-border-tertiary bg-surface-sub-background px-2 py-1.5 text-body-xs text-text-primary outline-none placeholder:text-text-quaternary focus:border-status-success disabled:opacity-60"
-              aria-label="設施停靠點別名"
+              aria-label={t('mapFenceExt.facilityDocking.aliasAria')}
             />
             <p className="mt-1 text-caption-2 text-text-disabled">
-              預設為「{defaultAlias}」；留空則使用預設。
+              {t('mapFenceExt.facilityDocking.aliasHint', { alias: defaultAlias })}
             </p>
           </div>
 
           <p className="font-mono text-caption-2 text-text-quaternary">
-            允許範圍：{describeFacilityDockingPointBounds(bounds)} m
+            {t('mapFenceExt.facilityDocking.allowedRange', { range: describeFacilityDockingPointBounds(bounds) })}
           </p>
           <div className="grid grid-cols-2 gap-2">
             <div>
@@ -132,7 +134,7 @@ export function FacilityDockingPointInspectorSection({
                 htmlFor={`facility-dock-xm-${facility.id}`}
                 className="mb-1 block text-caption-2 text-text-quaternary"
               >
-                橫向 X（公尺）
+                {t('mapFenceExt.facilityDocking.xMeters')}
               </label>
               <input
                 id={`facility-dock-xm-${facility.id}`}
@@ -161,7 +163,7 @@ export function FacilityDockingPointInspectorSection({
                 htmlFor={`facility-dock-ym-${facility.id}`}
                 className="mb-1 block text-caption-2 text-text-quaternary"
               >
-                縱向 Y（公尺）
+                {t('mapFenceExt.facilityDocking.yMeters')}
               </label>
               <input
                 id={`facility-dock-ym-${facility.id}`}
@@ -192,8 +194,8 @@ export function FacilityDockingPointInspectorSection({
                   ...defaultFacilityDockingPoint(bounds),
                   ...(point.alias ? { alias: point.alias } : {}),
                 })
-              }>重設為左側 1/3</Button>
-            <Button hierarchy="subordinate" variant="outlined" disabled={readOnly} onPress={() => commitPoint(null)}>移除停靠點</Button>
+              }>{t('mapFenceExt.facilityDocking.resetDefault')}</Button>
+            <Button hierarchy="subordinate" variant="outlined" disabled={readOnly} onPress={() => commitPoint(null)}>{t('mapFenceExt.facilityDocking.remove')}</Button>
           </div>
         </>
       )}

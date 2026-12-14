@@ -1,4 +1,5 @@
 import { useCallback, useMemo, type PointerEvent as ReactPointerEvent } from 'react';
+import { useTranslation } from 'react-i18next';
 import { VehicleContainedIcon } from '../../vehicle-editor/elements/VehicleContainedIcon';
 import { useEditMode } from '../context/EditModeContext';
 import { useMqttData } from './useMqttData';
@@ -32,6 +33,7 @@ export function VehicleContainerBehaviorOverlay({
   editorScale?: number;
   onPatch?: (patch: Partial<VehicleContainerWidget>) => void;
 }) {
+  const { t } = useTranslation();
   const isEditMode = useEditMode();
   const variables = useVariables();
   const { data: sqlRows } = useWidgetData(widget);
@@ -141,7 +143,7 @@ export function VehicleContainerBehaviorOverlay({
         cursor: isEditMode && isSelected ? 'grab' : undefined,
       }}
       data-vehicle-container-behavior
-      title={isEditMode ? '拖曳移動 · 右下角調整尺寸' : undefined}
+      title={isEditMode ? t('dashboardExt.widgetChrome.behaviorDragHint', { defaultValue: '拖曳移動 · 右下角調整尺寸' }) : undefined}
       onPointerDown={handlePointerDown}
       onMouseDown={(e) => e.stopPropagation()}
     >
@@ -172,20 +174,20 @@ export function VehicleContainerBehaviorOverlay({
         ))}
         {isEditMode && showUrls.length === 0 && (
           <div className="flex h-full w-full items-center justify-center text-caption-2 text-violet-300/80">
-            行為
+            {t('dashboardExt.widgetChrome.behaviorLabel', { defaultValue: '行為' })}
           </div>
         )}
       </div>
       {isEditMode && (
-        <span className="pointer-events-none absolute -bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-violet-950/90 px-1 py-px text-[8px] font-medium text-violet-200">
-          行為 {iconSize}px
+        <span className="pointer-events-none absolute -bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-violet-950/90 px-1 py-px text-caption-3 font-medium text-violet-200">
+          {t('dashboardExt.widgetChrome.behaviorSizePx', { size: iconSize, defaultValue: `行為 ${iconSize}px` })}
         </span>
       )}
       {isEditMode && isSelected && onPatch && (
         <div
           data-behavior-resize-handle
           className="absolute -bottom-1 -right-1 z-30 h-3 w-3 cursor-se-resize rounded-sm border border-violet-200 bg-violet-500 shadow"
-          title="拖曳調整圖示尺寸"
+          title={t('dashboardExt.widgetChrome.behaviorResizeHint', { defaultValue: '拖曳調整圖示尺寸' })}
           onPointerDown={handleResizePointerDown}
           onMouseDown={(e) => e.stopPropagation()}
         />

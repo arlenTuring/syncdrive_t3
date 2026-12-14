@@ -48,8 +48,7 @@
     "button": 1
   },
   "features/dashboard/components/DashboardIconPicker.tsx": {
-    "arbitrary": 1,
-    "palette": 4,
+    "palette": 3,
     "button": 3
   },
   "features/dashboard/components/DualCanvasSettings.tsx": {
@@ -60,7 +59,7 @@
     "rgb": 5
   },
   "features/dashboard/components/GenericGroupSettings.tsx": {
-    "palette": 9
+    "palette": 5
   },
   "features/dashboard/components/LayoutValidationIcon.tsx": {
     "hex": 3,
@@ -102,7 +101,7 @@
     "rgb": 4
   },
   "features/dashboard/DashboardList.tsx": {
-    "arbitrary": 7,
+    "arbitrary": 1,
     "button": 3
   },
   "features/dashboard/elements/BarChartWidget.tsx": {
@@ -185,7 +184,6 @@
   },
   "features/dashboard/elements/UnitTelemetryCardWidget.tsx": {
     "hex": 42,
-    "arbitrary": 3,
     "rgb": 9
   },
   "features/dashboard/elements/VehicleAlertBannerWidget.tsx": {
@@ -193,12 +191,7 @@
     "rgb": 4
   },
   "features/dashboard/elements/VehicleContainerBehaviorOverlay.tsx": {
-    "arbitrary": 1,
     "palette": 7
-  },
-  "features/dashboard/elements/VehicleContainerWidgetView.tsx": {
-    "hex": 1,
-    "arbitrary": 2
   },
   "features/dashboard/elements/WidgetDataBindingSettings.tsx": {
     "palette": 4
@@ -210,7 +203,7 @@
   "features/dashboard/index.tsx": {
     "hex": 7,
     "rgb": 3,
-    "palette": 6,
+    "palette": 5,
     "button": 1
   },
   "features/dashboard/NewPlaneDialog.tsx": {
@@ -225,12 +218,12 @@
     "hex": 79,
     "arbitrary": 3,
     "rgb": 3,
-    "palette": 27,
+    "palette": 23,
     "button": 5
   },
   "features/dashboard/route-progress/RouteProgressSettings.tsx": {
     "hex": 6,
-    "palette": 2
+    "palette": 1
   },
   "features/dashboard/route-progress/RouteTrackView.tsx": {
     "hex": 16,
@@ -241,7 +234,7 @@
     "rgb": 2
   },
   "features/dashboard/settings/SettingsModal.tsx": {
-    "palette": 13
+    "palette": 12
   },
   "features/dashboard/types.ts": {
     "hex": 91,
@@ -286,51 +279,26 @@
   "features/dashboard/vehicle-operation-actions/VehicleBodySvg.tsx": {
     "hex": 1
   },
-  "features/degraded-operation/ActiveExecutionDialogs.tsx": {
-    "hex": 1,
-    "arbitrary": 1
-  },
   "features/degraded-operation/DegradedHistoryView.tsx": {
-    "hex": 2,
-    "arbitrary": 2,
-    "palette": 1,
     "button": 1
   },
   "features/degraded-operation/DegradedOperationPage.tsx": {
-    "hex": 4,
-    "arbitrary": 4,
     "palette": 4,
     "button": 1
   },
-  "features/degraded-operation/DegradedPlanDialog.tsx": {
-    "hex": 2,
-    "arbitrary": 2
-  },
   "features/degraded-operation/ExecutionScheduleFields.tsx": {
     "button": 1
-  },
-  "features/degraded-operation/PlanManagementView.tsx": {
-    "hex": 2,
-    "arbitrary": 2
   },
   "features/dispatch-scheduling/components/CreateDispatchDialog.tsx": {
     "button": 1
   },
   "features/dispatch-scheduling/components/VehicleAssignSelect.tsx": {
-    "hex": 1,
-    "arbitrary": 8,
-    "rgb": 3,
+    "arbitrary": 5,
+    "rgb": 1,
     "button": 2
   },
   "features/dispatch-scheduling/DispatchSchedulingPage.tsx": {
-    "hex": 1,
-    "arbitrary": 1,
     "button": 1
-  },
-  "features/dispatch-scheduling/types.ts": {
-    "hex": 2,
-    "arbitrary": 4,
-    "rgb": 2
   },
   "features/maintenance-tasks/components/CreateMaintenanceTaskPage.tsx": {
     "hex": 1,
@@ -607,6 +575,9 @@
   "features/media-schedules/ScheduleEditorDialog.tsx": {
     "button": 1
   },
+  "features/notifications/NotificationList.tsx": {
+    "button": 1
+  },
   "features/psd-control/components/DockTimeDialog.tsx": {
     "arbitrary": 1
   },
@@ -621,8 +592,7 @@
     "arbitrary": 2
   },
   "features/psd-control/PsdControlPage.tsx": {
-    "hex": 1,
-    "arbitrary": 2,
+    "arbitrary": 1,
     "button": 1
   },
   "features/schedule-management/components/ScheduleModuleSidebar.tsx": {
@@ -742,8 +712,8 @@
     "button": 3
   },
   "features/shift-records/components/DrivingCapabilityModal.tsx": {
-    "hex": 11,
-    "arbitrary": 11,
+    "hex": 8,
+    "arbitrary": 10,
     "palette": 5,
     "button": 1
   },
@@ -906,8 +876,6 @@
     "button": 1
   },
   "features/vehicle-rotation/VehicleRotationPage.tsx": {
-    "hex": 2,
-    "arbitrary": 2,
     "button": 1
   },
   "features/vehicle-run-history/QueryPanel.tsx": {

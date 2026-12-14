@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { ProgressBarWidget } from '../types';
 import { useWidgetData } from './useWidgetData';
 import { useMqttData } from './useMqttData';
@@ -12,8 +13,10 @@ import {
   widgetHasDataBinding,
 } from '../utils/widgetEditPreview';
 import { FONT_FAMILY_PRIMARY } from '../../../styles/tokens';
+import { translateDashboardText } from '../utils/translateDashboardDisplay';
 
 export function ProgressBarWidgetView({ widget }: { widget: ProgressBarWidget }) {
+  const { i18n } = useTranslation();
   const isEditMode = useIsEditMode();
   const variables = useVariables();
   const hasBinding = widgetHasDataBinding(widget);
@@ -75,7 +78,8 @@ export function ProgressBarWidgetView({ widget }: { widget: ProgressBarWidget })
     return '#2B7FFF';
   }, [ratio, widget.colorStops]);
 
-  const label = interpolateVariables(widget.label, variables);
+  const rawLabel = interpolateVariables(widget.label, variables);
+  const label = !isEditMode ? translateDashboardText(rawLabel, i18n.language) : rawLabel;
   const isH = widget.orientation !== 'vertical';
   const pct = `${(ratio * 100).toFixed(1)}%`;
   const labelFs = widget.labelFontSize ?? 10;

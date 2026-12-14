@@ -139,7 +139,7 @@ function harness(options: { planToday?: PlannedDispatch[]; planNext?: PlannedDis
       return o;
     },
   };
-  const clock = { now: () => now, operatingDay: () => DAY };
+  const clock = { now: () => now, operatingDay: () => DAY, testRun: () => null };
   const dataSource = { query: jest.fn().mockResolvedValue([]), transaction: jest.fn() };
   const make = () => {
     const service = new VehicleRotationService(dataSource as never, engine as never, clock as never, orders as never, store as never);
@@ -711,7 +711,7 @@ describe('VehicleRotationService 監看流程', () => {
 
 describe('報告重排跟確認不能互相吃掉（2026-11-28 21:37）', () => {
   const make = (query: jest.Mock) => {
-    const service = new VehicleRotationService({ query, transaction: jest.fn() } as never, {} as never, { now: () => 0, operatingDay: () => '2026-11-28' } as never, {} as never, {} as never);
+    const service = new VehicleRotationService({ query, transaction: jest.fn() } as never, {} as never, { now: () => 0, operatingDay: () => '2026-11-28', testRun: () => null } as never, {} as never, {} as never);
     const later = Date.now() + 3_600_000;
     jest.spyOn(service as never as { findItem: () => Promise<unknown> }, 'findItem').mockResolvedValue({
       id: 'x', status: 'pending', shunt_order: { window: { takeoverDepartAt: later, cancelled: [] } },
@@ -868,5 +868,20 @@ describe('一列到當天結束只有一台車（2026-12-07 第 4 輪 PMS02）',
   it('各自一列的車照舊', () => {
     const rows = rowsAtDayEnd([card('PMS04', 4, 0), card('PMS05', 9, 30 * MIN, 'maintenance'), card('PMS04', 4, 60 * MIN)]);
     expect([...rows.entries()]).toEqual([['PMS04', { row: 4, passenger: true }], ['PMS05', { row: 9, passenger: false }]]);
+  });
+});
+
+describe('立刻產出報告的日期（BUG-035）', () => {
+  it('只接受今天與明天，其他日期回 400 且不產出', async () => {
+    const h = harness({});
+    const generate = jest.spyOn(h.service, 'generate').mockResolvedValue(undefined);
+    await h.service.generateRequested();
+    await h.service.generateRequested(DAY);
+    await h.service.generateRequested('2026-11-11');
+    expect(generate.mock.calls.map((call) => call[0])).toEqual([DAY, DAY, '2026-11-11']);
+    for (const day of ['2026-11-09', '2026-11-12', '2027-02-15', '2026-13-45']) {
+      await expect(h.service.generateRequested(day)).rejects.toThrow(/營運日/);
+    }
+    expect(generate).toHaveBeenCalledTimes(3);
   });
 });

@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { VEHICLE_PALETTE } from './constants/palette';
 import type { VehicleElementType } from './types';
 
@@ -8,12 +9,15 @@ export function ComponentPalette({
   isEditMode: boolean;
   onAddAtCenter?: (type: VehicleElementType) => void;
 }) {
+  const { t } = useTranslation();
   if (!isEditMode) return null;
 
   return (
     <div className="shrink-0 border-t border-border-quaternary bg-surface-popup px-4 py-3">
       <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-center gap-3">
-        <span className="text-caption-2 uppercase text-text-disabled">元件</span>
+        <span className="text-caption-2 uppercase text-text-disabled">
+          {t('mapFenceExt.vehicleEditorExt.elementsLabel')}
+        </span>
         {VEHICLE_PALETTE.map((item) => (
           <button
             key={item.type}
@@ -34,7 +38,9 @@ export function ComponentPalette({
             {item.label}
           </button>
         ))}
-        <span className="text-caption-2 text-text-disabled">拖曳至畫布或外圍放置 · 行為請放畫布外</span>
+        <span className="text-caption-2 text-text-disabled">
+          {t('mapFenceExt.vehicleEditorExt.paletteDragHint')}
+        </span>
       </div>
     </div>
   );

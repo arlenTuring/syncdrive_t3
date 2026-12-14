@@ -7,6 +7,8 @@ import {
 } from '../types';
 import { Button, Checkbox, IconButton, Switch, InputNumber, fieldClass } from '../../../components/ui';
 
+import { useVehicleMaxSpeedKmh } from '../../system-foundation/api/vehicleSpeedLimits';
+
 type FenceFormPanelProps = {
   mode: 'edit' | 'create';
   draft: FenceDraft;
@@ -72,13 +74,29 @@ export function FenceFormPanel({
   onSubmit,
 }: FenceFormPanelProps) {
   const { t } = useTranslation();
-  const canSubmit =
-    draft.name.trim().length > 0
-    && draft.vertices.length >= 3;
-
+  // 上限是全域參數的車輛最高設計車速（BUG-036），後端存檔時一樣會檢查
+  const maxSpeedKmh = useVehicleMaxSpeedKmh();
   const needsSpeed =
     draft.enterBehaviors.includes('speed_limit')
     || draft.leaveBehaviors.includes('speed_limit');
+  /** 圍籬限速大於 0、不超過車輛最高設計車速，與後端一致（BUG-004：原本 151010 也能存） */
+  const speedInvalid = needsSpeed && !(
+    draft.speedLimitKmh != null
+    && Number.isFinite(draft.speedLimitKmh)
+    && draft.speedLimitKmh > 0
+    && draft.speedLimitKmh <= maxSpeedKmh
+  );
+
+  const canSubmit =
+    draft.name.trim().length > 0
+    && draft.vertices.length >= 3
+    && !speedInvalid;
+  // 按不下去時直接說缺什麼（BUG-055）；限速錯誤上方已另外提示
+  const missingHint = !draft.name.trim()
+    ? t('mapFenceExt.fence.missingName')
+    : draft.vertices.length < 3
+      ? t('mapFenceExt.fence.missingVertices')
+      : '';
 
   const removeCoverage = (trackId: string) => {
     onChange({
@@ -175,7 +193,8 @@ export function FenceFormPanel({
             <div className="flex items-center gap-2">
               <InputNumber
                 ariaLabel={t('virtualFence.form.speedLimit')}
-                min={0}
+                min={1}
+                max={maxSpeedKmh}
                 step={1}
                 value={draft.speedLimitKmh ?? null}
                 onChange={(next) => onChange({ ...draft, speedLimitKmh: next })}
@@ -186,11 +205,17 @@ export function FenceFormPanel({
                 {t('virtualFence.form.speedUnit')}
               </span>
             </div>
+            {speedInvalid ? (
+              <p role="alert" className="mt-1 text-body-xs text-status-error-emphasis">
+                {t('virtualFence.form.speedLimitRange', { max: maxSpeedKmh })}
+              </p>
+            ) : null}
           </div>
         ) : null}
       </div>
 
       <div className="flex shrink-0 items-center justify-end gap-3 border-t border-border-quaternary px-4 py-3">
+        {missingHint ? <p className="mr-auto text-body-xs text-status-warning">{missingHint}</p> : null}
         <Button hierarchy="subordinate" variant="tonal" onPress={onCancel}>{mode === 'create'
             ? t('virtualFence.form.discard')
             : t('common.cancel')}</Button>

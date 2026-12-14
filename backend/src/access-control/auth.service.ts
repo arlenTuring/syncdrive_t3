@@ -187,7 +187,8 @@ export class AuthService implements OnModuleInit {
     const now = Date.now();
     const failure = async (reason: string) => {
       await this.loginLogs.save(this.loginLogs.create({ accountId: account?.id ?? null, accountName: accountName.trim(), eventType: LoginEventType.LOGIN_FAILED, sourceIp: client.ip ?? null, userAgent: client.userAgent ?? null, failureReason: reason, createdAt: now }));
-      throw new UnauthorizedException('帳號或密碼錯誤');
+      // 不分「帳號不存在／密碼錯／鎖定中」都回同一句，避免被拿來探測帳號；但要讓使用者知道有鎖定機制（BUG-056）
+      throw new UnauthorizedException('帳號或密碼錯誤。連續輸錯 5 次會暫時鎖定 15 分鐘，鎖定期間即使密碼正確也無法登入；可請管理員重設密碼立即解除');
     };
     if (!account || account.status !== AccountStatus.ACTIVE || (account.lockedUntil ?? 0) > now) return failure('帳號不存在、停用或暫時鎖定');
     if (!(await verifyPassword(password, account.passwordHash))) {

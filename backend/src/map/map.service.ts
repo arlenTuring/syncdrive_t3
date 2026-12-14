@@ -110,6 +110,29 @@ function activeMapId(): string {
 /** 草稿固定用第 0 版；發布之後才遞增（見 MapVersion 的欄位說明） */
 const DRAFT_VERSION = 0;
 
+/**
+ * 地圖內容的基本結構檢查（BUG-046）：原本不帶 mapDocument 回 500、nodes 填文字照樣發布。
+ * 只檢查型別，不檢查圖資邏輯；未知欄位照存（圖資格式會演進）。
+ */
+const MAP_ARRAY_FIELDS = ['areas', 'routeGroups', 'routes', 'visibleRouteIds', 'basemaps', 'nodes', 'edges'] as const;
+const MAP_OBJECT_FIELDS = ['pixelSize', 'pixelOrigin', 'pointTopology'] as const;
+
+export function mapDocumentShapeErrors(doc: unknown): string[] {
+  if (!doc || typeof doc !== 'object' || Array.isArray(doc)) return ['缺少地圖內容（mapDocument 要是物件）'];
+  const record = doc as Record<string, unknown>;
+  const errors: string[] = [];
+  if (!Array.isArray(record.areas)) errors.push('地圖內容缺少 areas 清單');
+  for (const key of MAP_ARRAY_FIELDS) {
+    if (key !== 'areas' && record[key] !== undefined && !Array.isArray(record[key])) errors.push(`地圖內容的 ${key} 要是清單`);
+  }
+  for (const key of MAP_OBJECT_FIELDS) {
+    const value = record[key];
+    if (value !== undefined && value !== null && (typeof value !== 'object' || Array.isArray(value))) errors.push(`地圖內容的 ${key} 要是物件`);
+  }
+  if (record.mapId !== undefined && typeof record.mapId !== 'string') errors.push('地圖內容的 mapId 要是文字');
+  return errors;
+}
+
 @Injectable()
 export class MapService implements OnModuleInit {
   constructor(
@@ -207,6 +230,8 @@ export class MapService implements OnModuleInit {
       mapDocument: Record<string, unknown>;
     },
   ): Promise<PublishedMapLibraryDocumentDto> {
+    const shapeErrors = mapDocumentShapeErrors(body?.mapDocument);
+    if (shapeErrors.length > 0) throw new BadRequestException(shapeErrors);
     const docMapId = String(body.mapDocument?.mapId ?? mapId).trim();
     if (docMapId && docMapId !== mapId) {
       throw new ForbiddenException('mapDocument.mapId must match URL mapId');
@@ -319,12 +344,19 @@ export class MapService implements OnModuleInit {
    * 前端只刪 localStorage 是不夠的——下次補水就整份回來，使用者以為刪掉了、
    * 重整又出現。使用中的那一份擋下來：圖台與模擬器都靠它。
    */
-  deleteMapLibrary(mapId: string): { ok: boolean; mapId: string } {
+  async deleteMapLibrary(mapId: string): Promise<{ ok: boolean; mapId: string }> {
     const id = String(mapId ?? '').trim();
     if (!id) throw new BadRequestException('mapId is required');
     const result = mapPublishedStore.deletePublishedEntry(id);
     if (!result.ok && result.reason === 'active map cannot be deleted') {
       throw new ForbiddenException('使用中的地圖不能刪除，請先切換到別張再刪');
+    }
+    // 資料庫那一份一起刪（BUG-046：原本只刪發布檔，maps／map_versions 留下紀錄）
+    if (result.ok) {
+      await this.maps.manager.transaction(async (manager) => {
+        await manager.delete(MapVersion, { mapId: id });
+        await manager.delete(MapEntity, { mapId: id });
+      });
     }
     return { ok: Boolean(result.ok), mapId: id };
   }

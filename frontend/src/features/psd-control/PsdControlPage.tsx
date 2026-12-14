@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
+import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
+import '../../i18n';
 import { DoorLinkIndicator } from './components/DoorLinkIndicator';
 import { DoorDetailPage } from './components/DoorDetailPage';
 import type { DoorIndicatorModel } from './constants';
@@ -16,6 +18,7 @@ import {
   type PsdVehicleCard,
 } from './loadPsdSources';
 import { useDoorBodyMqtt } from './useDoorBodyMqtt';
+import { useVehicleOnline } from '../vehicle-realtime/vehicleConnection';
 import { Tabs, tabPanelProps } from '../../components/ui';
 
 type TabKey = 'vehicle' | 'platform';
@@ -28,18 +31,21 @@ function ControlCard({
   title,
   doors,
   doorStates,
+  note,
   onOpen,
 }: {
   title: string;
   doors: ReadonlyArray<{ id: string; label: string }>;
   doorStates?: Partial<Record<string, DoorIndicatorModel>>;
+  /** 沒有任何回報時的說明（BUG-061：原本只列門名，看不出是沒資料） */
+  note?: string;
   onOpen: () => void;
 }) {
   return (
     <button
       type="button"
       onClick={onOpen}
-      className="w-full rounded-xl border border-border-quaternary bg-surface-popup px-6 py-5 text-left transition hover:border-border-tertiary hover:bg-[#1c1c20]"
+      className="w-full rounded-xl border border-border-quaternary bg-surface-popup px-6 py-5 text-left transition hover:border-border-tertiary hover:bg-surface-gray-light"
     >
       <p className="mb-5 text-center text-body-s-bold tracking-[0.5px] text-text-primary">{title}</p>
       <div className="flex items-start justify-between gap-3">
@@ -55,8 +61,15 @@ function ControlCard({
           );
         })}
       </div>
+      {note ? <p className="mt-4 text-center text-body-xs text-text-quaternary">{note}</p> : null}
     </button>
   );
+}
+
+function doorNote(isOnline: boolean | undefined, t: TFunction): string {
+  if (isOnline === true) return t('psdControl.noReport.online');
+  if (isOnline === false) return t('psdControl.noReport.offline');
+  return t('psdControl.noReport.unknown');
 }
 
 export function PsdControlPage() {
@@ -76,6 +89,7 @@ export function PsdControlPage() {
   const [platformError, setPlatformError] = useState<string | null>(null);
   const [platformLoading, setPlatformLoading] = useState(true);
   const [detail, setDetail] = useState<DetailView | null>(null);
+  const online = useVehicleOnline();
 
   useEffect(() => {
     let cancelled = false;
@@ -152,7 +166,7 @@ export function PsdControlPage() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col text-text-primary">
-      <Tabs idBase="psd-control" label="門控分類" className="shrink-0 border-b border-border-quaternary px-4" value={tab} onChange={setTab} items={[{ id: 'vehicle', label: t('psdControl.tabVehicle') }, { id: 'platform', label: t('psdControl.tabPlatform') }]} />
+      <Tabs idBase="psd-control" label={t('psdControl.tabsLabel')} className="shrink-0 border-b border-border-quaternary px-4" value={tab} onChange={setTab} items={[{ id: 'vehicle', label: t('psdControl.tabVehicle') }, { id: 'platform', label: t('psdControl.tabPlatform') }]} />
 
       <div {...tabPanelProps('psd-control', tab)} className="min-h-0 flex-1 overflow-auto px-6 py-5">
         {tab === 'vehicle' ? (
@@ -168,6 +182,7 @@ export function PsdControlPage() {
                   title={vehicle.label}
                   doors={vehicleDoors}
                   doorStates={vehicleDoorStatesFromPayload(byVehicle.get(vehicle.label))}
+                  note={byVehicle.get(vehicle.label) ? undefined : doorNote(online?.get(vehicle.label), t)}
                   onOpen={() =>
                     setDetail({ kind: 'vehicle', title: vehicle.label, vehicleCode: vehicle.label })
                   }
@@ -183,11 +198,17 @@ export function PsdControlPage() {
           <p className="py-16 text-center text-body-s text-text-quaternary">{t('psdControl.emptyPlatforms')}</p>
         ) : (
           <div className="flex flex-col gap-4">
-            {platforms.map((platform) => (
+            {platforms.map((platform) => {
+              const platformTitle = platform.rawName ?? t('psdControl.platformFallback');
+              const localizedDoors = platform.doors.map((door) => ({
+                ...door,
+                label: door.customName ?? (door.id ? t('psdControl.gateWithId', { id: door.id }) : t('psdControl.tabPlatform')),
+              }));
+              return (
               <ControlCard
                 key={platform.id}
-                title={platform.name}
-                doors={platform.doors}
+                title={platformTitle}
+                doors={localizedDoors}
                 doorStates={Object.fromEntries(
                   platform.doors.map((door) => {
                     const live = byPsd.get(door.id) ?? (door.mqttId ? byPsd.get(door.mqttId) : undefined);
@@ -202,11 +223,13 @@ export function PsdControlPage() {
                     ] as const;
                   }),
                 )}
+                note={platform.doors.some((door) => byPsd.get(door.id) ?? (door.mqttId ? byPsd.get(door.mqttId) : undefined)) ? undefined : t('psdControl.noReport.platform')}
                 onOpen={() =>
-                  setDetail({ kind: 'platform', title: platform.name, doors: platform.doors })
+                  setDetail({ kind: 'platform', title: platformTitle, doors: localizedDoors })
                 }
               />
-            ))}
+              );
+            })}
           </div>
         )}
       </div>

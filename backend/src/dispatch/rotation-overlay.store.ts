@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
+import { OperatingClockService } from '../operating-day/operating-clock.service';
 import { handoverDoneAt, type RotationOverlay } from './rotation.overlay';
 
 const NEVER = '9999-12-31';
@@ -8,10 +9,16 @@ const NEVER = '9999-12-31';
 /**
  * 派遣讀輪替結果的唯一入口。只讀已確認與已完成的項目：
  * 待確認、略過、中止的項目對計畫沒有任何影響。
+ *
+ * 加速或重播測試寫入的項目（clock_run 有值）只在同一次測試裡採用；正式營運一律不採用（BUG-065：
+ * 12-05 加速測試預先寫好 12-06～12-12「已完成」的輪替，12-12 正式營運照著換了車，跟車實際的位置對不上）。
  */
 @Injectable()
 export class RotationOverlayStore {
-  constructor(@InjectDataSource() private readonly dataSource: DataSource) {}
+  constructor(
+    @InjectDataSource() private readonly dataSource: DataSource,
+    private readonly clock: OperatingClockService,
+  ) {}
 
   async overlaysUntil(day: string): Promise<RotationOverlay[]> {
     const rows: Array<{
@@ -28,8 +35,9 @@ export class RotationOverlayStore {
               shunt_order->'changes' AS changes
        FROM vehicle_rotation_items
        WHERE status IN ('confirmed', 'done', 'aborted') AND operating_day <= $1
+         AND (clock_run IS NULL OR clock_run = $2::text)
        ORDER BY confirmed_at ASC, created_at ASC`,
-      [day],
+      [day, this.clock.testRun()],
     );
     return rows.map((row) => {
       // 中止的輪替不對調，只留下「已由輪替補發」的任務不要再由派遣發一次

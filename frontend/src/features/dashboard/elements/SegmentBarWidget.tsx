@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { BarChart2 } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import type { SegmentBarColorRule, SegmentBarWidget as SegmentBarType } from '../types';
 import { useWidgetData } from './useWidgetData';
 import { WidgetEditPreviewOutline } from '../components/EditPreviewChrome';
@@ -11,6 +12,7 @@ import {
   widgetHasDataBinding,
 } from '../utils/widgetEditPreview';
 import { FONT_FAMILY_PRIMARY } from '../../../styles/tokens';
+import { translateDashboardText } from '../utils/translateDashboardDisplay';
 
 /** @deprecated 請在元件 colorRules 或範例平面設定 */
 export const DEFAULT_VEHICLE_SEGMENT_RULES: SegmentBarColorRule[] = [];
@@ -26,7 +28,9 @@ export function resolveSegmentRule(
 }
 
 export function SegmentBarWidgetView({ widget }: { widget: SegmentBarType }) {
+  const { t, i18n } = useTranslation();
   const isEditMode = useIsEditMode();
+  const tr = (s: string) => (!isEditMode ? translateDashboardText(s, i18n.language) : s);
   const hasBinding = widgetHasDataBinding(widget);
   const { data, loading } = useWidgetData({
     dataSourceId: widget.dataSourceId,
@@ -39,7 +43,9 @@ export function SegmentBarWidgetView({ widget }: { widget: SegmentBarType }) {
   });
 
   const rules = widget.colorRules ?? [];
-  const countUnit = widget.countUnit ?? '輛';
+  const rawCountUnit = widget.countUnit ?? t('dashboard.properties.widgets.segmentBar.countUnitDefault');
+  const translatedUnit = tr(rawCountUnit);
+  const unitWithSep = /^[A-Za-z]/.test(translatedUnit) ? ` ${translatedUnit}` : translatedUnit;
 
   const isEditPreview = shouldShowEditPreview(isEditMode, hasBinding, data.length > 0);
 
@@ -61,7 +67,7 @@ export function SegmentBarWidgetView({ widget }: { widget: SegmentBarType }) {
   }, [data, isEditPreview, widget.statusField, widget.pctField, widget.countField, rules]);
 
   const showLegend = widget.showLegend !== false;
-  const title = widget.title ?? '';
+  const title = tr(widget.title ?? '');
   const titleFs = widget.titleFontSize ?? 16;
   const legendFs = widget.legendFontSize ?? 14;
   const barFs = widget.barTextFontSize ?? 14;
@@ -71,7 +77,7 @@ export function SegmentBarWidgetView({ widget }: { widget: SegmentBarType }) {
   return (
     <WidgetEditPreviewOutline
       active={isEditPreview}
-      label={resolveWidgetPreviewLabel({ ...widget, type: 'segment-bar', title })}
+      label={resolveWidgetPreviewLabel({ ...widget, type: 'segment-bar', title: widget.title ?? '' })}
     >
     <div
       style={{
@@ -146,7 +152,7 @@ export function SegmentBarWidgetView({ widget }: { widget: SegmentBarType }) {
                     flexShrink: 0,
                   }}
                 />
-                {rule.label}
+                {tr(rule.label)}
               </div>
             ))}
           </div>
@@ -174,7 +180,7 @@ export function SegmentBarWidgetView({ widget }: { widget: SegmentBarType }) {
               color: '#6A7282',
             }}
           >
-            尚無資料
+            {t('dashboardExt.widgetChrome.noDataYet', { defaultValue: '尚無資料' })}
           </div>
         )}
         {segments.map((seg, idx) => {
@@ -213,7 +219,7 @@ export function SegmentBarWidgetView({ widget }: { widget: SegmentBarType }) {
                 }}
               >
                 <span style={{ fontWeight: 500 }}>{seg.pct.toFixed(1)}%</span>
-                <span style={{ fontWeight: 400 }}>{' | '}{seg.count}{countUnit}</span>
+                <span style={{ fontWeight: 400 }}>{' | '}{seg.count}{unitWithSep}</span>
               </div>
               <span
                 style={{
@@ -230,7 +236,7 @@ export function SegmentBarWidgetView({ widget }: { widget: SegmentBarType }) {
                   whiteSpace: 'nowrap',
                 }}
               >
-                {seg.rule.label}
+                {tr(seg.rule.label)}
               </span>
             </div>
           );

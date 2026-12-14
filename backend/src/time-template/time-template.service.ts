@@ -1,3 +1,5 @@
+import { assertDraftContent, draftNameErrors, timeTemplateBodyErrors } from '../common/draft-content-check';
+import { assertRevision, hasExpectedRevision, staleRevision } from '../common/revision';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
@@ -5,6 +7,7 @@ import {
   TimeTemplate,
   TimeTemplateUsageStatus,
 } from '../database/entities/time-template.entity';
+import { freeCopyName } from '../common/copy-name';
 import {
   toTimeTemplateListItem,
   type TimeTemplateListItem,
@@ -24,6 +27,8 @@ export type CreateTimeTemplateDraftInput = {
 export type UpdateTimeTemplateDraftInput = {
   name: string;
   body?: Record<string, unknown>;
+  /** 當初讀到的 revision；期間有別人存過就回 409（BUG-075） */
+  expectedRevision?: unknown;
 };
 
 const UNTITLED_DRAFT_NAME = '未完成的時間模板';
@@ -105,6 +110,7 @@ export class TimeTemplateService {
   }
 
   async getTemplateDetail(id: string): Promise<{
+    revision: string;
     template_id: string;
     name: string;
     usage_status: string;
@@ -114,6 +120,7 @@ export class TimeTemplateService {
   }> {
     const row = await this.getTemplateById(id);
     return {
+      revision: String(row.updatedAt ?? ''),
       template_id: row.id,
       name: row.name,
       usage_status: row.usageStatus,
@@ -125,6 +132,7 @@ export class TimeTemplateService {
 
   async createDraft(input: CreateTimeTemplateDraftInput): Promise<TimeTemplateListItem> {
     const name = this.resolveDraftName(input.name);
+    assertDraftContent([...draftNameErrors(input.name), ...timeTemplateBodyErrors(input.body)]);
 
     const now = String(Date.now());
     const row = this.repo.create({
@@ -142,12 +150,24 @@ export class TimeTemplateService {
 
   async updateDraft(id: string, input: UpdateTimeTemplateDraftInput): Promise<TimeTemplateListItem> {
     const name = this.resolveDraftName(input.name);
+    assertDraftContent([...draftNameErrors(input.name), ...timeTemplateBodyErrors(input.body)]);
 
     const row = await this.getTemplateById(id);
+    assertRevision(row.updatedAt, input.expectedRevision, '這份時間模板');
+    const previous = row.updatedAt;
     row.name = name;
     row.body = input.body ?? {};
-    row.updatedAt = String(Date.now());
+    row.updatedAt = String(Math.max(Date.now(), Number(previous ?? 0) + 1));
 
+    if (hasExpectedRevision(input.expectedRevision)) {
+      // 比對與寫入同一句 SQL，兩人幾乎同時存時也只有一個成功
+      const result = await this.repo.update(
+        { id, updatedAt: previous },
+        { name: row.name, body: row.body as never, updatedAt: row.updatedAt },
+      );
+      if (!result.affected) throw staleRevision('這份時間模板');
+      return toTimeTemplateListItem(row);
+    }
     const saved = await this.repo.save(row);
     return toTimeTemplateListItem(saved);
   }
@@ -160,11 +180,11 @@ export class TimeTemplateService {
     await this.repo.delete({ id });
   }
 
-  /** 複製為新草稿：名稱為原名＋「 複製模板」；發布／使用狀態重置 */
+  /** 複製為新草稿：名稱為「原名（複製）」，撞名就往後編號；使用狀態重置 */
   async duplicateAsNewDraft(id: string): Promise<TimeTemplateListItem> {
     const source = await this.getTemplateById(id);
     const baseName = source.name.trim() || UNTITLED_DRAFT_NAME;
-    const name = `${baseName} 複製模板`;
+    const name = await freeCopyName(baseName, async (candidate) => (await this.repo.count({ where: { name: candidate } })) > 0);
     const body = JSON.parse(JSON.stringify(source.body ?? {})) as Record<string, unknown>;
 
     const now = String(Date.now());

@@ -1,6 +1,8 @@
 import { cn, fieldClass, Slider } from './ui';
 import { Pipette } from 'lucide-react';
 import { useEffect, useRef, useState, type ChangeEvent, type InputHTMLAttributes } from 'react';
+import { useTranslation } from 'react-i18next';
+import './ensureAuthLogsI18n';
 import { AnchoredPopover } from '../lib/AnchoredPopover';
 
 type Props = Omit<InputHTMLAttributes<HTMLInputElement>, 'type'>;
@@ -25,6 +27,7 @@ const cssColor = (color: Rgba) => color.a >= 1 ? hexColor(color) : `rgba(${color
 
 /** 深色 HEX／透明度選擇器；不開啟作業系統原生色彩面板。 */
 export function SiteColorInput({ value, onChange, disabled, className = '', name, title, 'aria-label': ariaLabel }: Props) {
+  const { t } = useTranslation();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const source = String(value ?? '#000000');
@@ -45,7 +48,7 @@ export function SiteColorInput({ value, onChange, disabled, className = '', name
         type="button"
         disabled={disabled}
         title={title}
-        aria-label={ariaLabel || title || `選擇色彩 ${source}`}
+        aria-label={ariaLabel || title || t('datePicker.ui.pickColorWithValue', { color: source })}
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={() => setOpen((current) => !current)}
@@ -60,14 +63,14 @@ export function SiteColorInput({ value, onChange, disabled, className = '', name
         anchorRef={triggerRef}
         onClose={() => setOpen(false)}
         role="dialog"
-        ariaLabel={ariaLabel || title || '選擇色彩'}
+        ariaLabel={ariaLabel || title || t('datePicker.ui.pickColor')}
         className="w-64 rounded-xl border border-border-quaternary bg-surface-popup p-3 shadow-xl shadow-black-50"
       >
         <div className="mb-3 grid grid-cols-6 gap-2">
           {PALETTE.map((color) => <button key={color} type="button" aria-label={color} onClick={() => emit(color)} className="size-7 rounded border border-border-tertiary" style={{ backgroundColor: color }} />)}
         </div>
         <label className="block text-body-xs text-text-tertiary">
-          HEX / CSS 色彩
+          {t('datePicker.ui.hexCssColor')}
           <input
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
@@ -78,8 +81,8 @@ export function SiteColorInput({ value, onChange, disabled, className = '', name
           />
         </label>
         <div className="mt-3 text-body-xs text-text-tertiary">
-          透明度 {Math.round(parsed.a * 100)}%
-          <Slider value={Math.round(parsed.a * 100)} onChange={(pct) => updateAlpha(pct / 100)} showLabel={false} aria-label="透明度" className="mt-1" />
+          {t('datePicker.ui.opacityPercent', { percent: Math.round(parsed.a * 100) })}
+          <Slider value={Math.round(parsed.a * 100)} onChange={(pct) => updateAlpha(pct / 100)} showLabel={false} aria-label={t('datePicker.ui.opacity')} className="mt-1" />
         </div>
       </AnchoredPopover>
       {name ? <input type="hidden" name={name} value={source} /> : null}

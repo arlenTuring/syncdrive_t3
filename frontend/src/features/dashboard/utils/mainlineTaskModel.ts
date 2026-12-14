@@ -1,3 +1,4 @@
+import { wallClock } from '../../../lib/systemTime';
 /*
  * 正線班次卡欄位。
  *
@@ -75,7 +76,7 @@ function minutesUntilDeparture(row: Record<string, unknown>, nowMs = Date.now())
   if (raw === null || raw === undefined || raw === '') return null;
   const start = Number(raw);
   if (!Number.isFinite(start)) return null;
-  const now = new Date(nowMs);
+  const now = wallClock(nowMs);
   const nowMin = now.getHours() * 60 + now.getMinutes();
   return Math.max(0, start - nowMin);
 }

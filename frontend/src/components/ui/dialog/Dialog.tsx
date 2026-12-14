@@ -1,5 +1,7 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { useTranslation } from 'react-i18next';
+import '../../ensureAuthLogsI18n';
 import { Button, IconButton } from '../button/Button';
 import { DialogCloseIcon, DialogErrorIcon, DialogInfoIcon, DialogSuccessIcon, DialogWarningIcon } from './DialogIcons';
 import { cn } from '../cn';
@@ -132,6 +134,7 @@ export function Dialog({
   onSubmit,
   tone,
 }: DialogProps) {
+  const { t } = useTranslation();
   const panel = useRef<HTMLDivElement>(null);
   const previous = useRef<HTMLElement | null>(null);
   const titleId = useId();
@@ -188,7 +191,7 @@ export function Dialog({
   };
 
   const closeButton = hideClose ? null : (
-    <IconButton label="關閉" icon={<DialogCloseIcon />} hierarchy="subordinate" variant="standard" onClick={onClose} disabled={busy} />
+    <IconButton label={t('datePicker.ui.close')} icon={<DialogCloseIcon />} hierarchy="subordinate" variant="standard" onClick={onClose} disabled={busy} />
   );
   const actions = footer ? <footer className="t3-dialog-actions">{footer}</footer> : null;
 

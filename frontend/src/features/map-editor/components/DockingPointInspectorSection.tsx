@@ -1,5 +1,6 @@
 import { SiteSelect } from '../../../components/SiteSelect';
 import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import type { MapAreaObject } from '../types/area'
 import type { FacilityObject } from '../types/facility'
 import {
@@ -33,6 +34,7 @@ export function DockingPointInspectorSection({
   onFieldFocus,
   onFieldBlur,
 }: Props) {
+  const { t } = useTranslation()
   if (facility.type !== 'DockingPoint') return null
 
   const params = facility.parameters ?? {}
@@ -57,7 +59,7 @@ export function DockingPointInspectorSection({
   const commitStationId = () => {
     const normalized = normalizeStationIdInput(draftId)
     if (!normalized) {
-      setIdError('請輸入站點 ID')
+      setIdError(t('mapFenceExt.dockingInspector.enterStationId'))
       return
     }
     const result = patchDockingPointStationId(facility, areas, normalized)
@@ -72,10 +74,10 @@ export function DockingPointInspectorSection({
   return (
     <section className="space-y-2.5 rounded-lg border border-border-theme-light bg-surface-theme p-3">
       <h3 className="text-caption-2 uppercase text-text-theme">
-        停靠點
+        {t('mapFenceExt.dockingInspector.title')}
       </h3>
       <p className="text-caption-2 text-text-quaternary">
-        顯示名稱請填上方「自訂顯示名稱」。
+        {t('mapFenceExt.dockingInspector.displayNameHint')}
       </p>
 
       <div>
@@ -83,7 +85,7 @@ export function DockingPointInspectorSection({
           htmlFor="docking-station-id"
           className="mb-1 block text-caption-2 text-text-quaternary"
         >
-          站點 ID
+          {t('mapFenceExt.dockingInspector.stationId')}
         </label>
         <input
           id="docking-station-id"
@@ -103,7 +105,7 @@ export function DockingPointInspectorSection({
               e.currentTarget.blur()
             }
           }}
-          placeholder="例：station_1"
+          placeholder={t('mapFenceExt.dockingInspector.stationIdPlaceholder')}
           className={`w-full rounded border bg-surface-sub-background px-2 py-1.5 font-mono text-body-xs text-text-primary outline-none focus:border-border-theme disabled:opacity-60 ${
             idError ? 'border-status-error' : 'border-border-tertiary'
           }`}
@@ -112,7 +114,7 @@ export function DockingPointInspectorSection({
           <p className="mt-1 text-caption-2 text-status-error-emphasis">{idError}</p>
         ) : (
           <p className="mt-1 text-caption-2 text-text-disabled">
-            全圖唯一；新建預設 station_1、station_2…，可自行修改。
+            {t('mapFenceExt.dockingInspector.stationIdHint')}
           </p>
         )}
       </div>
@@ -122,7 +124,7 @@ export function DockingPointInspectorSection({
           htmlFor="docking-icon-mode"
           className="mb-1 block text-caption-2 text-text-quaternary"
         >
-          圖示樣式
+          {t('mapFenceExt.dockingInspector.iconStyle')}
         </label>
         <SiteSelect
           id="docking-icon-mode"
@@ -142,9 +144,9 @@ export function DockingPointInspectorSection({
           onBlur={onFieldBlur}
           size="sm" className="w-full"
         >
-          <option value="dot">預設藍點</option>
-          <option value="builtin">內建站點圖示</option>
-          <option value="custom">自訂圖片 URL</option>
+          <option value="dot">{t('mapFenceExt.dockingInspector.iconDot')}</option>
+          <option value="builtin">{t('mapFenceExt.dockingInspector.iconBuiltin')}</option>
+          <option value="custom">{t('mapFenceExt.dockingInspector.iconCustom')}</option>
         </SiteSelect>
       </div>
 
@@ -154,7 +156,7 @@ export function DockingPointInspectorSection({
             htmlFor="docking-custom-icon"
             className="mb-1 block text-caption-2 text-text-quaternary"
           >
-            圖片 URL
+            {t('mapFenceExt.dockingInspector.imageUrl')}
           </label>
           <input
             id="docking-custom-icon"
@@ -168,7 +170,7 @@ export function DockingPointInspectorSection({
             }
             onFocus={onFieldFocus}
             onBlur={onFieldBlur}
-            placeholder="https://… 或 /map-editor-icons/…"
+            placeholder={t('mapFenceExt.dockingInspector.imageUrlPlaceholder')}
             className="w-full rounded border border-border-tertiary bg-surface-sub-background px-2 py-1.5 font-mono text-body-xs text-text-primary outline-none focus:border-border-theme read-only:opacity-80"
           />
         </div>

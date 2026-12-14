@@ -1,4 +1,10 @@
 import type zhTW from "./zh-TW";
+import { enAuthLogs } from "./sections/authLogs.en";
+import { enCoreShell } from "./sections/coreShell.en";
+import { enFleetMap } from "./sections/fleetMap.en";
+import { enMediaVideo } from "./sections/mediaVideo.en";
+import { enOperations } from "./sections/operations.en";
+import { enSystemDashboard } from "./sections/systemDashboard.en";
 
 /** Widen zh-TW literals to `string` so en-US can differ while matching key shape. */
 type DeepStringify<T> = {
@@ -7,6 +13,14 @@ type DeepStringify<T> = {
 
 const enUS: DeepStringify<typeof zhTW> = {
   common: {
+    lastKnownPosition: "Last known: {{position}}",
+    am: "AM",
+    pm: "PM",
+    now: "Now",
+    commLost: "Comm lost",
+    commLostBanner: "Vehicle communication lost: {{codes}}. Their position and status show the last report and update automatically when the link is back.",
+    listSeparator: ", ",
+    listUnavailable: "The list failed to load; nothing to show right now.",
     cancel: "Cancel",
     confirm: "Confirm",
     ok: "OK",
@@ -40,6 +54,10 @@ const enUS: DeepStringify<typeof zhTW> = {
       in_use: "In use",
       idle: "Not in use",
     },
+  },
+  pagination: {
+    label: "Pagination", prev: "Previous page", next: "Next page", page: "Page {{page}}", back5: "Back 5 pages", forward5: "Forward 5 pages",
+    perPage: "{{count}} / page", jumpTo: "Go to", jumpToPage: "Go to page", pageSuffix: "", invalid: "Enter a whole page number",
   },
   nav: {
     modules: {
@@ -75,6 +93,11 @@ const enUS: DeepStringify<typeof zhTW> = {
       "event-list": "Live Event List",
       "event-history": "Event Records",
       "order-records": "Order Records",
+      "vehicle-realtime": "Live Vehicle List",
+      "vehicle-run-history": "Vehicle Run History",
+      "vehicle-registry": "Vehicle Registry",
+      "account-management": "Account Management",
+      "role-management": "Role Management",
       "video-monitor": "Live Video Monitoring",
       "video-resources": "Video Resources",
       "video-history": "Video Records",
@@ -90,6 +113,8 @@ const enUS: DeepStringify<typeof zhTW> = {
     language: "Language",
     notifications: "Notifications",
     notificationsCount: "{{count}} notifications",
+    markAllRead: "Mark all as read",
+    notificationsEmpty: "No notifications",
     account: "Account",
     accountWithTitle: "Account {{name}} ({{title}})",
     settings: "Settings",
@@ -216,7 +241,10 @@ const enUS: DeepStringify<typeof zhTW> = {
       backup: "Backup NTP server",
       syncInterval: "Auto sync interval",
       maxDrift: "Max allowed time drift",
-      lastSync: "Last successful sync",
+      lastSync: "Last successful measurement",
+      measuredServer: "Measured against",
+      lastError: "Measurement failed",
+      measureHint: "Clock offset is measured against the time server once per sync interval. The host clock itself is synced by the operating system; this only measures.",
       currentOffset: "Current offset",
       notSynced: "Not synced yet",
       normal: "OK",
@@ -271,6 +299,10 @@ const enUS: DeepStringify<typeof zhTW> = {
       timeoutAction: "On timeout",
     },
     mqtt: {
+      runtimeTitle: "Live connection",
+      runtimeReachable: "reachable",
+      runtimeUnreachable: "unreachable",
+      runtimeHint: "Vehicle messaging uses the connection from the deployment settings; the fields below are not applied to it yet.",
       brokerHost: "MQTT broker host",
       port: "Port",
       authMode: "Encryption & auth mode",
@@ -296,6 +328,7 @@ const enUS: DeepStringify<typeof zhTW> = {
   },
   shiftRecords: {
     title: "Shift run records",
+    rangeInverted: "Start time is after end time; please pick again",
     tabMainline: "Mainline trips",
     tabMaintenance: "Maintenance trips",
     keywordPlaceholder: "Enter trip code or station name",
@@ -318,7 +351,10 @@ const enUS: DeepStringify<typeof zhTW> = {
       fault_pending: "Vehicle fault (closure pending)",
       faulted: "Faulted",
       completed: "Completed",
-      cancelled: "Aborted (cancelled by centre)",
+      cancelled: "Cancelled",
+      rotated: "Reassigned",
+      expired: "Expired",
+      cancelledAll: "Cancelled / reassigned",
     },
     dateRange: {
       aria: "Trip time range",
@@ -379,6 +415,8 @@ const enUS: DeepStringify<typeof zhTW> = {
       durationMinutes: "Total {{minutes}} min",
       durationSeconds: "Total {{seconds}} s",
       scrollHint: "Scroll the timeline sideways to see more tasks",
+      scrollBack: "Scroll back",
+      scrollForward: "Scroll forward",
       laneAction: "Actions",
       laneEvent: "Events",
       primaryTask: "Primary",
@@ -486,6 +524,7 @@ const enUS: DeepStringify<typeof zhTW> = {
       placeholder: "Enter value",
       confirm: "Confirm",
       headway: "Headway",
+      headwayTooLong: "Headway must be at most {{max}} s",
       capacity: "Capacity",
       seconds: "s",
       nameLimitHint: "Attribute name: up to 8 CJK or 12 Latin characters",
@@ -1256,7 +1295,8 @@ const enUS: DeepStringify<typeof zhTW> = {
     empty: "No matching maintenance tasks",
     cannotDeleteInUse: "Tasks in use cannot be deleted",
     copyAsDraftTitle: "Duplicate “{{name}}” as a new maintenance task",
-    copyNameSuffix: " copy",
+    copyNameSuffix: " (copy)",
+    copyNameSuffixN: " (copy {{n}})",
     columns: {
       name: "Task name",
       preview: "Task view",
@@ -1266,6 +1306,7 @@ const enUS: DeepStringify<typeof zhTW> = {
     },
     createWizard: {
       title: "Create maintenance task",
+      editTitle: "Edit maintenance task",
       backToPlatform: "Back to platform",
       discardDraft: "Discard and delete this maintenance task",
       confirmDiscard: "Discard and delete this maintenance task?",
@@ -1279,7 +1320,7 @@ const enUS: DeepStringify<typeof zhTW> = {
       autoSaveFailed: "Auto-save failed",
       loadingDraft: "Loading…",
       setNameTitle: "Set maintenance task name",
-      scheduleName: "Schedule name",
+      scheduleName: "Maintenance task name",
       version: "Version",
       remarks: "Remarks",
       placeholder: "Enter",
@@ -1314,6 +1355,7 @@ const enUS: DeepStringify<typeof zhTW> = {
       triggerLabel: "Battery trigger level",
       triggerPrefix: "When battery is at or below",
       triggerSuffix: "%, return to depot to charge",
+      triggerNotBelowUpper: "Trigger level ({{trigger}}%) must be below the charge limit ({{upper}}%)",
       upperLabel: "Battery upper limit",
       upperPrefix: "When battery is at or above",
       upperSuffix: "%, stop charging",
@@ -1406,6 +1448,10 @@ const enUS: DeepStringify<typeof zhTW> = {
     loadFailed: "Failed to load active map",
     saveFailed: "Save failed",
     confirmDelete: "Delete this virtual fence?",
+    fencesLoadFailed: "Could not load virtual fences",
+    deleteFailed: "Delete failed",
+    localUploaded: "Uploaded {{count}} fence(s) previously saved on this computer.",
+    localPending: "{{count}} fence(s) saved on this computer are not uploaded yet (requires permission to create fences).",
     statusEnabled: "Enabled",
     statusDisabled: "Disabled",
     list: {
@@ -1433,6 +1479,7 @@ const enUS: DeepStringify<typeof zhTW> = {
       leave: "Leave",
       speedLimit: "Vehicle speed limit",
       speedUnit: "km/hr",
+      speedLimitRange: "Speed limit must be 1–{{max}} km/hr",
       discard: "Discard",
       createAction: "Create",
       inputPlaceholder: "Enter name",
@@ -2746,7 +2793,7 @@ const enUS: DeepStringify<typeof zhTW> = {
         "✂ EDIT · Shift+click to multi-select · Shift/Alt+drag to marquee · 3px snap",
       emptyTitle: "This plane has no canvas widgets",
       emptyHint:
-        "Local cache may be corrupt. Use the gear “App settings” → “Restore two map examples”, or recreate the plane from the list.",
+        "This plane is empty. Open it in edit mode from System foundation → Advanced management → Dashboards to add widgets or import a template.",
     },
     dataSourcePicker: {
       selectTable: "Select table (optional)",
@@ -3865,6 +3912,19 @@ const enUS: DeepStringify<typeof zhTW> = {
     },
   },
   shiftDeployment: {
+    statusText: {
+      normalOperation: "Normal operation", degradedOperation: "Degraded operation",
+      onTime: "On time", completed: "Completed", faulted: "Faulted", reassigned: "Reassigned", expired: "Closed (expired)",
+      cancelled: "Cancelled", notDeparted: "Not departed", inProgress: "In progress", inReview: "In review", active: "Active",
+      currentSchedule: "Current schedule", noActiveSchedule: "No active schedule", delayMinutes: "Late +{{minutes}} min",
+    },
+    vehicleControl: { title: "Vehicle control", stop: "Stop autonomy", start: "Start autonomy", reset: "System reset", noPermission: "No control permission" },
+    taskType: {
+      passenger: "Passenger", charging: "Charging", inspection: "Pre-trip check", servicing: "Servicing",
+      washing: "Washing", standby: "Standby", maneuver: "Flex", dispatch: "Dispatch",
+    },
+    stationN: "Stop {{n}}",
+    errors: { cancelFailed: "Cancel failed (HTTP {{status}})", settingFailed: "Setting failed (HTTP {{status}})" },
     actions: {
       eventOpen: "Major event details will open in a later step.",
       vehicleStop:
@@ -3892,6 +3952,7 @@ const enUS: DeepStringify<typeof zhTW> = {
       currentMode: "Current mode",
       dataStats: "Statistics",
       ontimeRate: "On-time {{pct}}%",
+      ontimeRateNone: "On-time —",
       achievement: "Progress",
       total: "Total {{count}}",
       completed: "Done {{count}}",
@@ -3916,6 +3977,7 @@ const enUS: DeepStringify<typeof zhTW> = {
       start: "Start dispatch",
     },
     table: {
+      tabsLabel: "Trip types",
       tabMainline: "Mainline trips",
       tabMaintenance: "Maintenance trips",
       currentSchedule: "Current schedule",
@@ -3924,13 +3986,12 @@ const enUS: DeepStringify<typeof zhTW> = {
       vehicle: "Vehicle",
       routeProgress: "Route progress",
       shiftStatus: "Trip status",
-      departTime: "Departure (planned/actual)",
+      departTime: "Actual departure",
       actions: "Actions",
       taskCode: "Task ID",
       assignedVehicle: "Assigned vehicle",
       maintItem: "Maintenance item",
       progressStatus: "Progress",
-      expectedComplete: "Expected completion",
       empty: "No trips right now",
       viewDetail: "View details",
       cancel: "Cancel",
@@ -3947,7 +4008,7 @@ const enUS: DeepStringify<typeof zhTW> = {
       execDate: "Planned date",
       execTime: "Planned time",
       selectSchedule: "Select schedule",
-      selectSchedulePlaceholder: "Select a schedule",
+      selectSchedulePlaceholder: "Select",
       pickerPlaceholder: "Start",
       inUse: "In use",
       browse: "Schedule preview",
@@ -3969,6 +4030,10 @@ const enUS: DeepStringify<typeof zhTW> = {
       noScheduleSelected: "No schedule selected",
     },
     diff: {
+      reasonHeadwayWidened: "Slot removed because the headway was widened",
+      reasonScheduleChanged: "Slot removed because the schedule changed",
+      reasonDemandUp: "Trip added for higher demand",
+      reasonTemplateTask: "Task from the template",
       applicationContent: "Request details",
       executionTime: "Execution time",
       schedule: "Schedule",
@@ -3993,6 +4058,30 @@ const enUS: DeepStringify<typeof zhTW> = {
     },
   },
   dispatchScheduling: {
+    operatingDay: "Operating day",
+    selectKind: "Select trip type",
+    refresh: "Refresh",
+    count: "{{count}} of {{total}}",
+    loading: "Loading dispatches…",
+    loadFailed: "Failed to load dispatches: {{message}}",
+    emptyDay: "No dispatches on {{day}}",
+    createUnavailable: "Manual dispatch and supervisor approval are not connected to the backend yet",
+    createViaScheduledOrders: "Manual dispatch is created in Scheduled Orders: pick a vehicle, route and planned start; it is sent to that vehicle on time, no supervisor approval needed",
+    kind: {
+      MAINLINE: "Passenger",
+      TRANSITION: "Deadhead",
+      MAINTENANCE: "Maintenance",
+      TEST: "Test",
+    },
+    execStatus: {
+      pending: "Pending",
+      running: "Running",
+      delayed: "Delayed",
+      fault_pending: "Vehicle fault (closing)",
+      faulted: "Faulted",
+      cancelled: "Cancelled / reassigned",
+      completed: "Completed",
+    },
     selectPriority: "Select priority",
     selectStatus: "Select status",
     selectVehicle: "Select vehicle",
@@ -4002,6 +4091,10 @@ const enUS: DeepStringify<typeof zhTW> = {
     viewAndApprove: "View & approve",
     empty: "No matching dispatches",
     columns: {
+      tripCode: "Trip code",
+      kind: "Type",
+      route: "Route",
+      plannedTime: "Planned time",
       dispatchCode: "Dispatch code",
       priority: "Priority",
       location: "Location",
@@ -4091,6 +4184,15 @@ const enUS: DeepStringify<typeof zhTW> = {
   },
   psdControl: {
     tabVehicle: "Vehicle doors",
+    platformFallback: "Platform",
+    gateWithId: "Platform door {{id}}",
+    tabsLabel: "Door types",
+    noReport: {
+      online: "Vehicle online, no door report yet",
+      offline: "Vehicle offline, no door reports available",
+      unknown: "No door report from this vehicle yet",
+      platform: "No platform door report from this platform yet",
+    },
     tabPlatform: "Platform doors",
     doors: {
       rf: "Front right",
@@ -4106,6 +4208,7 @@ const enUS: DeepStringify<typeof zhTW> = {
     autoControl: "Auto",
     manualControl: "Manual",
     notConnected: "Not connected",
+    videoNotConnected: "Video not connected",
     latency: "Latency {{value}}",
     doorStatus: "Door status",
     notDocked: "Not docked",
@@ -4114,6 +4217,20 @@ const enUS: DeepStringify<typeof zhTW> = {
       close: "Close",
       stop: "Stop",
       lock: "Lock",
+    },
+    command: {
+      sending: "Sent, waiting for the vehicle…",
+      accepted: "Executed by the vehicle",
+      rejected: "Rejected by the vehicle: {{reason}}",
+      timeout: "No reply from the vehicle within 5 s",
+      failed: "Send failed: {{message}}",
+      notDefined: "Not defined in the protocol",
+      platformNotDefined: "Platform door control is not defined in the protocol yet; status only",
+      reasons: {
+        VEHICLE_MOVING: "Vehicle is moving; doors cannot be operated",
+        INVALID_DOOR_ACTION: "Unsupported door action",
+        INVALID_DOOR_ID: "Unknown door",
+      },
     },
     fields: {
       bodyStatus: "Door body",
@@ -4148,6 +4265,7 @@ const enUS: DeepStringify<typeof zhTW> = {
       defaultSpeed: "0 km/h",
       defaultOpeningPct: "0 %",
       defaultOpeningMm: "0 mm",
+      noData: "No data",
     },
     dock: {
       title: "Edit single dwell time",
@@ -4166,6 +4284,12 @@ const enUS: DeepStringify<typeof zhTW> = {
       confirmPhrase: "Confirm",
     },
   },
+  ...enCoreShell,
+  ...enAuthLogs,
+  ...enOperations,
+  ...enFleetMap,
+  ...enMediaVideo,
+  ...enSystemDashboard,
 };
 
 export default enUS;

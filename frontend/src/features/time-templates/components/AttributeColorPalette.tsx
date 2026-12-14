@@ -1,4 +1,5 @@
 import { Check } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { ATTRIBUTE_COLOR_PALETTE } from '../types/editor';
 
 type AttributeColorPaletteProps = {
@@ -7,6 +8,7 @@ type AttributeColorPaletteProps = {
 };
 
 export function AttributeColorPalette({ value, onChange }: AttributeColorPaletteProps) {
+  const { t } = useTranslation();
   return (
     <div
       className="relative z-30 w-[144px] rounded-lg p-2 shadow-xl"
@@ -34,7 +36,7 @@ export function AttributeColorPalette({ value, onChange }: AttributeColorPalette
                 type="button"
                 onClick={() => onChange(color)}
                 className="flex size-[18px] items-center justify-center rounded bg-surface-secondary p-0.5"
-                aria-label={`選擇顏色 ${color}`}
+                aria-label={t('wizardsExt.timeTemplates.pickColorAria', { color })}
                 aria-pressed={selected}
               >
                 <span

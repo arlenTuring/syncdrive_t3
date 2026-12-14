@@ -6,8 +6,8 @@ import { Button, IconButton } from '../../../components/ui';
 type FenceViewPanelProps = {
   detail: VirtualFence;
   onClose: () => void;
-  onEdit: () => void;
-  onDelete: () => void;
+  onEdit?: () => void;
+  onDelete?: () => void;
 };
 
 function Field({ label, value }: { label: string; value: string }) {
@@ -28,7 +28,7 @@ export function FenceViewPanel({
   const { t } = useTranslation();
   const coverageText =
     detail.coverage.length > 0
-      ? detail.coverage.map((c) => c.label).join('、')
+      ? detail.coverage.map((c) => c.label).join(t('common.listSeparator'))
       : t('virtualFence.view.coverageUnset');
 
   const speedText =
@@ -60,8 +60,8 @@ export function FenceViewPanel({
       </div>
 
       <div className="flex shrink-0 items-center gap-3 px-5 py-4">
-        <Button hierarchy="danger" variant="text" onPress={onDelete}>{t('common.delete')}</Button>
-        <Button hierarchy="subordinate" variant="standard" className="ml-auto min-w-[96px]" onPress={onEdit}>{t('common.edit')}</Button>
+        {onDelete ? <Button hierarchy="danger" variant="text" onPress={onDelete}>{t('common.delete')}</Button> : null}
+        {onEdit ? <Button hierarchy="subordinate" variant="standard" className="ml-auto min-w-[96px]" onPress={onEdit}>{t('common.edit')}</Button> : null}
       </div>
     </aside>
   );

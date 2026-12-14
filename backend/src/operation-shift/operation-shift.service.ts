@@ -1,5 +1,9 @@
+import { assertDraftContent, draftNameErrors, operationShiftBodyErrors } from '../common/draft-content-check';
+import { assertRevision, hasExpectedRevision, staleRevision } from '../common/revision';
 import { DAY_END_SECOND } from './timetable/clock';
-import { BadRequestException, ConflictException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { closeKindOf } from '../order/order-close-reason';
+import { OperatingClockService } from '../operating-day/operating-clock.service';
+import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException, OnApplicationBootstrap, Optional } from '@nestjs/common';
 import { DatasourceInvalidationService, DS_TAGS } from '../events/datasource-invalidation.service';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -27,6 +31,7 @@ import {
 } from './timetable/expand-timetable';
 import { formatSecondToHms } from './timetable/clock';
 import { checkShiftCardCodes, describeCardCodeConflict, formatHhmm } from './card-code';
+import { freeCopyName } from '../common/copy-name';
 import {
   loadMapDocumentForShift,
   resolveMapIdFromShiftBody,
@@ -42,6 +47,8 @@ export type ListOperationShiftsQuery = {
 export type SaveOperationShiftDraftInput = {
   name: string;
   body?: Record<string, unknown>;
+  /** 當初讀到的 revision；期間有別人存過就回 409（BUG-075） */
+  expectedRevision?: unknown;
 };
 
 /**
@@ -60,14 +67,96 @@ export type TimetableSourceMeta = {
   map_id: string | null;
 };
 
+/** 班次今天的實際狀態（附在班次時刻 API 每一筆後面） */
+export type LiveTripState = {
+  order_id: string | null;
+  vehicle_code: string | null;
+  /** not_issued 尚未下單｜pending 待執行｜running 執行中｜completed 完成｜cancelled 人工取消｜reassigned 改派｜expired 逾時未執行｜faulted 故障 */
+  order_status: 'not_issued' | 'pending' | 'running' | 'completed' | 'cancelled' | 'reassigned' | 'expired' | 'faulted';
+};
+
+export function liveTripStateOf(row: { order_id: string; status: string; vehicle_code: string | null; cancel_requested_at: string | null; closed_reason: string | null; cancel_source: string | null }): LiveTripState {
+  const base = { order_id: row.order_id, vehicle_code: row.vehicle_code };
+  if (row.status === 'END') return { ...base, order_status: 'completed' };
+  if (row.status === 'PROCESSING') return { ...base, order_status: 'running' };
+  if (row.status === 'PENDING') return { ...base, order_status: 'pending' };
+  if (row.cancel_requested_at) {
+    const kind = closeKindOf(row.closed_reason, row.cancel_source);
+    return { ...base, order_status: kind === 'expired' ? 'expired' : kind === 'rotation' ? 'reassigned' : 'cancelled' };
+  }
+  return { ...base, order_status: 'faulted' };
+}
+
 @Injectable()
-export class OperationShiftService {
+export class OperationShiftService implements OnApplicationBootstrap {
+  private readonly logger = new Logger(OperationShiftService.name);
+  /**
+   * 時間模板、整備任務的「使用中」跟著使用中的班表走（BUG-015）：被使用中班表引用（body.timeTemplateId、
+   * body.maintenanceTaskId）就是使用中，其餘是未使用。原本部署班表只改班表自己，被引用的模板與任務
+   * 一直顯示未使用，也擋不住刪除。部署、停用後與啟動時各同步一次。
+   */
+  async syncReferencedUsage(): Promise<void> {
+    try {
+      await this.repo.manager.query(`
+        WITH used AS (
+          SELECT body->>'timeTemplateId' AS template_id FROM operation_shifts WHERE usage_status = 'in_use'
+        )
+        UPDATE time_templates t
+           SET usage_status = CASE WHEN t.template_id IN (SELECT template_id FROM used WHERE template_id IS NOT NULL) THEN 'in_use' ELSE 'idle' END
+         WHERE t.usage_status IS DISTINCT FROM CASE WHEN t.template_id IN (SELECT template_id FROM used WHERE template_id IS NOT NULL) THEN 'in_use' ELSE 'idle' END`);
+      await this.repo.manager.query(`
+        WITH used AS (
+          -- 班表勾了「不使用整備任務」時，留著的任務編號不算引用
+          SELECT body->>'maintenanceTaskId' AS task_id FROM operation_shifts
+           WHERE usage_status = 'in_use' AND COALESCE(body->>'maintenanceTaskSkipped', 'false') <> 'true'
+        )
+        UPDATE maintenance_tasks m
+           SET usage_status = CASE WHEN m.task_id IN (SELECT task_id FROM used WHERE task_id IS NOT NULL) THEN 'in_use' ELSE 'idle' END
+         WHERE m.usage_status IS DISTINCT FROM CASE WHEN m.task_id IN (SELECT task_id FROM used WHERE task_id IS NOT NULL) THEN 'in_use' ELSE 'idle' END`);
+    } catch (err) {
+      this.logger.warn(`同步時間模板／整備任務的使用狀態失敗：${(err as Error).message}`);
+    }
+  }
+
+  async onApplicationBootstrap(): Promise<void> {
+    await this.syncReferencedUsage();
+  }
+
   constructor(
     @InjectRepository(OperationShift)
     private readonly repo: Repository<OperationShift>,
     private readonly mapService: MapService,
     @Optional() private readonly invalidation?: DatasourceInvalidationService,
+    @Optional() private readonly operatingClock?: OperatingClockService,
   ) {}
+
+  /**
+   * 今天（營運日）每個班次實際的訂單狀態（BUG-074）：班次時刻 API 原本只照範本輸出，人工取消、
+   * 改派、故障都看不出來。同一班次有多張單時，完成的優先，其餘取最後建立的那張。
+   */
+  private async liveTripStates(tripCodes: string[]): Promise<{ day: string | null; byTrip: Map<string, LiveTripState> }> {
+    const byTrip = new Map<string, LiveTripState>();
+    const day = this.operatingClock?.operatingDay() ?? null;
+    if (!day || !tripCodes.length) return { day, byTrip };
+    const rows: Array<{ order_id: string; trip_code: string; status: string; vehicle_code: string | null; cancel_requested_at: string | null; closed_reason: string | null; cancel_source: string | null }> =
+      await this.repo.manager.query(
+        `SELECT order_id, COALESCE(payload->>'plan_trip_code', trip_code) AS trip_code, status, vehicle_code,
+                payload->>'cancel_requested_at' AS cancel_requested_at, payload->>'closed_reason' AS closed_reason,
+                payload->>'cancel_source' AS cancel_source
+           FROM operation_orders
+          WHERE payload->>'operating_day' = $1
+            AND COALESCE(payload->>'plan_trip_code', trip_code) = ANY($2::text[])
+          ORDER BY created_at ASC`,
+        [day, tripCodes],
+      );
+    for (const row of rows) {
+      const state = liveTripStateOf(row);
+      const previous = byTrip.get(row.trip_code);
+      if (previous?.order_status === 'completed' && state.order_status !== 'completed') continue;
+      byTrip.set(row.trip_code, state);
+    }
+    return { day, byTrip };
+  }
 
   async listShifts(query: ListOperationShiftsQuery): Promise<{
     items: OperationShiftListItem[];
@@ -122,9 +211,11 @@ export class OperationShiftService {
     body: Record<string, unknown>;
     created_at: string;
     updated_at: string;
+    revision: string;
   }> {
     const row = await this.getShiftById(id);
     return {
+      revision: String(row.updatedAt ?? ''),
       shift_id: row.id,
       name: row.name,
       usage_status: row.usageStatus,
@@ -152,6 +243,7 @@ export class OperationShiftService {
 
   async createDraft(input: SaveOperationShiftDraftInput): Promise<OperationShiftListItem> {
     const name = this.resolveDraftName(input.name);
+    assertDraftContent([...draftNameErrors(input.name), ...operationShiftBodyErrors(input.body)]);
     if (!(await this.isShiftNameUnique(name))) {
       throw new BadRequestException('此班表名稱已存在，請重新輸入');
     }
@@ -172,6 +264,7 @@ export class OperationShiftService {
 
   async updateDraft(id: string, input: SaveOperationShiftDraftInput): Promise<OperationShiftListItem> {
     const name = this.resolveDraftName(input.name);
+    assertDraftContent([...draftNameErrors(input.name), ...operationShiftBodyErrors(input.body)]);
     if (!(await this.isShiftNameUnique(name, id))) {
       throw new BadRequestException('此班表名稱已存在，請重新輸入');
     }
@@ -181,11 +274,22 @@ export class OperationShiftService {
     if (row.usageStatus === OperationShiftUsageStatus.IN_USE) {
       throw new BadRequestException('使用中的班表無法編輯，請先停用或部署其他班表');
     }
+    assertRevision(row.updatedAt, input.expectedRevision, '這份班表');
+    const previous = row.updatedAt;
     const nextBody = input.body ?? {};
     row.name = name;
     row.body = nextBody;
-    row.updatedAt = String(Date.now());
+    row.updatedAt = String(Math.max(Date.now(), Number(previous ?? 0) + 1));
 
+    if (hasExpectedRevision(input.expectedRevision)) {
+      // 比對與寫入同一句 SQL，兩人幾乎同時存時也只有一個成功
+      const result = await this.repo.update(
+        { id, updatedAt: previous },
+        { name: row.name, body: row.body as never, updatedAt: row.updatedAt },
+      );
+      if (!result.affected) throw staleRevision('這份班表');
+      return toOperationShiftListItem(row);
+    }
     const saved = await this.repo.save(row);
     return toOperationShiftListItem(saved);
   }
@@ -193,12 +297,7 @@ export class OperationShiftService {
   async duplicateAsNewDraft(id: string): Promise<OperationShiftListItem> {
     const source = await this.getShiftById(id);
     const baseName = source.name.trim() || UNTITLED_OPERATION_SHIFT_NAME;
-    let candidate = `${baseName}（複製）`;
-    let suffix = 2;
-    while (!(await this.isShiftNameUnique(candidate))) {
-      candidate = `${baseName}（複製 ${suffix}）`;
-      suffix += 1;
-    }
+    const candidate = await freeCopyName(baseName, async (name) => !(await this.isShiftNameUnique(name)));
 
     const now = String(Date.now());
     const body = { ...(source.body ?? {}) };
@@ -378,6 +477,7 @@ export class OperationShiftService {
     };
     row.updatedAt = now;
     const saved = await this.repo.save(row);
+    await this.syncReferencedUsage();
     this.invalidation?.emit([DS_TAGS.OPERATION_STATUS], 'shift_deployed');
     return toOperationShiftListItem(saved);
   }
@@ -400,6 +500,7 @@ export class OperationShiftService {
     };
     row.updatedAt = now;
     const saved = await this.repo.save(row);
+    await this.syncReferencedUsage();
     this.invalidation?.emit([DS_TAGS.OPERATION_STATUS], 'shift_stopped');
     return toOperationShiftListItem(saved);
   }
@@ -408,22 +509,28 @@ export class OperationShiftService {
     from?: string;
     to?: string;
   }): Promise<{
-    meta: TimetableSourceMeta;
-    filter: { from: string; to: string; from_second: number; to_second: number };
+    meta: TimetableSourceMeta & { live_operating_day: string | null };
+    filter: { from: string; to: string; from_second: number; to_second: number; overnight: boolean };
     trip_count: number;
-    trips: TimetableTripDto[];
+    trips: Array<TimetableTripDto & LiveTripState>;
   }> {
     const { row, source } = await this.resolveTimetableShift();
     const range = parseTimeRangeQuery({ from: query.from, to: query.to });
     const body = row.body ?? {};
-    const trips = expandTimetableTrips({ body, range, passengerOnly: false });
+    const planned = expandTimetableTrips({ body, range, passengerOnly: false });
+    const live = await this.liveTripStates([...new Set(planned.map((trip) => trip.trip_code))]).catch(() => ({ day: null, byTrip: new Map<string, LiveTripState>() }));
+    const trips = planned.map((trip) => ({
+      ...trip,
+      ...(live.byTrip.get(trip.trip_code) ?? { order_id: null, vehicle_code: null, order_status: 'not_issued' as const }),
+    }));
     return {
-      meta: this.toTimetableMeta(row, source),
+      meta: { ...this.toTimetableMeta(row, source), live_operating_day: live.day },
       filter: {
         from: formatSecondToHms(range.fromSecond),
         to: formatSecondToHms(range.toSecond),
         from_second: range.fromSecond,
         to_second: range.toSecond,
+        overnight: Boolean(range.wraps),
       },
       trip_count: trips.length,
       trips,
@@ -561,6 +668,7 @@ export class OperationShiftService {
       to: string;
       from_second: number;
       to_second: number;
+      overnight: boolean;
       station_id: string | null;
       passenger_stops_only: boolean;
     };
@@ -591,6 +699,7 @@ export class OperationShiftService {
         to: formatSecondToHms(range.toSecond),
         from_second: range.fromSecond,
         to_second: range.toSecond,
+        overnight: Boolean(range.wraps),
         station_id: query.station_id?.trim() || null,
         passenger_stops_only: true,
       },
@@ -624,7 +733,10 @@ export class OperationShiftService {
       return { row: latestWithPlan, source: 'latest_saved' };
     }
 
-    throw new NotFoundException('找不到可讀取的班表：請先產生排班並儲存，或部署一份班表');
+    // 對外介面的錯誤格式（班表與到站預測介面 §七）：404 帶固定代碼 NO_TIMETABLE，廠商照代碼判斷「沒有班表」，
+    // 不必解析中文訊息（BUG-052）。message 留給系統畫面顯示。
+    const detail = '找不到可讀取的班表：請先產生排班並儲存，或部署一份班表';
+    throw new NotFoundException({ statusCode: 404, error: 'NO_TIMETABLE', detail, message: detail });
   }
 
   private bodyHasPlan(body: Record<string, unknown>): boolean {

@@ -10,6 +10,8 @@ import {
   type ReactNode,
   type TextareaHTMLAttributes,
 } from 'react';
+import { useTranslation } from 'react-i18next';
+import '../../ensureAuthLogsI18n';
 import { cn } from '../cn';
 import { ERROR_TEXT_CLASS, fieldClass, HINT_CLASS, LABEL_CLASS, type FieldSize, type FieldStyle } from '../variants';
 
@@ -46,6 +48,7 @@ export const TextInput = forwardRef<HTMLInputElement, TextInputProps>(function T
   { size = 'md', invalid = false, fieldStyle = 'tonal-theme', leading, unit, clearable = false, password = false, className, type, disabled, ...rest },
   ref,
 ) {
+  const { t } = useTranslation();
   const inner = useRef<HTMLInputElement | null>(null);
   const [focused, setFocused] = useState(false);
   const [shown, setShown] = useState(false);
@@ -88,7 +91,7 @@ export const TextInput = forwardRef<HTMLInputElement, TextInputProps>(function T
         />
         {unit != null ? <span className="t3-field__unit">{unit}</span> : null}
         {password ? (
-          <button type="button" className="t3-field__action" disabled={disabled} aria-label={shown ? '隱藏密碼' : '顯示密碼'} onClick={() => setShown((v) => !v)}>
+          <button type="button" className="t3-field__action" disabled={disabled} aria-label={shown ? t('datePicker.ui.hidePassword') : t('datePicker.ui.showPassword')} onClick={() => setShown((v) => !v)}>
             {shown ? <Eye aria-hidden /> : <EyeOff aria-hidden />}
           </button>
         ) : null}
@@ -98,7 +101,7 @@ export const TextInput = forwardRef<HTMLInputElement, TextInputProps>(function T
           <button
             type="button"
             className="t3-field__action"
-            aria-label="清除"
+            aria-label={t('datePicker.ui.clear')}
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => {
               if (!inner.current) return;
@@ -152,6 +155,7 @@ export const TextArea = forwardRef<HTMLTextAreaElement, TextAreaProps>(function 
   { invalid = false, fieldStyle = 'tonal-theme', autoGrow = true, showCount = false, clearable = false, className, maxLength, ...rest },
   ref,
 ) {
+  const { t } = useTranslation();
   const inner = useRef<HTMLTextAreaElement | null>(null);
   const [focused, setFocused] = useState(false);
   const [text, setText] = useState(String(rest.value ?? rest.defaultValue ?? ''));
@@ -215,7 +219,7 @@ export const TextArea = forwardRef<HTMLTextAreaElement, TextAreaProps>(function 
           <button
             type="button"
             className="t3-field__action"
-            aria-label="清除"
+            aria-label={t('datePicker.ui.clear')}
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => {
               if (!inner.current) return;

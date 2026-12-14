@@ -70,7 +70,7 @@ export type DataAdminMetadata = {
     databaseUser?: string
     isSuperuser: boolean
   }
-  tables: Array<{ schema: string; name: string; estimated_rows: string }>
+  tables: Array<{ schema: string; name: string; estimated_rows: string; exact?: boolean }>
   columns: Array<{
     schema: string
     table: string

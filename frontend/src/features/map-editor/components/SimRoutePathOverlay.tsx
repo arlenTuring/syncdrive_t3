@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 
 export type EditPoint = {
   /** 圖面像素，與圖資的 layout/areaPosition 同一套座標 */
@@ -137,6 +138,7 @@ export function SimRoutePathOverlay({
   onChange,
   vehicleSamples = [],
 }: RoutePathOverlayProps) {
+  const { t } = useTranslation()
   const svgRef = useRef<SVGSVGElement>(null)
   const [activeLeg, setActiveLeg] = useState<number | null>(null)
   /** 點選中的折線點：旁邊會長出一個 ✕，按 Delete 也刪它 */
@@ -233,8 +235,10 @@ export function SimRoutePathOverlay({
       const neighbour = points[neighbourIndex]
       if (!neighbour) continue
       const label = neighbour.stationId
-        ? (neighbour.name ?? '站點')
-        : (neighbourIndex < index ? '上一個點' : '下一個點')
+        ? (neighbour.name ?? t('mapFenceExt.simRouteOverlay.stationFallback'))
+        : (neighbourIndex < index
+            ? t('mapFenceExt.simRouteOverlay.prevPoint')
+            : t('mapFenceExt.simRouteOverlay.nextPoint'))
       verticals.push({ value: neighbour.px, from: -Infinity, to: Infinity, slack: 0, label, kind: 'point' })
       horizontals.push({ value: neighbour.py, from: -Infinity, to: Infinity, slack: 0, label, kind: 'point' })
     }
@@ -442,7 +446,7 @@ export function SimRoutePathOverlay({
             strokeWidth={u(0.6)}
             style={{ pointerEvents: 'none' }}
           >
-            <title>{`車輛路徑點 #${i + 1}（不可編輯）`}</title>
+            <title>{t('mapFenceExt.simRouteOverlay.vehicleSampleTitle', { index: i + 1 })}</title>
           </circle>
         ))}
 
@@ -484,7 +488,7 @@ export function SimRoutePathOverlay({
               strokeWidth={u(2)}
               style={{ pointerEvents: 'auto', cursor: 'not-allowed' }}
             >
-              <title>{`${p.name ?? p.stationId}（班表定的停靠站，不能移動）`}</title>
+              <title>{t('mapFenceExt.simRouteOverlay.fixedStationTitle', { name: p.name ?? p.stationId })}</title>
             </circle>
           ) : (
             <rect
@@ -503,8 +507,8 @@ export function SimRoutePathOverlay({
             >
               <title>
                 {stray
-                  ? '這個點不在任何方塊上，存不進去——拖回軌道或站台範圍內'
-                  : '拖曳可改變路徑；點一下選取後按旁邊的 ✕ 或 Delete 刪除'}
+                  ? t('mapFenceExt.simRouteOverlay.strayPointTitle')
+                  : t('mapFenceExt.simRouteOverlay.bendPointTitle')}
               </title>
             </rect>
           )
@@ -530,7 +534,7 @@ export function SimRoutePathOverlay({
                   }}
                   onClick={(e) => deletePoint(e, selected)}
                 >
-                  <title>刪除這個折線點</title>
+                  <title>{t('mapFenceExt.simRouteOverlay.deletePointTitle')}</title>
                   <circle cx={cx} cy={cy} r={u(10)} fill="#18181b" stroke="#f87171" strokeWidth={u(2)} />
                   <path
                     d={`M ${cx - u(4.5)} ${cy - u(4.5)} L ${cx + u(4.5)} ${cy + u(4.5)}`
@@ -556,7 +560,7 @@ export function SimRoutePathOverlay({
                   style={{ pointerEvents: 'auto', cursor: 'pointer' }}
                   onClick={(e) => insertOnLeg(e, activeLeg)}
                 >
-                  <title>在這裡加一個折線點</title>
+                  <title>{t('mapFenceExt.simRouteOverlay.insertPointTitle')}</title>
                   <circle cx={cx} cy={cy} r={r} fill="#18181b" stroke="#38bdf8" strokeWidth={u(2)} />
                   <path
                     d={`M ${cx - u(7)} ${cy} H ${cx + u(7)} M ${cx} ${cy - u(7)} V ${cy + u(7)}`}

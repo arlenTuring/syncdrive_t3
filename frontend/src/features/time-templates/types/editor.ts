@@ -1,4 +1,40 @@
+import i18n from '../../../i18n';
+import { enFleetMap } from '../../../i18n/locales/sections/fleetMap.en';
+import { zhFleetMap } from '../../../i18n/locales/sections/fleetMap.zh';
 import { recommendFleetRowCount } from '../utils/recommendFleetRowCount';
+
+function activeTtExt() {
+  return i18n.language?.startsWith('en')
+    ? enFleetMap.wizardsExt.timeTemplates
+    : zhFleetMap.wizardsExt.timeTemplates;
+}
+
+function ttFormat(template: string, params?: Record<string, string | number>): string {
+  let out = template;
+  if (params) {
+    for (const [k, v] of Object.entries(params)) {
+      out = out.replaceAll(`{{${k}}}`, String(v));
+    }
+  }
+  return out;
+}
+
+function ttExtText(
+  key: Exclude<
+    keyof typeof zhFleetMap.wizardsExt.timeTemplates,
+    'desc' | 'incomplete' | 'hover' | 'fleetTips'
+  >,
+  params?: Record<string, string | number>,
+): string {
+  const full = `wizardsExt.timeTemplates.${key}`;
+  if (i18n.exists(full)) return i18n.t(full, params);
+  return ttFormat(activeTtExt()[key], params);
+}
+
+function ttTaskTypeLabel(key: TaskTypeKey): string {
+  if (key === 'maneuver') return ttExtText('maneuver');
+  return i18n.t(`timeTemplates.taskTypes.${key}`);
+}
 
 export const VEHICLE_CAPACITY_MIN = 1;
 export const VEHICLE_CAPACITY_MAX = 200;
@@ -69,7 +105,7 @@ export function createDraftAttribute(index: number): TimeSlotAttribute {
 
 export function formatHeadwayLabel(seconds: number | null): string {
   if (seconds == null || seconds <= 0) return '—';
-  return `${seconds} 秒`;
+  return ttExtText('headwaySecSpaced', { seconds });
 }
 
 export function formatCapacityLabel(pphpd: number): string {
@@ -98,13 +134,13 @@ export function createDraftInterval(attributeId = ''): TimeSlotInterval {
 
 export function intervalDurationTableLabel(startTime: string, endTime: string): string {
   const mins = resolveIntervalDurationMinutes(startTime, endTime);
-  if (mins == null || mins <= 0) return '0小時';
+  if (mins == null || mins <= 0) return ttExtText('zeroHours');
   const hh = Math.floor(mins / 60);
   const mm = mins % 60;
-  if (hh === 0 && mm === 0) return '0小時';
-  if (mm === 0) return `${hh}小時`;
-  if (hh === 0) return `${mm}分鐘`;
-  return `${hh}小時${mm}分鐘`;
+  if (hh === 0 && mm === 0) return ttExtText('zeroHours');
+  if (mm === 0) return ttExtText('hoursCompact', { h: hh });
+  if (hh === 0) return ttExtText('minutesCompact', { m: mm });
+  return ttExtText('hmCompact', { h: hh, m: mm });
 }
 
 /**
@@ -127,79 +163,78 @@ export type TaskTypeKey =
 /** 排班引擎產物：過渡空檔沿用 idle；調度＝整備後開往首班起點站 */
 export type ScheduleEngineTaskType = TaskTypeKey | 'idle' | 'dispatch';
 
+const TASK_TYPE_KEYS: readonly TaskTypeKey[] = [
+  'passenger',
+  'charging',
+  'inspection',
+  'standby',
+  'maneuver',
+  'servicing',
+  'washing',
+];
+
 export const TASK_TYPE_OPTIONS: Array<{
   key: TaskTypeKey;
-  label: string;
-}> = [
-  { key: 'passenger', label: '正線' },
-  { key: 'charging', label: '充電' },
-  { key: 'inspection', label: '行檢' },
-  { key: 'standby', label: '待命' },
-  { key: 'maneuver', label: '機動' },
-  { key: 'servicing', label: '保養' },
-  { key: 'washing', label: '洗車' },
-];
+  readonly label: string;
+}> = TASK_TYPE_KEYS.map((key) => ({
+  key,
+  get label() {
+    return ttTaskTypeLabel(key);
+  },
+}));
+
+function ttDescBullet(key: keyof typeof zhFleetMap.wizardsExt.timeTemplates.desc): string {
+  const full = `wizardsExt.timeTemplates.desc.${key}`;
+  if (i18n.exists(full)) return i18n.t(full);
+  return activeTtExt().desc[key];
+}
 
 /** 時間模板任務類型說明（側欄 chip 提示用） */
 export const TASK_TYPE_DESCRIPTIONS: Record<
   TaskTypeKey,
-  { title: string; bullets: string[] }
+  { readonly title: string; readonly bullets: string[] }
 > = {
   passenger: {
-    title: '正線',
-    bullets: [
-      '於模板固定排定載客正線勤務時段',
-      '班表製作時媒合地圖正線路線與各站停靠',
-      '實際占用時間依路線行駛＋停靠計算',
-    ],
+    get title() { return ttTaskTypeLabel('passenger'); },
+    get bullets() {
+      return [ttDescBullet('passenger1'), ttDescBullet('passenger2'), ttDescBullet('passenger3')];
+    },
   },
   charging: {
-    title: '充電',
-    bullets: [
-      '於模板預排充電時段（營運策略由人工排定）',
-      '進入保養窗口時，充電優先於里程／條件判斷',
-      '不綁定整備路線；占用以模板時段長度為準',
-    ],
+    get title() { return ttTaskTypeLabel('charging'); },
+    get bullets() {
+      return [ttDescBullet('charging1'), ttDescBullet('charging2'), ttDescBullet('charging3')];
+    },
   },
   inspection: {
-    title: '行檢',
-    bullets: [
-      '於模板固定排出車前檢查時段',
-      '可參考整備任務「行檢」的預估作業時間',
-      '通常安排於當日勤務開始前',
-    ],
+    get title() { return ttTaskTypeLabel('inspection'); },
+    get bullets() {
+      return [ttDescBullet('inspection1'), ttDescBullet('inspection2'), ttDescBullet('inspection3')];
+    },
   },
   standby: {
-    title: '待命',
-    bullets: [
-      '於模板固定排待命／調度候用時段',
-      '可參考整備任務「待命」的預估作業時間',
-      '占用以模板時段長度為準',
-    ],
+    get title() { return ttTaskTypeLabel('standby'); },
+    get bullets() {
+      return [ttDescBullet('standby1'), ttDescBullet('standby2'), ttDescBullet('standby3')];
+    },
   },
   maneuver: {
-    title: '機動',
-    bullets: [
-      '備用車候用時段，停在整備任務「機動」設定的專用停車格',
-      '排班規則跟待命相同，只是停車格、卡片代號分開',
-      '占用以模板時段長度為準',
-    ],
+    get title() { return ttTaskTypeLabel('maneuver'); },
+    get bullets() {
+      return [ttDescBullet('maneuver1'), ttDescBullet('maneuver2'), ttDescBullet('maneuver3')];
+    },
   },
   servicing: {
-    title: '保養',
-    bullets: [
-      '於模板固定排保養時段（對應整備設施 M 系）',
-      '可參考整備任務「保養」的預估作業時間',
-      '結束後由出場移動卡（MEX）把車開到該設施的轉乘站',
-    ],
+    get title() { return ttTaskTypeLabel('servicing'); },
+    get bullets() {
+      return [ttDescBullet('servicing1'), ttDescBullet('servicing2'), ttDescBullet('servicing3')];
+    },
   },
   washing: {
-    title: '洗車',
-    bullets: [
-      '於模板固定排洗車時段（對應整備設施 W 系）',
-      '可參考整備任務「洗車」的預估作業時間',
-      '結束後由出場移動卡（WEX）把車開到該設施的轉乘站',
-    ],
+    get title() { return ttTaskTypeLabel('washing'); },
+    get bullets() {
+      return [ttDescBullet('washing1'), ttDescBullet('washing2'), ttDescBullet('washing3')];
+    },
   },
 };
 
@@ -228,7 +263,7 @@ export function parseTaskTypeKey(raw: unknown): TaskTypeKey | null {
 }
 
 export function resolveTaskTypeLabel(key: TaskTypeKey | null | undefined): string {
-  if (!key) return '未設定';
+  if (!key) return ttExtText('unset');
   return TASK_TYPE_OPTIONS.find((item) => item.key === key)?.label ?? key;
 }
 
@@ -248,10 +283,19 @@ export function isServicingWindowTaskType(key: TaskTypeKey | null | undefined): 
   return key === 'servicing' || key === 'washing';
 }
 
-export const PERIOD_LEGEND_FALLBACK: Array<{ label: string; chipClass: string }> = [
-  { label: '凌晨時段', chipClass: 'border-violet-500/40 bg-violet-500/20 text-violet-200' },
-  { label: '離峰時段', chipClass: 'border-status-success-light bg-status-success-light text-status-success' },
-  { label: '尖峰時段', chipClass: 'border-status-warning-light bg-status-warning-light text-status-warning' },
+export const PERIOD_LEGEND_FALLBACK: Array<{ readonly label: string; chipClass: string }> = [
+  {
+    get label() { return i18n.t('timeTemplates.periodFallback.lateNight'); },
+    chipClass: 'border-violet-500/40 bg-violet-500/20 text-violet-200',
+  },
+  {
+    get label() { return i18n.t('timeTemplates.periodFallback.offPeak'); },
+    chipClass: 'border-status-success-light bg-status-success-light text-status-success',
+  },
+  {
+    get label() { return i18n.t('timeTemplates.periodFallback.peak'); },
+    chipClass: 'border-status-warning-light bg-status-warning-light text-status-warning',
+  },
 ];
 
 export const PERIOD_CHIP_CLASSES = [
@@ -1141,9 +1185,9 @@ export function formatMinutesAsDuration(totalMinutes: number): string {
   const mins = Math.max(0, totalMinutes);
   const hh = Math.floor(mins / 60);
   const mm = mins % 60;
-  if (hh === 0) return `${mm} 分鐘`;
-  if (mm === 0) return `${hh} 小時`;
-  return `${hh} 小時 ${mm} 分鐘`;
+  if (hh === 0) return ttExtText('minutesSpaced', { m: mm });
+  if (mm === 0) return ttExtText('hoursSpaced', { h: hh });
+  return ttExtText('hmSpaced', { h: hh, m: mm });
 }
 
 export function intervalDurationLabel(startTime: string, endTime: string): string {
@@ -1163,17 +1207,14 @@ export type TimeTemplateEditorDraft = {
 
 export type CreateTemplateStep = 1 | 2 | 3;
 
-export const CREATE_TEMPLATE_STEPS: Array<{ step: CreateTemplateStep; label: string }> = [
-  { step: 1, label: '營運時段' },
-  { step: 2, label: '任務排班' },
-  { step: 3, label: '整體預覽' },
+export const CREATE_TEMPLATE_STEPS: Array<{ step: CreateTemplateStep; readonly label: string }> = [
+  { step: 1, get label() { return i18n.t('timeTemplates.createWizard.steps.1'); } },
+  { step: 2, get label() { return i18n.t('timeTemplates.createWizard.steps.2'); } },
+  { step: 3, get label() { return i18n.t('timeTemplates.createWizard.steps.3'); } },
 ];
 
-export const TIME_TEMPLATE_TITLE_LABEL = '時間模板標題:';
-export const TIME_TEMPLATE_TITLE_PLACEHOLDER = '在此輸入文字';
-export const TIME_TEMPLATE_PREVIEW_TITLE = '時間模板預覽';
-/** DB 儲存用；標題可重複，非主鍵 */
-export const TIME_TEMPLATE_UNTITLED_NAME = '未完成的時間模板';
+/** DB sentinel for untitled draft name (matched by backend) */
+export const TIME_TEMPLATE_UNTITLED_NAME = zhFleetMap.wizardsExt.timeTemplates.untitledName;
 
 export function resolveTimeTemplateDraftName(name: string): string {
   const trimmed = name.trim();
@@ -1183,7 +1224,13 @@ export function resolveTimeTemplateDraftName(name: string): string {
 /** 從 DB 載入後還原編輯器輸入（預設名稱顯示為空白） */
 export function displayTimeTemplateDraftName(storedName: string): string {
   const trimmed = storedName.trim();
-  if (!trimmed || trimmed === TIME_TEMPLATE_UNTITLED_NAME) return '';
+  if (
+    !trimmed
+    || trimmed === TIME_TEMPLATE_UNTITLED_NAME
+    || trimmed === enFleetMap.wizardsExt.timeTemplates.untitledName
+  ) {
+    return '';
+  }
   return trimmed;
 }
 
@@ -1212,6 +1259,36 @@ export function isCreateTemplateStep1Complete(draft: TimeTemplateEditorDraft): b
       && slot.name.trim().length > 0
     ))
   );
+}
+
+function ttIncompleteText(
+  key: keyof typeof zhFleetMap.wizardsExt.timeTemplates.incomplete,
+  params?: Record<string, string | number>,
+): string {
+  const full = `wizardsExt.timeTemplates.incomplete.${key}`;
+  if (i18n.exists(full)) return i18n.t(full, params);
+  return ttFormat(activeTtExt().incomplete[key], params);
+}
+
+/** 「下一步」按不下去時，直接說缺哪一欄（BUG-055）；可以繼續時回 null */
+export function createTemplateStepIncompleteReason(step: CreateTemplateStep, draft: TimeTemplateEditorDraft): string | null {
+  if (isCreateTemplateStepComplete(step, draft)) return null;
+  if (step === 1) {
+    if (!draft.name.trim()) return ttIncompleteText('missingName');
+    if (draft.attributes.some((attr) => attr.isDraft)) return ttIncompleteText('draftAttr');
+    const confirmed = draft.intervals.filter((slot) => !slot.isDraft);
+    if (confirmed.length === 0) return ttIncompleteText('needInterval');
+    if (confirmed.some((slot) => !slot.name.trim())) return ttIncompleteText('intervalMissingName');
+    if (confirmed.some((slot) => !slot.attributeId)) return ttIncompleteText('intervalMissingAttr');
+    if (confirmed.some((slot) => !isValidIntervalRange(slot.startTime, slot.endTime))) return ttIncompleteText('intervalInvalidRange');
+  }
+  if (step === 2) {
+    const ranges = parseIntervalMinuteRanges(draft.intervals.filter((slot) => !slot.isDraft));
+    if (ranges.length === 0) return ttIncompleteText('needStep1Intervals');
+    const gaps = listScheduleTimeGaps(draft.scheduleRowCount, draft.tasks, ranges);
+    if (gaps.length > 0) return ttIncompleteText('scheduleGaps', { count: gaps.length });
+  }
+  return ttIncompleteText('generic');
 }
 
 /** 任務排班完成：營運時段內每一列都沒有可放任務的時間缺漏。 */
@@ -1251,6 +1328,8 @@ export function serializeEditorDraftBody(draft: TimeTemplateEditorDraft): Record
     vehicleCapacity,
     attributes: draft.attributes.map((attr) => ({
       ...attr,
+      // 編輯中超過上限的班距先當作沒填，畫面上會提示；不把不可能的值寫進草稿
+      headwaySeconds: isHeadwayValid(attr.headwaySeconds) ? attr.headwaySeconds : null,
       // 寫回時以目前載運量重算，避免舊資料 pphpd 與載運量脫鉤
       capacityPphpd: computeCapacityPphpd(vehicleCapacity, attr.headwaySeconds),
     })),
@@ -1369,6 +1448,13 @@ export function measureAttributeNameUnits(text: string): number {
   return units;
 }
 
+/** 班距上限（秒），與後端草稿檢查一致（BUG-040） */
+export const HEADWAY_MAX_SECONDS = 3600;
+
+export function isHeadwayValid(seconds: number | null | undefined): seconds is number {
+  return seconds != null && Number.isFinite(seconds) && seconds > 0 && seconds <= HEADWAY_MAX_SECONDS;
+}
+
 export function isAttributeNameWithinLimit(text: string): boolean {
   return measureAttributeNameUnits(text) <= ATTRIBUTE_NAME_MAX_UNITS;
 }
@@ -1386,14 +1472,11 @@ export function clampAttributeNameInput(text: string): string {
   return result;
 }
 
-export const ATTRIBUTE_NAME_LIMIT_HINT =
-  '時段屬性名稱最多 8 個中文或 12 個英文字元';
-
 /** 時段屬性標籤：`名稱 | 班距 | 運能` */
 export function formatAttributeLegendBadgeText(item: AttributeIntervalLegend): string {
   const headway =
     item.headwaySeconds != null && item.headwaySeconds > 0
-      ? `${item.headwaySeconds}秒`
+      ? ttExtText('headwaySecCompact', { seconds: item.headwaySeconds })
       : '—';
   const capacity =
     item.capacityPphpd > 0
@@ -1404,7 +1487,7 @@ export function formatAttributeLegendBadgeText(item: AttributeIntervalLegend): s
 
 export function formatAttributeLegendBadgeTitle(item: AttributeIntervalLegend): string {
   const ranges = item.timeRangesLabel.trim();
-  return ranges ? `${item.name}（${ranges}）` : item.name;
+  return ranges ? `${item.name} (${ranges})` : item.name;
 }
 
 /** Group Step 1 intervals by attribute for Step 3 legend badges. */
@@ -1457,18 +1540,27 @@ export function findOperatingIntervalAtMinute(
   return null;
 }
 
+function ttHoverText(
+  key: keyof typeof zhFleetMap.wizardsExt.timeTemplates.hover,
+  params?: Record<string, string | number>,
+): string {
+  const full = `wizardsExt.timeTemplates.hover.${key}`;
+  if (i18n.exists(full)) return i18n.t(full, params);
+  return ttFormat(activeTtExt().hover[key], params);
+}
+
 export function formatSelectedIntervalHoverContent(
   interval: TimeSlotInterval,
   attribute: TimeSlotAttribute | undefined,
   estimatedTripSeconds?: number | null,
 ): { title: string; lines: string[] } {
-  const intervalName = interval.name.trim() || '未命名時段';
+  const intervalName = interval.name.trim() || ttExtText('unnamedInterval');
   const attributeName = attribute?.name.trim() || '—';
   const lines: string[] = [
-    `時間　${interval.startTime} — ${interval.endTime}`,
-    `屬性　${attributeName}`,
-    `班距　${formatHeadwayLabel(attribute?.headwaySeconds ?? null)}`,
-    `運能　${formatCapacityLabel(attribute?.capacityPphpd ?? 0)}`,
+    ttHoverText('time', { start: interval.startTime, end: interval.endTime }),
+    ttHoverText('attribute', { name: attributeName }),
+    ttHoverText('headway', { value: formatHeadwayLabel(attribute?.headwaySeconds ?? null) }),
+    ttHoverText('capacity', { value: formatCapacityLabel(attribute?.capacityPphpd ?? 0) }),
   ];
   const headway = attribute?.headwaySeconds;
   const intervalDurationMinutes = resolveIntervalDurationMinutes(
@@ -1486,9 +1578,9 @@ export function formatSelectedIntervalHoverContent(
   });
   if (fleet) {
     lines.push(
-      `建議運用數　${fleet.recommended} 個`
+      ttHoverText('recommended', { count: fleet.recommended })
       + (fleet.recommended !== fleet.theoreticalMin
-        ? `（理論下限 ${fleet.theoreticalMin}）`
+        ? ttHoverText('theoreticalMin', { count: fleet.theoreticalMin })
         : ''),
     );
   }

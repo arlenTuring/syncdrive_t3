@@ -1,11 +1,18 @@
 import Hls from 'hls.js';
 import { useEffect, useRef, useState } from 'react';
+import i18n from '../../i18n';
+import { ensureMediaVideoLocales } from '../media-content/api';
 import { mediaUrl } from './api';
+
+ensureMediaVideoLocales();
+
+export type PlayerErrorCode = 'auth_expired' | 'no_stream' | 'interrupted' | 'hls_unsupported';
 
 export type PlayerStats = {
   state: 'idle' | 'connecting' | 'playing' | 'error';
   transport: 'webrtc' | 'hls' | null;
   error: string | null;
+  errorCode?: PlayerErrorCode | null;
   width: number | null;
   height: number | null;
   fps: number | null;
@@ -13,7 +20,8 @@ export type PlayerStats = {
   latencyMs: number | null;
 };
 
-const EMPTY: PlayerStats = { state: 'idle', transport: null, error: null, width: null, height: null, fps: null, droppedFrames: null, latencyMs: null };
+const EMPTY: PlayerStats = { state: 'idle', transport: null, error: null, errorCode: null, width: null, height: null, fps: null, droppedFrames: numberOrNull(), latencyMs: null };
+function numberOrNull(): number | null { return null; }
 const RETRY_BASE_MS = 3_000;
 const RETRY_MAX_MS = 60_000;
 
@@ -72,9 +80,9 @@ export function LivePlayer({
       statsRef.current = { ...statsRef.current, ...patch };
       onStatsRef.current?.(statsRef.current);
     };
-    const retry = (message: string) => {
+    const retry = (code: PlayerErrorCode) => {
       if (cancelled) return;
-      report({ state: 'error', error: message });
+      report({ state: 'error', errorCode: code, error: i18n.t(`video.playerError.${code}`) });
       const delay = Math.min(RETRY_MAX_MS, RETRY_BASE_MS * 2 ** Math.min(attempt, 5)) * (0.8 + Math.random() * 0.4);
       retryTimer = setTimeout(() => !cancelled && setAttempt((n) => n + 1), delay);
     };
@@ -97,7 +105,7 @@ export function LivePlayer({
 
     const startHls = () => {
       if (cancelled) return;
-      report({ state: 'connecting', transport: 'hls', error: null });
+      report({ state: 'connecting', transport: 'hls', error: null, errorCode: null });
       const src = mediaUrl(hlsUrl);
       if (Hls.isSupported()) {
         hls = new Hls({ lowLatencyMode: true, backBufferLength: 10, xhrSetup: (xhr) => { xhr.withCredentials = true; } });
@@ -105,20 +113,20 @@ export function LivePlayer({
           if (!data.fatal) return;
           const status = (data.response as { code?: number } | undefined)?.code;
           if (status === 403) onExpiredRef.current?.();
-          retry(status === 403 ? '播放授權已過期' : status === 404 ? '來源尚未連線或沒有畫面' : '影像中斷，稍後自動重連');
+          retry(status === 403 ? 'auth_expired' : status === 404 ? 'no_stream' : 'interrupted');
         });
         hls.loadSource(src);
         hls.attachMedia(video);
       } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
         video.src = src;
       } else {
-        report({ state: 'error', error: '此瀏覽器無法播放 HLS' });
+        report({ state: 'error', errorCode: 'hls_unsupported', error: i18n.t('video.playerError.hls_unsupported') });
       }
     };
 
     const startWebRtc = async () => {
       if (!whepUrl || typeof RTCPeerConnection === 'undefined') return false;
-      report({ state: 'connecting', transport: 'webrtc', error: null });
+      report({ state: 'connecting', transport: 'webrtc', error: null, errorCode: null });
       try {
         pc = new RTCPeerConnection();
         pc.addTransceiver('video', { direction: 'recvonly' });
@@ -146,7 +154,7 @@ export function LivePlayer({
         });
         if (!playing) throw new Error('timeout');
         pc.onconnectionstatechange = () => {
-          if (pc && ['failed', 'disconnected', 'closed'].includes(pc.connectionState)) retry('影像中斷，稍後自動重連');
+          if (pc && ['failed', 'disconnected', 'closed'].includes(pc.connectionState)) retry('interrupted');
         };
         return true;
       } catch {
@@ -157,7 +165,7 @@ export function LivePlayer({
       }
     };
 
-    const onPlaying = () => report({ state: 'playing', error: null });
+    const onPlaying = () => report({ state: 'playing', error: null, errorCode: null });
     video.addEventListener('playing', onPlaying);
     countFrames();
     void (async () => {

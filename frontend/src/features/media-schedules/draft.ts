@@ -1,4 +1,8 @@
-import { SCHEDULE_NAME_MAX, type PlaylistItem, type ScheduleDetail, type ScheduleInput, type ScheduleMode, type Weekly } from './api';
+import i18n from '../../i18n';
+import { ensureMediaVideoLocales } from '../media-content/api';
+import { SCHEDULE_NAME_MAX, type MediaSchedule, type PlaylistItem, type ScheduleDetail, type ScheduleInput, type ScheduleMode, type Weekly } from './api';
+
+ensureMediaVideoLocales();
 
 /**
  * 媒體排程表單的純邏輯：草稿、驗證、送出內容、時間顯示。
@@ -9,10 +13,14 @@ export const PLAYLIST_MAX = 100;
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-export const MODE_LABEL: Record<ScheduleMode, string> = { reserved: '預約播放', timed: '定時播放' };
+export function modeLabel(mode: ScheduleMode | string): string {
+  if (mode === 'reserved' || mode === 'timed') return i18n.t(`mediaSchedules.modes.${mode}`);
+  return i18n.t('mediaSchedules.unsupportedMode', { mode });
+}
 
-export function weekdayLabel(day: string) {
-  return `週${'一二三四五六日'[Number(day) - 1] ?? '?'}`;
+export function weekdayLabel(day: string): string {
+  if ((WEEKDAYS as readonly string[]).includes(day)) return i18n.t(`mediaSchedules.weekdays.${day}`);
+  return i18n.t('mediaSchedules.weekdays.unknown');
 }
 
 export type Draft = {
@@ -79,9 +87,9 @@ export function nowLocal(tz: string, now: number) {
 export function dayTimeErrors(times: string[]): Array<string | null> {
   const seen = new Map<string, number>();
   return times.map((time, index) => {
-    if (!time) return '請選擇時間';
-    if (!TIME_RE.test(time)) return '時間格式不正確';
-    if (seen.has(time)) return `與第 ${seen.get(time)! + 1} 個時間重複`;
+    if (!time) return i18n.t('mediaSchedules.validation.chooseTime');
+    if (!TIME_RE.test(time)) return i18n.t('mediaSchedules.validation.invalidTime');
+    if (seen.has(time)) return i18n.t('mediaSchedules.validation.duplicateTime', { index: seen.get(time)! + 1 });
     seen.set(time, index);
     return null;
   });
@@ -94,7 +102,25 @@ export function sortWeekly(weekly: Weekly): Weekly {
 }
 
 export function weeklySummary(weekly: Weekly) {
-  return WEEKDAYS.filter((day) => weekly[day]?.length).map((day) => `${weekdayLabel(day)} ${weekly[day].join('、')}`).join('；');
+  const listSep = i18n.t('common.listSeparator');
+  const daySep = i18n.t('mediaSchedules.weeklyDaySep');
+  return WEEKDAYS.filter((day) => weekly[day]?.length).map((day) => `${weekdayLabel(day)} ${weekly[day].join(listSep)}`).join(daySep);
+}
+
+export function formatScheduleSummary(schedule: Pick<MediaSchedule, 'mode' | 'run_local' | 'start_date' | 'end_date' | 'weekly' | 'summary'>): string {
+  if (schedule.mode === 'reserved') {
+    const local = (schedule.run_local ?? '').replace('T', ' ');
+    return local || schedule.summary;
+  }
+  if (schedule.start_date && schedule.weekly) {
+    const days = weeklySummary(schedule.weekly);
+    return i18n.t('mediaSchedules.timedSummary', {
+      start: schedule.start_date,
+      end: schedule.end_date ?? i18n.t('mediaSchedules.noEndDate'),
+      days,
+    });
+  }
+  return schedule.summary;
 }
 
 export type DraftErrors = Partial<Record<'name' | 'runLocal' | 'startDate' | 'endDate' | 'weekly' | 'vehicles' | 'items', string>>;
@@ -106,22 +132,22 @@ export type DraftErrors = Partial<Record<'name' | 'runLocal' | 'startDate' | 'en
 export function validateDraft(draft: Draft, context: { now: number; originalRunLocal: string | null }): DraftErrors {
   const errors: DraftErrors = {};
   const name = draft.name.trim();
-  if (!name) errors.name = '請輸入排程名稱';
-  else if (name.length > SCHEDULE_NAME_MAX) errors.name = `排程名稱最多 ${SCHEDULE_NAME_MAX} 字`;
+  if (!name) errors.name = i18n.t('mediaSchedules.validation.nameRequired');
+  else if (name.length > SCHEDULE_NAME_MAX) errors.name = i18n.t('mediaSchedules.validation.nameTooLong', { max: SCHEDULE_NAME_MAX });
   if (draft.mode === 'reserved') {
-    if (!draft.runLocal) errors.runLocal = '請選擇開始時間';
-    else if (draft.runLocal !== context.originalRunLocal && draft.runLocal <= nowLocal(draft.timeZone, context.now)) errors.runLocal = '預約時間必須晚於現在';
+    if (!draft.runLocal) errors.runLocal = i18n.t('mediaSchedules.validation.startTimeRequired');
+    else if (draft.runLocal !== context.originalRunLocal && draft.runLocal <= nowLocal(draft.timeZone, context.now)) errors.runLocal = i18n.t('mediaSchedules.validation.mustBeFuture');
   } else {
-    if (!DATE_RE.test(draft.startDate)) errors.startDate = '請選擇開始日期';
-    if (draft.endDate && draft.startDate && draft.endDate < draft.startDate) errors.endDate = '結束日期不得早於開始日期';
+    if (!DATE_RE.test(draft.startDate)) errors.startDate = i18n.t('mediaSchedules.validation.startDateRequired');
+    if (draft.endDate && draft.startDate && draft.endDate < draft.startDate) errors.endDate = i18n.t('mediaSchedules.validation.endBeforeStart');
     const days = WEEKDAYS.filter((day) => draft.weekly[day]?.length);
-    if (!days.length) errors.weekly = '請至少選擇一個星期並設定時間';
-    else if (days.some((day) => dayTimeErrors(draft.weekly[day]).some(Boolean))) errors.weekly = '播放時間有空白或重複，請重新設定';
+    if (!days.length) errors.weekly = i18n.t('mediaSchedules.validation.weeklyRequired');
+    else if (days.some((day) => dayTimeErrors(draft.weekly[day]).some(Boolean))) errors.weekly = i18n.t('mediaSchedules.validation.weeklyInvalid');
   }
-  if (draft.targetScope === 'vehicles' && !draft.vehicleIds.length) errors.vehicles = '請至少指定一台載具';
-  if (!draft.items.length) errors.items = '播放清單至少要有一個媒體';
-  else if (draft.items.length > PLAYLIST_MAX) errors.items = `播放清單最多 ${PLAYLIST_MAX} 個媒體`;
-  else if (draft.items.some((item) => item.missing || !item.available)) errors.items = '播放清單有無法播放的媒體，請移除後再儲存';
+  if (draft.targetScope === 'vehicles' && !draft.vehicleIds.length) errors.vehicles = i18n.t('mediaSchedules.validation.vehicleRequired');
+  if (!draft.items.length) errors.items = i18n.t('mediaSchedules.validation.playlistRequired');
+  else if (draft.items.length > PLAYLIST_MAX) errors.items = i18n.t('mediaSchedules.validation.playlistTooMany', { max: PLAYLIST_MAX });
+  else if (draft.items.some((item) => item.missing || !item.available)) errors.items = i18n.t('mediaSchedules.validation.playlistUnplayable');
   return errors;
 }
 
@@ -146,7 +172,8 @@ export function toInput(draft: Draft, version?: number): ScheduleInput {
 export function timeZoneLabel(tz: string, now: number) {
   try {
     const part = new Intl.DateTimeFormat('en-US', { timeZone: tz, timeZoneName: 'longOffset' }).formatToParts(new Date(now)).find((p) => p.type === 'timeZoneName')?.value;
-    return `${tz}（${(part ?? 'GMT').replace('GMT', 'UTC') || 'UTC'}）`;
+    const offset = (part ?? 'GMT').replace('GMT', 'UTC') || 'UTC';
+    return i18n.language.startsWith('en') ? `${tz} (${offset})` : `${tz}（${offset}）`;
   } catch {
     return tz;
   }

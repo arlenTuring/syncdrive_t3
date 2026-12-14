@@ -1,4 +1,38 @@
+import i18n from '../../i18n';
 import { apiBase, ApiError, getJson } from '../event-log-shared/api';
+import { ensureMediaVideoLocales } from '../media-content/api';
+
+ensureMediaVideoLocales();
+
+export function translateVideoBackendText(raw: string | null | undefined): string {
+  if (!raw) return '';
+  if (raw.startsWith('錄影暫停：')) {
+    return i18n.t('video.status.recordingPausedWithReason', { reason: translateVideoBackendText(raw.slice('錄影暫停：'.length)) });
+  }
+  const dupMatch = /^影像名稱「(.+)」已經有其他來源在用，請換一個名稱$/.exec(raw);
+  if (dupMatch) return i18n.t('video.backendReasons.duplicateSourceName', { name: dupMatch[1] });
+  const maxMatch = /^影像來源已達上限 (\d+) 個$/.exec(raw);
+  if (maxMatch) return i18n.t('video.backendReasons.maxSourcesReached', { max: maxMatch[1] });
+  switch (raw) {
+    case '空間不足': return i18n.t('video.backendReasons.insufficientSpace');
+    case '連不上來源': return i18n.t('video.backendReasons.cannotReachSource');
+    case '連不上來源，連上後開始錄影': return i18n.t('video.backendReasons.cannotReachSourceWaitRecord');
+    case '影像服務暫時無法連線': return i18n.t('video.backendReasons.mediaServiceUnavailable');
+    case '來源已停用': return i18n.t('video.backendReasons.sourceDisabled');
+    case '來源尚未設定連線': return i18n.t('video.backendReasons.noConnectionConfigured');
+    case '等待檢查': return i18n.t('video.backendReasons.waitingCheck');
+    case '此協定只在有人觀看或錄影時檢查連線': return i18n.t('video.backendReasons.onDemandCheckOnly');
+    case '沒有錄影（斷線、未要求錄影或空間不足）': return i18n.t('video.backendReasons.gapNoRecording');
+    case '快速模式依關鍵幀取範圍，實際起點可能比選擇的時間略早': return i18n.t('video.backendReasons.exportKeyframeNote');
+    case '只刪除完整落在區間內的片段；受保護與播放中的片段不刪；事件、軌跡、設定與日誌不受影響': return i18n.t('video.backendReasons.deletePreviewNote');
+    case '影像來源已被其他人修改，請重新整理': return i18n.t('video.backendReasons.sourceModifiedConflict');
+    case '變更來源的「儲存錄影」需要錄影管理權限': return i18n.t('video.backendReasons.recordingManageDenied');
+    case '請選擇開始時間': return i18n.t('video.backendReasons.selectStartTime');
+    case '請選擇結束時間': return i18n.t('video.backendReasons.selectEndTime');
+    case '結束時間不能早於開始時間': return i18n.t('video.backendReasons.endBeforeStart');
+    default: return raw;
+  }
+}
 
 /** 影像監控與歷史錄影 API（後端 /syncdrive-api/video）。帳密只寫不讀：回應只有 hasPassword 與遮蔽後網址。 */
 
@@ -145,8 +179,9 @@ async function send<T>(method: string, path: string, body?: unknown, signal?: Ab
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
-    const message = typeof data.message === 'string' ? data.message : Array.isArray(data.message) ? data.message.join('、') : data.message?.message;
-    const error = new ApiError(response.status === 403 ? message === 'Forbidden resource' || !message ? '權限不足' : message : message || `HTTP ${response.status}`, response.status);
+    const rawMsg = typeof data.message === 'string' ? data.message : Array.isArray(data.message) ? data.message.join(i18n.t('common.listSeparator')) : data.message?.message;
+    const translated = rawMsg ? translateVideoBackendText(rawMsg) : '';
+    const error = new ApiError(response.status === 403 ? (rawMsg === 'Forbidden resource' || !rawMsg ? i18n.t('video.forbidden') : translated) : translated || `HTTP ${response.status}`, response.status);
     (error as ApiError & { body?: unknown }).body = data;
     throw error;
   }
@@ -206,7 +241,7 @@ export function mediaUrl(path: string) {
 }
 
 export function formatBytes(bytes: number | null | undefined) {
-  if (bytes === null || bytes === undefined || !Number.isFinite(bytes)) return '未知';
+  if (bytes === null || bytes === undefined || !Number.isFinite(bytes)) return i18n.t('video.unknown');
   const units = ['B', 'KB', 'MB', 'GB', 'TB'];
   let value = bytes;
   let i = 0;

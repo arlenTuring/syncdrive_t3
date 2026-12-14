@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import VehicleEditor from '../index';
 import { fetchVehicleDefinitionReferences, type VehicleModelReference } from '../api/vehicleDefinitionsApi';
 import { fetchMapVehicleSettings, type MapVehicleSetting } from '../model/mapVehicleSettingsApi';
@@ -23,6 +24,7 @@ export function VehicleModelManagement({
   /** 從儀表板「前往圖資管理編輯」帶過來的目標 */
   focus?: { definitionKey?: string | null; mapId?: string | null; nonce: number } | null;
 }) {
+  const { t } = useTranslation();
   const [tab, setTab] = useState<Tab>(focus?.mapId ? 'maps' : 'models');
   const [settings, setSettings] = useState<{
     defaultSetting: MapVehicleSetting | null;
@@ -48,26 +50,34 @@ export function VehicleModelManagement({
       const maps = refs.filter((ref) => ref.kind === 'map').length;
       const dashboards = refs.filter((ref) => ref.kind === 'dashboard').length;
       if (!isDefault && refs.length === 0)
-        return <span className="text-caption-2 text-text-disabled">未被使用</span>;
+        return <span className="text-caption-2 text-text-disabled">{t('mapFenceExt.vehicleEditorExt.mgmt.unused')}</span>;
       return (
         <span className="flex flex-wrap gap-1.5 text-caption-2">
-          {isDefault ? <span className="rounded bg-surface-theme px-1.5 py-px text-text-theme">系統預設</span> : null}
-          {maps ? <span className="rounded bg-status-success-light px-1.5 py-px text-status-success">{maps} 張地圖</span> : null}
+          {isDefault ? (
+            <span className="rounded bg-surface-theme px-1.5 py-px text-text-theme">
+              {t('mapFenceExt.vehicleEditorExt.mgmt.systemDefault')}
+            </span>
+          ) : null}
+          {maps ? (
+            <span className="rounded bg-status-success-light px-1.5 py-px text-status-success">
+              {t('mapFenceExt.vehicleEditorExt.mgmt.mapCount', { count: maps })}
+            </span>
+          ) : null}
           {dashboards ? (
             <span
               className="rounded bg-status-warning-light px-1.5 py-px text-status-warning"
               title={refs
                 .filter((ref): ref is Extract<VehicleModelReference, { kind: 'dashboard' }> => ref.kind === 'dashboard')
-                .map((ref) => `${ref.planeName}${ref.label ? `／${ref.label}` : ''}`)
+                .map((ref) => `${ref.planeName}${ref.label ? `/${ref.label}` : ''}`)
                 .join('\n')}
             >
-              {dashboards} 個儀表板元件
+              {t('mapFenceExt.vehicleEditorExt.mgmt.dashboardCount', { count: dashboards })}
             </span>
           ) : null}
         </span>
       );
     },
-    [references, settings],
+    [references, settings, t],
   );
 
   const tabButton = (value: Tab, label: string) => (
@@ -87,9 +97,9 @@ export function VehicleModelManagement({
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex shrink-0 items-center gap-1 border-b border-border-quaternary bg-surface-sub-background px-4 py-2" role="tablist">
-        {tabButton('models', '模型')}
-        {tabButton('maps', '地圖使用設定')}
-        {tabButton('legacy', '舊資料匯入與遷移')}
+        {tabButton('models', t('mapFenceExt.vehicleEditorExt.mgmt.tabModels'))}
+        {tabButton('maps', t('mapFenceExt.vehicleEditorExt.mgmt.tabMaps'))}
+        {tabButton('legacy', t('mapFenceExt.vehicleEditorExt.mgmt.tabLegacy'))}
       </div>
       <div className="min-h-0 flex-1">
         {tab === 'models' ? (

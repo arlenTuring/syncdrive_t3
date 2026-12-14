@@ -26,9 +26,11 @@ import {
   type DateTimeRange,
 } from './DateTimeRangePicker';
 import {
-  EXECUTION_STATUS_OPTIONS,
+  EXECUTION_STATUS_VALUES,
+  executionLabelKey,
   EXECUTION_TAG_STYLE,
   executionDisplayKey,
+  translateRouteLabel,
   type ExecutionStatusKey,
   type ShiftTab,
 } from '../types';
@@ -60,7 +62,7 @@ export function ShiftRecordsListPage({
   onOpenDetail,
   embedded = false,
 }: ShiftRecordsListPageProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [tab, setTab] = useState<ShiftTab>('mainline');
   const [keywordDraft, setKeywordDraft] = useState('');
   const [keyword, setKeyword] = useState('');
@@ -152,7 +154,9 @@ export function ShiftRecordsListPage({
     }
   };
 
-  const canSearch = hasDateTimeRangeFilter(dateRange) || keywordDraft.trim().length > 0;
+  /** 起訖顛倒時提示並不能查詢（BUG-042：原本只顯示「尚無符合條件的班次紀錄」） */
+  const rangeInverted = Boolean(dateRange.start && dateRange.end && dateRange.start.getTime() > dateRange.end.getTime());
+  const canSearch = !rangeInverted && (hasDateTimeRangeFilter(dateRange) || keywordDraft.trim().length > 0);
 
   const applySearch = () => {
     setPage(1);
@@ -212,7 +216,7 @@ export function ShiftRecordsListPage({
       <div className="flex h-10 shrink-0 items-center">
         <Tabs
           idBase="shift-records"
-          label="班次類別"
+          label={t('shiftRecordsExt.tabsLabel')}
           value={tab}
           onChange={(key) => {
             setTab(key);
@@ -246,11 +250,11 @@ export function ShiftRecordsListPage({
           }}
           size="md" className="shrink-0"
         >
-          {EXECUTION_STATUS_OPTIONS.map((opt) => (
-            <option key={opt.value} value={opt.value}>
-              {opt.value === 'all'
+          {EXECUTION_STATUS_VALUES.map((val) => (
+            <option key={val} value={val}>
+              {val === 'all'
                 ? t('shiftRecords.selectExecutionStatus')
-                : t(`shiftRecords.executionStatus.${opt.value}`)}
+                : t(`shiftRecords.executionStatus.${val === 'cancelled' ? 'cancelledAll' : val}`)}
             </option>
           ))}
         </SiteSelect>
@@ -267,12 +271,15 @@ export function ShiftRecordsListPage({
             <option key={vehicle.id} value={vehicle.vehicleCode}>
               {vehicle.displayName === vehicle.vehicleCode
                 ? vehicle.vehicleCode
-                : `${vehicle.displayName}（${vehicle.vehicleCode}）`}
+                : `${vehicle.displayName} (${vehicle.vehicleCode})`}
             </option>
           ))}
         </SiteSelect>
         <div className="min-w-[240px] max-w-[400px] flex-1">
           <DateTimeRangePicker value={dateRange} onChange={setDateRange} />
+          {rangeInverted ? (
+            <p role="alert" className="mt-1 text-body-xs text-status-error-emphasis">{t('shiftRecords.rangeInverted')}</p>
+          ) : null}
         </div>
         <IconButton hierarchy="subordinate" variant="tonal" onPress={applySearch} disabled={!canSearch} title={t('common.search')} label={t('common.search')} icon={<Search />} />
         <Button hierarchy="subordinate" variant="outlined" onPress={resetFilters} title={t('common.resetFiltersTitle')} leadingIcon={<RotateCcw />}>{t('common.resetFilters')}</Button>
@@ -311,7 +318,7 @@ export function ShiftRecordsListPage({
             ) : items.length === 0 ? (
               <tr>
                 <td colSpan={8} className="py-16 text-center text-text-quaternary">
-                  {t('shiftRecords.empty')}
+                  {error ? t('common.listUnavailable') : t('shiftRecords.empty')}
                 </td>
               </tr>
             ) : (
@@ -327,11 +334,11 @@ export function ShiftRecordsListPage({
                   <td className="py-3 pr-4 font-medium text-text-primary">{row.trip_code}</td>
                   <td className="py-3 pr-4">
                     <StatusTag
-                      label={t(`shiftRecords.executionStatus.${executionDisplayKey(row)}`)}
+                      label={t(`shiftRecords.executionStatus.${executionLabelKey(row)}`)}
                       style={EXECUTION_TAG_STYLE[executionDisplayKey(row)]}
                     />
                   </td>
-                  <td className="py-3 pr-4 text-text-secondary">{row.route_label}</td>
+                  <td className="py-3 pr-4 text-text-secondary">{translateRouteLabel(row.route_label, t, i18n.language)}</td>
                   <td className="py-3 pr-4 text-text-secondary">{row.vehicle_code}</td>
                   <td className="py-3 pr-4 font-mono text-text-tertiary"><DateTimeCell value={row.depart_time} /></td>
                   <td className="py-3 pr-4 font-mono text-text-tertiary"><DateTimeCell value={row.end_time} /></td>

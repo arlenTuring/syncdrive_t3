@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { MaintenanceDistributionWidget as MaintenanceDistributionType } from '../types';
 import { presetIconUrl } from '../constants/iconLibrary';
 import { useWidgetData } from './useWidgetData';
@@ -10,17 +11,7 @@ import {
   widgetHasDataBinding,
 } from '../utils/widgetEditPreview';
 import { FONT_FAMILY_PRIMARY } from '../../../styles/tokens';
-
-/**
- * 整備分佈
- * ========
- *
- * 類別、格位、哪一格有車全部來自後端 <code>/syncdrive-api/facility/maintenance-distribution</code>：
- * 類別＝部署中班表啟用的整備區塊（名稱照班表設定），格位＝整備任務各區塊用的設施格，
- * 有車＝車輛即時位置落在那一格、且車正在做的是這一類整備。元件不寫死任何代號。
- *
- * 使用中的格位是「突起」的：亮底、白字、上緣高光加下方陰影；空格是凹下去的暗格。
- */
+import { translateDashboardText } from '../utils/translateDashboardDisplay';
 
 type SlotView = { code: string; occupied: boolean; vehicleCode: string | null };
 type CategoryView = { key: string; label: string; occupiedCount: number; slots: SlotView[] };
@@ -43,11 +34,10 @@ const MAINTENANCE_SECTION_ICONS: Record<string, string> = {
   maneuver: presetIconUrl('facility/park.png'),
 };
 
-/** 編輯模式沒有資料：顯示空的分佈（原本是一組寫死的格位與佔用示範，已移除） */
 const EMPTY_MAINTENANCE_DISTRIBUTION: DistributionView = {
   activeCategories: 0,
   totalCategories: 0,
-  message: '無資料',
+  message: null,
   categories: [],
 };
 
@@ -71,17 +61,12 @@ function parseDistribution(row: Record<string, unknown> | undefined): Distributi
   };
 }
 
-/** 半寬卡片放得下的格位數；超過就整列（待命常常列了十來格） */
 const SLOTS_PER_HALF_CARD = 6;
 
-/**
- * 每張卡佔幾欄、總共幾列。格位多的卡佔滿一整列；最後一列只剩一張卡時也拉滿，
- * 不留半張空白。
- */
 function layoutCategories(slotCounts: number[], columns: number): { spans: number[]; rows: number } {
   const spans = slotCounts.map((count) => (columns > 1 && count > SLOTS_PER_HALF_CARD ? columns : 1));
   let rows = 0;
-  let used = columns; // 目前這一列已用掉幾欄（起始視為已滿，第一張卡會開新列）
+  let used = columns;
   const rowStart: number[] = [];
   spans.forEach((span, index) => {
     if (used + span > columns) {
@@ -91,7 +76,6 @@ function layoutCategories(slotCounts: number[], columns: number): { spans: numbe
     }
     used += span;
   });
-  // 每一列的最後一張卡補滿剩下的欄
   rowStart.forEach((start, rowIndex) => {
     const end = rowIndex + 1 < rowStart.length ? rowStart[rowIndex + 1]! : spans.length;
     const usedInRow = spans.slice(start, end).reduce((sum, span) => sum + span, 0);
@@ -103,7 +87,7 @@ function layoutCategories(slotCounts: number[], columns: number): { spans: numbe
 function Slot({ slot, fontSize }: { slot: SlotView; fontSize: number }) {
   return (
     <div
-      title={slot.occupied && slot.vehicleCode ? `${slot.code}：${slot.vehicleCode}` : slot.code}
+      title={slot.occupied && slot.vehicleCode ? `${slot.code}: ${slot.vehicleCode}` : slot.code}
       style={{
         flex: '1 1 0',
         minWidth: 0,
@@ -120,14 +104,12 @@ function Slot({ slot, fontSize }: { slot: SlotView; fontSize: number }) {
         transition: 'background 0.25s ease, color 0.25s ease, box-shadow 0.25s ease',
         ...(slot.occupied
           ? {
-              // 突起：亮底白字、上緣高光、下方投影
               background: 'linear-gradient(180deg, #52525C 0%, #52525C 100%)',
               color: '#FFFFFF',
               border: '1px solid rgba(255,255,255,0.14)',
               boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.18), 0 2px 4px rgba(0,0,0,0.45)',
             }
           : {
-              // 空格：凹下去的暗格
               background: 'rgba(24,24,27,0.55)',
               color: '#9F9FA9',
               border: '1px solid rgba(255, 255, 255, 0.1)',
@@ -141,7 +123,9 @@ function Slot({ slot, fontSize }: { slot: SlotView; fontSize: number }) {
 }
 
 export function MaintenanceDistributionWidgetView({ widget }: { widget: MaintenanceDistributionType }) {
+  const { t, i18n } = useTranslation();
   const isEditMode = useIsEditMode();
+  const tr = (s: string) => (!isEditMode ? translateDashboardText(s, i18n.language) : s);
   const hasBinding = widgetHasDataBinding(widget);
   const { data, loading, error } = useWidgetData({
     dataUrl: widget.dataUrl,
@@ -165,6 +149,18 @@ export function MaintenanceDistributionWidgetView({ widget }: { widget: Maintena
   const icons = { ...MAINTENANCE_SECTION_ICONS, ...widget.sectionIconImages };
   const categories = view?.categories ?? [];
   const { spans, rows } = layoutCategories(categories.map((category) => category.slots.length), columns);
+  const defaultTitle = t('dashboard.palette.widgets.maintenanceDistribution.label');
+  const displayTitle = widget.title ? tr(widget.title) : defaultTitle;
+
+  const emptyMessage = error
+    ? t('dashboardExt.widgetChrome.loadFailed', { defaultValue: '資料載入失敗' })
+    : loading
+      ? t('dashboardExt.widgetChrome.loading', { defaultValue: '載入中…' })
+      : isEditPreview
+        ? t('dashboardExt.widgetChrome.noData', { defaultValue: '無資料' })
+        : view?.message
+          ? translateDashboardText(view.message, i18n.language)
+          : t('dashboardExt.widgetChrome.waitingMaintData', { defaultValue: '等待整備資料…' });
 
   return (
     <WidgetEditPreviewOutline
@@ -188,7 +184,7 @@ export function MaintenanceDistributionWidgetView({ widget }: { widget: Maintena
             {widget.titleIconImage ? (
               <img src={widget.titleIconImage} alt="" style={{ width: titleFs + 4, height: titleFs + 4, objectFit: 'contain' }} />
             ) : null}
-            <span>{widget.title || '整備分佈'}</span>
+            <span>{displayTitle}</span>
           </div>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 4, color: '#D1D5DC' }}>
             <span style={{ fontSize: headerFs, fontWeight: 700, color: '#FFFFFF' }}>{view?.activeCategories ?? 0}</span>
@@ -198,7 +194,7 @@ export function MaintenanceDistributionWidgetView({ widget }: { widget: Maintena
 
         {categories.length === 0 ? (
           <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14, color: 'rgba(255,255,255,0.35)' }}>
-            {error ? '資料載入失敗' : loading ? '載入中…' : view?.message || '等待整備資料…'}
+            {emptyMessage}
           </div>
         ) : (
           <div
@@ -232,7 +228,7 @@ export function MaintenanceDistributionWidgetView({ widget }: { widget: Maintena
                     {icons[category.key] ? (
                       <img src={icons[category.key]} alt="" style={{ width: cardTitleFs + 2, height: cardTitleFs + 2, objectFit: 'contain', flexShrink: 0 }} />
                     ) : null}
-                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{category.label}</span>
+                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{tr(category.label)}</span>
                   </div>
                   <span style={{ fontSize: cardTitleFs, fontWeight: 700, color: '#D1D5DC' }}>{category.occupiedCount}</span>
                 </div>
@@ -241,7 +237,7 @@ export function MaintenanceDistributionWidgetView({ widget }: { widget: Maintena
                     ? category.slots.map((slot) => <Slot key={slot.code} slot={slot} fontSize={slotFs} />)
                     : (
                       <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.3)', alignSelf: 'center' }}>
-                        地圖上沒有這一類的格位
+                        {t('dashboardExt.widgetChrome.noSlotsOnMap', { defaultValue: '地圖上沒有這一類的格位' })}
                       </div>
                     )}
                 </div>

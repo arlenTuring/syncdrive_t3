@@ -250,8 +250,8 @@ export function MaintenanceTaskPreviewContent({
           <section key={key} className="space-y-4 rounded-xl bg-surface-secondary px-5 py-5">
             <h3 className="text-body-m-bold text-text-primary">{stepLabels[step]}</h3>
             {sectionExtras?.[key]}
-            <WizardBulletCard title="條件設定" items={lines[key].conditions} />
-            <WizardBulletCard title="營運設施" items={lines[key].facilities} />
+            <WizardBulletCard title={t('wizardsExt.maintenanceTasks.conditionsHeading')} items={lines[key].conditions} />
+            <WizardBulletCard title={t('wizardsExt.maintenanceTasks.facilitiesHeading')} items={lines[key].facilities} />
           </section>
         ))}
       </div>

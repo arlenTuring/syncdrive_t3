@@ -270,6 +270,25 @@ export function planDigestOf(planned: PlannedDispatch[]): string {
   return contentDigest(planned.filter((item) => !item.stationHold).map(planIdentityOf));
 }
 
+/**
+ * 計畫版本：班表展開的內容，不含車輛輪替。
+ *
+ * 輪替只換「哪一台車做這一列」、加調車、取消被接手的任務，不是另一份計畫；但 {@link planDigestOf}
+ * 含車號與調車，輪替一生效摘要就變，之後的訂單都不算進班次中心（2026-12-13 20:39 起 120 班、
+ * 12-14 整天）。版本要用<strong>套用輪替調車與取消之前</strong>的計畫算，而且不看車號。
+ */
+export function planVersionOf(planned: PlannedDispatch[]): string {
+  return contentDigest(
+    planned
+      .filter((item) => !item.stationHold)
+      .map((item) => {
+        const identity: Partial<ReturnType<typeof planIdentityOf>> = planIdentityOf(item);
+        delete identity.vehicleCode;
+        return identity;
+      }),
+  );
+}
+
 function planIdentityOf(item: PlannedDispatch) {
   const dayStart = new Date(item.departAt);
   dayStart.setHours(0, 0, 0, 0);

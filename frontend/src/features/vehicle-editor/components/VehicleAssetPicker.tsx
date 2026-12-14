@@ -1,5 +1,6 @@
 import { fieldClass, cn } from '../../../components/ui';
 import { ImageIcon } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import {
   resolveVehicleAssetUrl,
   vehicleAssetsForCategory,
@@ -52,6 +53,7 @@ export function VehicleAssetPicker({
   onSelect: (file: string, asset?: VehiclePresetAsset) => void;
   compact?: boolean;
 }) {
+  const { t } = useTranslation();
   const assets = vehicleAssetsForCategory(category);
   if (assets.length === 0) return null;
 
@@ -59,7 +61,7 @@ export function VehicleAssetPicker({
     <div className={`rounded-lg border border-border-quaternary bg-surface-primary ${compact ? 'p-2' : 'p-2.5'}`}>
       <div className="mb-2 flex items-center gap-1 text-caption-2 text-text-quaternary">
         <ImageIcon size={11} />
-        <span>圖庫（public/vehicle-editor/{category}/）</span>
+        <span>{t('mapFenceExt.vehicleEditorExt.assetLibraryHeading', { category })}</span>
       </div>
       <div className="flex flex-wrap gap-2">
         {assets.map((asset) => (
@@ -76,7 +78,7 @@ export function VehicleAssetPicker({
           value={value}
           onChange={(e) => onSelect(e.target.value)}
           className={cn(fieldClass({ size: 'sm', fullWidth: true }), 'mt-2 font-mono')}
-          placeholder="或輸入檔名路徑"
+          placeholder={t('mapFenceExt.vehicleEditorExt.assetPathPlaceholder')}
         />
       )}
     </div>

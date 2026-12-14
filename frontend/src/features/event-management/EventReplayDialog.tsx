@@ -1,5 +1,8 @@
 import { Film } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import '../../components/ensureAuthLogsI18n';
+import { isEnglishLocale } from '../access-control/translateAccessDisplay';
 import { Dialog, ErrorLine, GhostButton } from '../media-groups/dialogs';
 import { formatDateTime } from '../event-log-shared/time';
 import { resolveRange } from '../vehicle-run-history/api';
@@ -10,6 +13,7 @@ import { SegmentFollower } from '../video/SegmentFollower';
 import { openVideoHistory } from '../video/history-link';
 import { fetchPlayback, type Playback } from './api';
 import { Button } from '../../components/ui';
+import { translateEventError, translateEventTypeName } from './translateEventDisplay';
 
 /**
  * 事件回放：固定該事件與該載具，事件前 30 秒到後 30 秒。
@@ -19,6 +23,7 @@ import { Button } from '../../components/ui';
  * 影像來源以「當時」綁定這台車的來源版本為準，不用現在的標籤位置推定。
  */
 export function EventReplayDialog({ id, onClose, onOpenHistory }: { id: string; onClose: () => void; onOpenHistory?: () => void }) {
+  const { t, i18n } = useTranslation();
   const [playback, setPlayback] = useState<Playback | null>(null);
   const [resolved, setResolved] = useState<Resolved | null>(null);
   const [error, setError] = useState('');
@@ -62,6 +67,7 @@ export function EventReplayDialog({ id, onClose, onOpenHistory }: { id: string; 
   }, [id]);
 
   const tz = playback?.timeZone ?? 'Asia/Taipei';
+  const dot = isEnglishLocale(i18n.language) ? ' · ' : '・';
   const openHistory = () => {
     if (!playback) return;
     openVideoHistory({ from: playback.window.from, to: playback.window.to, vehicleCode: playback.event.vehicleCode, sourceIds: manifests?.map((m) => m.sourceId), at: playback.window.from, eventId: playback.event.id });
@@ -69,25 +75,34 @@ export function EventReplayDialog({ id, onClose, onOpenHistory }: { id: string; 
     onClose();
   };
   return (
-    <Dialog title="事件回放" width="max-w-[min(96vw,1600px)]" onClose={onClose} footer={<GhostButton onClick={onClose}>關閉</GhostButton>}>
+    <Dialog title={t('eventLog.replay.title')} width="max-w-[min(96vw,1600px)]" onClose={onClose} footer={<GhostButton onClick={onClose}>{t('eventLog.shared.close')}</GhostButton>}>
       {playback ? (
         <p className="mb-3 text-body-s text-text-secondary">
-          {playback.event.eventLabel}・{playback.vehicle?.displayName ?? playback.event.vehicleCode ?? '非載具事件'}・事件時間 {formatDateTime(playback.event.occurredAt, tz)}
+          {translateEventTypeName(playback.event.eventLabel, playback.event.eventCode, i18n.language)}
+          {dot}
+          {playback.vehicle?.displayName ?? playback.event.vehicleCode ?? t('eventLog.replay.nonVehicleEvent')}
+          {dot}
+          {t('eventLog.replay.eventTimePrefix', { time: formatDateTime(playback.event.occurredAt, tz) })}
           <span className="ml-2 text-text-quaternary">
-            回放 {formatDateTime(playback.window.from, tz)} 至 {formatDateTime(playback.window.to, tz)}（前 {playback.window.beforeMs / 1000} 秒、後 {playback.window.afterMs / 1000} 秒）
+            {t('eventLog.replay.windowSummary', {
+              from: formatDateTime(playback.window.from, tz),
+              to: formatDateTime(playback.window.to, tz),
+              before: playback.window.beforeMs / 1000,
+              after: playback.window.afterMs / 1000,
+            })}
           </span>
-          {playback.event.occurredAtValid === false ? <span className="ml-2 text-status-warning">事件來源沒有提供時間，時間窗以接收時間為準</span> : null}
+          {playback.event.occurredAtValid === false ? <span className="ml-2 text-status-warning">{t('eventLog.replay.receivedTimeFallback')}</span> : null}
         </p>
       ) : null}
-      {error ? <ErrorLine text={`回放載入失敗：${error}`} /> : null}
+      {error ? <ErrorLine text={t('eventLog.replay.loadFailed', { error: translateEventError(error, i18n.language) })} /> : null}
       <div className="grid h-[70vh] min-h-0 gap-3 lg:grid-cols-[minmax(0,1.6fr)_minmax(320px,1fr)]">
         <section className="relative flex min-h-0 flex-col overflow-hidden rounded-xl border border-border-quaternary bg-surface-sub-background">
           {!playback ? (
-            <p className="m-auto text-text-quaternary">載入中…</p>
+            <p className="m-auto text-text-quaternary">{t('eventLog.shared.loading')}</p>
           ) : !playback.vehicle ? (
-            <p className="m-auto text-text-tertiary">此事件沒有對應的載具，沒有載具軌跡可回放</p>
+            <p className="m-auto text-text-tertiary">{t('eventLog.replay.noVehicleTrajectory')}</p>
           ) : !playback.permissions.trajectory ? (
-            <p className="m-auto text-text-tertiary">權限不足：需要「運行管理紀錄」檢視權限才能看軌跡</p>
+            <p className="m-auto text-text-tertiary">{t('eventLog.replay.noTrajectoryPermission')}</p>
           ) : (
             <ReplayStage key={resolved?.id ?? 'pending'} resolved={resolved} panelSlot={panelSlot} onClock={onClock} />
           )}
@@ -95,22 +110,22 @@ export function EventReplayDialog({ id, onClose, onOpenHistory }: { id: string; 
         <aside className="flex min-h-0 flex-col gap-3">
           <section className="rounded-xl border border-border-quaternary bg-surface-primary p-3">
             <div className="mb-2 flex items-center gap-2">
-              <h3 className="text-body-m-bold">事件影像</h3>
-              {drift !== null ? <span className="text-body-xs text-text-quaternary">與軌跡誤差 {drift} ms</span> : null}
+              <h3 className="text-body-m-bold">{t('eventLog.replay.eventVideo')}</h3>
+              {drift !== null ? <span className="text-body-xs text-text-quaternary">{t('eventLog.replay.driftLabel', { drift })}</span> : null}
               {playback?.permissions.video && playback.event.vehicleCode ? (
-                <Button variant="text" className="ml-auto" onPress={openHistory} leadingIcon={<Film />}>前往歷史影像紀錄（帶入條件）</Button>
+                <Button variant="text" className="ml-auto" onPress={openHistory} leadingIcon={<Film />}>{t('eventLog.replay.openVideoHistory')}</Button>
               ) : null}
             </div>
             {!playback ? null : !playback.permissions.video ? (
-              <p className="text-body-s text-text-tertiary">權限不足：需要「影像監控管理」檢視權限</p>
+              <p className="text-body-s text-text-tertiary">{t('eventLog.replay.noVideoPermission')}</p>
             ) : !playback.event.vehicleCode ? (
-              <p className="text-body-s text-text-tertiary">非載具事件，沒有對應的車載影像</p>
+              <p className="text-body-s text-text-tertiary">{t('eventLog.replay.nonVehicleNoVideo')}</p>
             ) : videoError ? (
-              <p className="text-body-s text-status-error-emphasis">影像查詢失敗：{videoError}</p>
+              <p className="text-body-s text-status-error-emphasis">{t('eventLog.replay.videoQueryFailed', { error: translateEventError(videoError, i18n.language) })}</p>
             ) : manifests === null ? (
-              <p className="text-body-s text-text-quaternary">查詢影像中…</p>
+              <p className="text-body-s text-text-quaternary">{t('eventLog.replay.queryingVideo')}</p>
             ) : !manifests.length ? (
-              <p className="text-body-s text-text-tertiary">這段時間沒有綁定 {playback.event.vehicleCode} 的影像來源；軌跡回放不受影響</p>
+              <p className="text-body-s text-text-tertiary">{t('eventLog.replay.noBoundVideoSource', { code: playback.event.vehicleCode })}</p>
             ) : (
               <div className="space-y-2">
                 {manifests.map((m, i) => (
@@ -124,7 +139,7 @@ export function EventReplayDialog({ id, onClose, onOpenHistory }: { id: string; 
               </div>
             )}
           </section>
-          <div ref={setPanelSlot} className="min-h-0 flex-1 overflow-auto rounded-xl border border-border-quaternary bg-surface-primary" aria-label="車輛資料" />
+          <div ref={setPanelSlot} className="min-h-0 flex-1 overflow-auto rounded-xl border border-border-quaternary bg-surface-primary" aria-label={t('eventLog.replay.vehicleDataAria')} />
         </aside>
       </div>
     </Dialog>

@@ -1,5 +1,6 @@
 import { CheckCircle2, ClipboardCheck, XCircle } from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { fetchMaintenanceTaskDetail } from '../../maintenance-tasks/api/maintenanceTasksApi';
 import { fetchTimeTemplateDetail } from '../../time-templates/api/timeTemplatesApi';
 import { parseStoredTemplateBody } from '../../time-templates/types/editor';
@@ -33,17 +34,6 @@ function clockText(minute: number): string {
   return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 }
 
-function minutesText(seconds: number): string {
-  return `${Math.round((seconds / 60) * 10) / 10} 分`;
-}
-
-const STATUS_NOTE: Record<YardAllowanceRow['status'], string> = {
-  invalid: '正線可壓縮開頭不小於整備長度，整備可能被吃光',
-  clamped: '超過 1 小時改用一輪額度，實際讓出的時間會被限制',
-  short: '時間模板設定與整備任務不合，導致作業時間不足',
-  ok: '',
-};
-
 /** 第 3 步底部的檢查報告（依設計稿）：通過與否、各任務是否填好、需要注意的整備段 */
 function AllowanceReport({
   rows,
@@ -60,31 +50,44 @@ function AllowanceReport({
   extra?: ReactNode;
   extraOk?: boolean;
 }) {
+  const { t } = useTranslation();
+  const minutesText = (seconds: number) =>
+    t('wizardsExt.shiftWizard.allowance.minutesVal', { min: Math.round((seconds / 60) * 10) / 10 });
+  const statusNote = (status: YardAllowanceRow['status']): string => {
+    if (status === 'invalid') return t('wizardsExt.shiftWizard.allowance.statusInvalid');
+    if (status === 'clamped') return t('wizardsExt.shiftWizard.allowance.statusClamped');
+    if (status === 'short') return t('wizardsExt.shiftWizard.allowance.statusShort');
+    return '';
+  };
+
   const invalid = rows.filter((row) => row.status === 'invalid');
   const flagged = rows.filter((row) => row.status !== 'ok');
   const passed = invalid.length === 0 && !message && extraOk;
   return (
-    <section className="rounded-xl border-t-2 border-status-success bg-surface-secondary px-5 py-5" aria-label="檢查報告">
+    <section
+      className="rounded-xl border-t-2 border-status-success bg-surface-secondary px-5 py-5"
+      aria-label={t('wizardsExt.shiftWizard.allowance.reportTitle')}
+    >
       <h3 className="flex items-center gap-2 text-body-m-bold text-text-primary">
         <ClipboardCheck className="size-5 text-text-secondary" aria-hidden />
-        檢查報告
+        {t('wizardsExt.shiftWizard.allowance.reportTitle')}
       </h3>
       {message ? (
         <p className="mt-4 rounded-lg bg-status-warning-light px-4 py-2.5 text-body-s text-status-warning">{message}</p>
       ) : passed ? (
         <p className="mt-4 flex items-center gap-2 rounded-lg bg-status-success-light px-4 py-2.5 text-body-s text-status-success">
           <CheckCircle2 className="size-4 shrink-0" aria-hidden />
-          檢查通過！沒有整備會被正線開頭額度吃光
+          {t('wizardsExt.shiftWizard.allowance.passedBanner')}
         </p>
       ) : invalid.length === 0 ? (
         <p className="mt-4 flex items-center gap-2 rounded-lg bg-status-error-light px-4 py-2.5 text-body-s text-status-error-emphasis">
           <XCircle className="size-4 shrink-0" aria-hidden />
-          還有項目沒通過，請依下方說明補齊
+          {t('wizardsExt.shiftWizard.allowance.incompleteBanner')}
         </p>
       ) : (
         <p className="mt-4 flex items-center gap-2 rounded-lg bg-status-error-light px-4 py-2.5 text-body-s text-status-error-emphasis">
           <XCircle className="size-4 shrink-0" aria-hidden />
-          有 {invalid.length} 段整備會被正線開頭額度吃光，請調小可壓縮時間或回時間模板加長整備
+          {t('wizardsExt.shiftWizard.allowance.invalidCountBanner', { count: invalid.length })}
         </p>
       )}
       {extra ? <div className="mt-4">{extra}</div> : null}
@@ -93,7 +96,11 @@ function AllowanceReport({
           {sections.map((section) => (
             <li key={section.label} className={`border-l-2 pl-3 text-body-s ${section.filled ? 'border-status-success' : 'border-status-warning'}`}>
               <span className="text-text-primary">{section.label}</span>
-              <span className={`ml-2 ${section.filled ? 'text-text-secondary' : 'text-status-warning'}`}>{section.filled ? '已填入' : '未填入'}</span>
+              <span className={`ml-2 ${section.filled ? 'text-text-secondary' : 'text-status-warning'}`}>
+                {section.filled
+                  ? t('wizardsExt.shiftWizard.allowance.filled')
+                  : t('wizardsExt.shiftWizard.allowance.unfilled')}
+              </span>
             </li>
           ))}
         </ul>
@@ -103,23 +110,25 @@ function AllowanceReport({
           <table className="t3-table w-full min-w-[48rem] text-left text-body-s">
             <thead className="text-text-tertiary">
               <tr className="border-b border-border-quaternary">
-                <th className="px-3 py-2.5 font-normal">運用</th>
-                <th className="px-3 py-2.5 font-normal">項目</th>
-                <th className="px-3 py-2.5 font-normal">起算時間</th>
-                <th className="px-3 py-2.5 font-normal">目前作業時長</th>
-                <th className="px-3 py-2.5 font-normal">建議作業時長</th>
-                <th className="px-3 py-2.5 font-normal">說明</th>
+                <th className="px-3 py-2.5 font-normal">{t('wizardsExt.shiftWizard.allowance.colRow')}</th>
+                <th className="px-3 py-2.5 font-normal">{t('wizardsExt.shiftWizard.allowance.colItem')}</th>
+                <th className="px-3 py-2.5 font-normal">{t('wizardsExt.shiftWizard.allowance.colStart')}</th>
+                <th className="px-3 py-2.5 font-normal">{t('wizardsExt.shiftWizard.allowance.colCurrentDur')}</th>
+                <th className="px-3 py-2.5 font-normal">{t('wizardsExt.shiftWizard.allowance.colSuggestedDur')}</th>
+                <th className="px-3 py-2.5 font-normal">{t('wizardsExt.shiftWizard.allowance.colNote')}</th>
               </tr>
             </thead>
             <tbody>
               {flagged.map((row) => (
                 <tr key={`${row.section}-${row.taskId}`} className="border-b border-border-quaternary" title={row.message}>
-                  <td className="whitespace-nowrap px-3 py-3 text-text-primary">運用 {row.rowIndex}</td>
+                  <td className="whitespace-nowrap px-3 py-3 text-text-primary">
+                    {t('wizardsExt.shiftWizard.allowance.rowValue', { row: row.rowIndex })}
+                  </td>
                   <td className="px-3 py-3"><span className="rounded-md bg-zinc-700/70 px-2 py-0.5 text-text-primary">{row.label || row.sectionLabel}</span></td>
                   <td className="px-3 py-3 tabular-nums text-text-primary">{clockText(row.startMinute)}</td>
                   <td className="px-3 py-3 tabular-nums text-text-primary">{minutesText(row.durationSeconds)}</td>
                   <td className="px-3 py-3 tabular-nums text-status-warning">{row.suggestedSeconds != null ? minutesText(row.suggestedSeconds) : '—'}</td>
-                  <td className={`px-3 py-3 ${row.status === 'invalid' ? 'text-status-error-emphasis' : 'text-text-primary'}`}>{STATUS_NOTE[row.status]}</td>
+                  <td className={`px-3 py-3 ${row.status === 'invalid' ? 'text-status-error-emphasis' : 'text-text-primary'}`}>{statusNote(row.status)}</td>
                 </tr>
               ))}
             </tbody>
@@ -127,8 +136,8 @@ function AllowanceReport({
         </div>
       ) : null}
       <p className="mt-4 text-body-xs text-text-quaternary">
-        ※ 僅供參考，系統不自動修改模板。整備移動所佔用的時間，會在生成報告中逐筆列出
-        {lockedRotationSeconds == null ? '。超過 1 小時的整備，選好路線組合後會改用一輪額度重算' : ''}
+        {t('wizardsExt.shiftWizard.allowance.referenceFootnote')}
+        {lockedRotationSeconds == null ? t('wizardsExt.shiftWizard.allowance.over1hFootnoteSuffix') : ''}
       </p>
     </section>
   );
@@ -142,6 +151,7 @@ function AllowanceReport({
  * 只顯示、不改模板。
  */
 export function YardEntryAllowancePanel({ templateId, maintenance, lockedRotationSeconds, onBlockingCountChange, appearance = 'default', sections = [], extra, extraOk, skipAllowance = false }: Props) {
+  const { t } = useTranslation();
   // 載入結果連同它對應的 id 一起存：id 換了舊結果自動作廢，不必在 effect 裡同步清空
   const [templateLoad, setTemplateLoad] = useState<{ id: string; tasks: ReturnType<typeof parseStoredTemplateBody>['tasks'] } | null>(null);
   const [maintenanceLoad, setMaintenanceLoad] = useState<{ id: string; body: Record<string, unknown> } | null>(null);
@@ -206,44 +216,46 @@ export function YardEntryAllowancePanel({ templateId, maintenance, lockedRotatio
       return <AllowanceReport rows={[]} sections={sections} lockedRotationSeconds={lockedRotationSeconds} extra={extra} extraOk={extraOk} />;
     }
     const message = !templateId.trim()
-      ? '還沒選時間模板，無法對照整備長度（請先完成第 2 步）。'
+      ? t('wizardsExt.shiftWizard.allowance.needStep2Template')
       : loadError
-        ? `無法載入時間模板或整備任務來對照：${loadError}`
+        ? t('wizardsExt.shiftWizard.allowance.loadFailedCompare', { error: loadError })
         : undefined;
     return <AllowanceReport rows={rows} sections={sections} lockedRotationSeconds={lockedRotationSeconds} message={message} extra={extra} extraOk={extraOk} />;
   }
 
   if (!templateId.trim()) {
     return (
-      <p className="text-body-xs text-text-quaternary">還沒選時間模板，無法對照整備長度（請先完成第 2 步）。</p>
+      <p className="text-body-xs text-text-quaternary">{t('wizardsExt.shiftWizard.allowance.needStep2Template')}</p>
     );
   }
   if (loadError) {
-    return <p className="text-body-xs text-status-warning">無法載入時間模板或整備任務來對照：{loadError}</p>;
+    return <p className="text-body-xs text-status-warning">{t('wizardsExt.shiftWizard.allowance.loadFailedCompare', { error: loadError })}</p>;
   }
   if (rows.length === 0) return null;
 
   return (
     <div className="space-y-2 rounded-lg border border-border-quaternary bg-black-30 p-3 text-body-xs">
       <p className="text-text-tertiary">
-        對照時間模板上的整備長度
+        {t('wizardsExt.shiftWizard.allowance.compareHeading')}
         {lockedRotationSeconds == null
-          ? '（初估：路線組合還沒選，超過 1 小時的整備選好路線組合後會改用一輪額度重算）'
-          : `（已依路線組合一輪 ${Math.round(lockedRotationSeconds / 6) / 10} 分重算超過 1 小時的整備）`}
+          ? t('wizardsExt.shiftWizard.allowance.compareInitialSuffix')
+          : t('wizardsExt.shiftWizard.allowance.compareRecalcSuffix', {
+              min: Math.round(lockedRotationSeconds / 6) / 10,
+            })}
       </p>
       {invalid.length > 0 ? (
         <ul className="space-y-1 text-status-error-emphasis">
           {invalid.map((row) => <li key={`${row.section}-${row.taskId}`}>• {row.message}</li>)}
         </ul>
       ) : (
-        <p className="text-status-success">沒有整備會被正線開頭額度吃光。</p>
+        <p className="text-status-success">{t('wizardsExt.shiftWizard.allowance.noEatenOk')}</p>
       )}
       {notes.length > 0 ? (
         <ul className="space-y-1 text-status-warning">
           {notes.map((row) => <li key={`${row.section}-${row.taskId}-note`}>• {row.message}</li>)}
         </ul>
       ) : null}
-      <p className="text-text-quaternary">建議只供參考，不會自動修改時間模板。整備之間的移動會佔用多少，生成後在報告逐筆列出。</p>
+      <p className="text-text-quaternary">{t('wizardsExt.shiftWizard.allowance.inlineFootnote')}</p>
     </div>
   );
 }

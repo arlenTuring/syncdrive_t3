@@ -17,6 +17,7 @@ import { VariableProvider } from '../VariableContext';
 import { WidgetRenderer } from './WidgetRenderer';
 import { Edit3 } from 'lucide-react';
 import { FONT_FAMILY_PRIMARY } from '../../../styles/tokens';
+import { translateDashboardText } from '../utils/translateDashboardDisplay';
 
 const TAB_LIST_FONT_WIDGET_TYPES = new Set(['text', 'status-badge', 'alert-banner', 'clock', 'route-progress']);
 
@@ -122,6 +123,8 @@ function TabListCell({
   tabAlign,
   globalAlign,
   operatingNow,
+  isEditMode,
+  lang,
 }: {
   column: TabListColumn;
   row: Record<string, unknown>;
@@ -131,6 +134,8 @@ function TabListCell({
   tabAlign?: 'left' | 'center' | 'right';
   globalAlign?: 'left' | 'center' | 'right';
   operatingNow: number;
+  isEditMode: boolean;
+  lang: string;
 }) {
   const children = column.children ?? [];
   const colW = column.width > 0 ? column.width : '100%';
@@ -192,7 +197,9 @@ function TabListCell({
         >
           {children.length === 0 ? (
             <span style={{ fontSize: cellFs, color: cellColor, fontWeight: 500, textAlign: align, width: '100%' }}>
-              {displayValue !== undefined && displayValue !== null ? String(displayValue) : '—'}
+              {displayValue !== undefined && displayValue !== null
+                ? (!isEditMode ? translateDashboardText(String(displayValue), lang) : String(displayValue))
+                : '—'}
             </span>
           ) : (
             children.map((child: ChildWidget) => {
@@ -249,7 +256,7 @@ export function TabListWidgetView({
   onPatchWidget?: (patch: Partial<TabListWidget>) => void;
   onEditSessionStart?: () => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const isEditMode = useIsEditMode();
   const clock = useOperatingClock();
   const [clockTick, setClockTick] = useState(0);
@@ -452,7 +459,7 @@ export function TabListWidgetView({
                   outline: 'none',
                 }}
               >
-                {tab.label}
+                {!isEditMode ? translateDashboardText(tab.label, i18n.language) : tab.label}
               </button>
             );
           })}
@@ -461,7 +468,9 @@ export function TabListWidgetView({
         {/* 右側：目前班表 / 輔助資訊 */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, paddingRight: 4 }}>
           <span style={{ fontSize: fs - 1, color: '#6A7282', whiteSpace: 'nowrap' }}>
-            {widget.currentScheduleLabel ?? t('dashboard.tabListChrome.currentSchedule')}
+            {widget.currentScheduleLabel
+              ? (!isEditMode ? translateDashboardText(widget.currentScheduleLabel, i18n.language) : widget.currentScheduleLabel)
+              : t('dashboard.tabListChrome.currentSchedule')}
           </span>
           {currentScheduleName ? (
             <span
@@ -475,7 +484,7 @@ export function TabListWidgetView({
                 whiteSpace: 'nowrap',
               }}
             >
-              {currentScheduleName}
+              {!isEditMode ? translateDashboardText(currentScheduleName, i18n.language) : currentScheduleName}
             </span>
           ) : (
             <span
@@ -498,7 +507,9 @@ export function TabListWidgetView({
       {/* ── 表格區塊 ────────────────────────────────────────────────────── */}
       <div style={{ flex: 1, overflow: 'auto', position: 'relative' }}>
         {queryState.error ? (
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', color: '#FF6467', fontSize: fs }}>查詢失敗：{queryState.error}</div>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', color: '#FF6467', fontSize: fs }}>
+            {t('dashboardExt.widgetChrome.queryFailed', { error: queryState.error, defaultValue: `查詢失敗：${queryState.error}` })}
+          </div>
         ) : queryState.loading && rows.length === 0 ? (
           <div
             style={{
@@ -573,7 +584,7 @@ export function TabListWidgetView({
                           width: '100%',
                         }}
                       >
-                        <span>{col.name}</span>
+                        <span>{!isEditMode ? translateDashboardText(col.name, i18n.language) : col.name}</span>
                         {isEditMode && onEnterEditColumn && (
                           <button
                             type="button"
@@ -605,8 +616,8 @@ export function TabListWidgetView({
                         <button
                           type="button"
                           className="tab-list-column-resize"
-                          aria-label={`調整「${col.name}」欄寬`}
-                          title={`拖拉調整「${col.name}」欄寬；方向鍵微調，Shift 加速`}
+                          aria-label={t('dashboardExt.widgetChrome.resizeColAria', { name: col.name, defaultValue: `調整「${col.name}」欄寬` })}
+                          title={t('dashboardExt.widgetChrome.resizeColTitle', { name: col.name, defaultValue: `拖拉調整「${col.name}」欄寬；方向鍵微調，Shift 加速` })}
                           onPointerDown={event => beginColumnResize(event, col)}
                           onKeyDown={event => resizeColumnByKeyboard(event, col)}
                           style={{
@@ -650,6 +661,8 @@ export function TabListWidgetView({
                       tabAlign={activeTab?.align}
                       globalAlign={globalAlign}
                       operatingNow={operatingNow}
+                      isEditMode={isEditMode}
+                      lang={i18n.language}
                     />
                   ))}
                 </tr>

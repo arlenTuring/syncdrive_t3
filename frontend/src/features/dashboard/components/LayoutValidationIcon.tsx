@@ -1,17 +1,25 @@
 import { AlertTriangle } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import type { LayoutIssue } from '../utils/collision';
 
-const REASON_LABEL: Record<string, string> = {
+const REASON_DEFAULT_LABEL: Record<string, string> = {
   out_of_bounds: '超出範本邊界',
   widget_overlap: '與其他元件重疊',
   canvas_overlap: '畫布重疊',
   canvas_out_of_bounds: '畫布超出平面',
 };
 
-export function layoutIssueTitle(issue: LayoutIssue): string {
+export function layoutIssueTitle(
+  issue: LayoutIssue,
+  t?: (key: string, opts?: Record<string, unknown>) => string,
+): string {
   return [
     issue.refLabel,
-    ...issue.reasons.map(r => REASON_LABEL[r] ?? r),
+    ...issue.reasons.map(r =>
+      t
+        ? t(`dashboardExt.layoutIssues.${r}`, { defaultValue: REASON_DEFAULT_LABEL[r] ?? r })
+        : (REASON_DEFAULT_LABEL[r] ?? r),
+    ),
     issue.detail,
     issue.peerLabel ? `↔ ${issue.peerLabel}` : '',
   ].filter(Boolean).join('\n');
@@ -26,11 +34,12 @@ export function LayoutValidationIcon({
   size?: number;
   style?: React.CSSProperties;
 }) {
+  const { t } = useTranslation();
   if (!issue) return null;
 
   return (
     <span
-      title={layoutIssueTitle(issue)}
+      title={layoutIssueTitle(issue, t)}
       style={{
         position: 'absolute',
         top: 4,

@@ -74,9 +74,17 @@ export function HeaderIconButton({
 }
 
 /** 頂欄 40×40 圓形頭像按鈕（通知、使用者）；badge＝通知數 */
-export function HeaderAvatar({ label, icon, badge, onPress }: { label: string; icon: ReactNode; badge?: ReactNode; onPress?: () => void }) {
+export function HeaderAvatar({ label, icon, badge, onPress, expanded, controls }: {
+  label: string;
+  icon: ReactNode;
+  badge?: ReactNode;
+  onPress?: () => void;
+  /** 有下拉面板時給：面板開著為 true */
+  expanded?: boolean;
+  controls?: string;
+}) {
   return (
-    <button type="button" className="t3-header__avatar" aria-label={label} title={label} onClick={onPress}>
+    <button type="button" className="t3-header__avatar" aria-label={label} title={label} onClick={onPress} aria-expanded={expanded} aria-controls={controls}>
       {icon}
       {badge != null ? <span className="t3-header__badge">{badge}</span> : null}
     </button>

@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { LineChartEventLabelStyle, LineChartSeriesConfig, LineChartWidget } from '../types';
 import { TrendingUp } from 'lucide-react';
 import { useWidgetData } from './useWidgetData';
@@ -32,6 +33,7 @@ import {
 import { clockMinutes, useChartNow } from './useChartNow';
 import { chartNowToleranceMs, resolveChartNowAnchor } from './chartNowAnchor';
 import { FONT_FAMILY_PRIMARY } from '../../../styles/tokens';
+import { translateDashboardText } from '../utils/translateDashboardDisplay';
 
 const HEADER_H = 28;
 const FONT = FONT_FAMILY_PRIMARY;
@@ -83,12 +85,16 @@ function UnifiedLineChart({
   widget,
   width,
   height,
+  isEditMode,
 }: {
   data: Record<string, unknown>[];
   widget: LineChartWidget;
   width: number;
   height: number;
+  isEditMode: boolean;
 }) {
+  const { t, i18n } = useTranslation();
+  const tr = (s: string) => (!isEditMode ? translateDashboardText(s, i18n.language) : s);
   const seriesList = resolveLineChartSeries(widget);
   const yFields = seriesList.map(s => s.yField);
   const pad = resolveChartPadding(widget);
@@ -282,12 +288,12 @@ function UnifiedLineChart({
             fill="rgba(255,255,255,0.4)"
             fontSize={9}
           >
-            {widget.yAxis.label}
+            {tr(widget.yAxis.label)}
           </text>
         )}
         {widget.xAxis?.label && (
           <text x={cw / 2} y={ch + 28} textAnchor="middle" fill="rgba(255,255,255,0.4)" fontSize={9}>
-            {widget.xAxis.label}
+            {tr(widget.xAxis.label)}
           </text>
         )}
 
@@ -361,8 +367,12 @@ function UnifiedLineChart({
             data-chart-now-status={nowAnchor.status}
           >
             {nowAnchor.status === 'stale'
-              ? `資料時間 ${formatTimeMinutes(clockMinutes(nowAnchor.dataNowMs ?? nowMs), '24h', 'hm')}・落後 ${Math.round(nowAnchor.lagMs / 60_000)} 分`
-              : '資料時間與營運時鐘不一致'}
+              ? t('dashboardExt.widgetChrome.chartLagStale', {
+                  time: formatTimeMinutes(clockMinutes(nowAnchor.dataNowMs ?? nowMs), '24h', 'hm'),
+                  min: Math.round(nowAnchor.lagMs / 60_000),
+                  defaultValue: `資料時間 ${formatTimeMinutes(clockMinutes(nowAnchor.dataNowMs ?? nowMs), '24h', 'hm')}・落後 ${Math.round(nowAnchor.lagMs / 60_000)} 分`,
+                })
+              : t('dashboardExt.widgetChrome.chartClockMismatch', { defaultValue: '資料時間與營運時鐘不一致' })}
           </text>
         )}
         {nowEndpoint && xScale(nowEndpoint.x) >= 0 && xScale(nowEndpoint.x) <= cw && (
@@ -434,7 +444,7 @@ function UnifiedLineChart({
         {seriesList.map(series =>
           data.map((d, i) => {
             if (!shouldShowEventLabel(d, series) || !inView(i)) return null;
-            const label = eventLabelText(d, series);
+            const label = tr(eventLabelText(d, series));
             const cx = xPix(i);
             const yv = parseYDataValue(d[series.yField], scales.yUnit);
             if (yv === null) return null;
@@ -484,7 +494,7 @@ function UnifiedLineChart({
               fontSize={9}
               fontFamily={FONT_FAMILY_PRIMARY}
             >
-              {series.label ?? series.yField}
+              {tr(series.label ?? series.yField)}
             </text>
           </g>
         ))}
@@ -494,7 +504,9 @@ function UnifiedLineChart({
 }
 
 export function LineChartWidgetView({ widget }: { widget: LineChartWidget }) {
+  const { t, i18n } = useTranslation();
   const isEditMode = useIsEditMode();
+  const tr = (s: string) => (!isEditMode ? translateDashboardText(s, i18n.language) : s);
   const hasBinding = widgetHasDataBinding(widget);
   const { data, loading, error } = useWidgetData({
     dataSourceId: widget.dataSourceId,
@@ -505,7 +517,9 @@ export function LineChartWidgetView({ widget }: { widget: LineChartWidget }) {
     invalidateTags: widget.invalidateTags,
   });
   const hasSource = !!(widget.dataSourceId || widget.dataUrl);
-  const modeLabel = widget.viewportMode === 'data-centered' ? '資料為中心' : '定軸';
+  const modeLabel = widget.viewportMode === 'data-centered'
+    ? t('dashboardExt.widgetChrome.modeDataCentered', { defaultValue: '資料為中心' })
+    : t('dashboardExt.widgetChrome.modeFixedAxis', { defaultValue: '定軸' });
   // 已經有資料時，背景補查的「載入中」不佔標題列（不然每次輪詢圖都縮一下）
   const showHeader = !!(widget.title?.trim() || (loading && data.length === 0) || error || !hasSource);
   const plot = plotSizeFromWidget(widget, showHeader ? HEADER_H : 0);
@@ -542,13 +556,23 @@ export function LineChartWidgetView({ widget }: { widget: LineChartWidget }) {
         >
           <TrendingUp size={11} color="#00B8DB" />
           {widget.title?.trim() && (
-            <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.6)', fontFamily: FONT_FAMILY_PRIMARY }}>{widget.title}</span>
+            <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.6)', fontFamily: FONT_FAMILY_PRIMARY }}>{tr(widget.title)}</span>
           )}
           <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.25)', marginLeft: widget.title?.trim() ? 4 : 0 }}>{modeLabel}</span>
-          {loading && <span style={{ fontSize: 9, color: '#FD9A00', marginLeft: 'auto' }}>載入中…</span>}
-          {error && <span style={{ fontSize: 9, color: '#FB2C36', marginLeft: 'auto' }} title={error}>錯誤</span>}
+          {loading && (
+            <span style={{ fontSize: 9, color: '#FD9A00', marginLeft: 'auto' }}>
+              {t('dashboardExt.widgetChrome.loading', { defaultValue: '載入中…' })}
+            </span>
+          )}
+          {error && (
+            <span style={{ fontSize: 9, color: '#FB2C36', marginLeft: 'auto' }} title={error}>
+              {t('dashboardExt.widgetChrome.error', { defaultValue: '錯誤' })}
+            </span>
+          )}
           {!hasSource && (
-            <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.2)', marginLeft: 'auto' }}>未設定資料來源</span>
+            <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.2)', marginLeft: 'auto' }}>
+              {t('dashboardExt.widgetChrome.noDataSource', { defaultValue: '未設定資料來源' })}
+            </span>
           )}
         </div>
       )}
@@ -571,7 +595,7 @@ export function LineChartWidgetView({ widget }: { widget: LineChartWidget }) {
               height: '100%',
             }}
           >
-            <UnifiedLineChart data={data} widget={widget} width={plot.width} height={plot.height} />
+            <UnifiedLineChart data={data} widget={widget} width={plot.width} height={plot.height} isEditMode={isEditMode} />
           </div>
         ) : isEditPreview ? (
           <ChartEditSkeleton label={previewLabel} variant="line" />
@@ -589,7 +613,7 @@ export function LineChartWidgetView({ widget }: { widget: LineChartWidget }) {
             }}
           >
             <TrendingUp size={28} strokeWidth={1} />
-            <span style={{ fontSize: 10 }}>無資料</span>
+            <span style={{ fontSize: 10 }}>{t('dashboardExt.widgetChrome.noData', { defaultValue: '無資料' })}</span>
           </div>
         )}
       </div>

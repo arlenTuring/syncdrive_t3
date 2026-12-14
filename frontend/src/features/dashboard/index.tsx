@@ -63,13 +63,14 @@ import {
 import { Button, IconButton } from '../../components/ui';
 import { createWidget } from './types';
 import { systemAlert } from '../../lib/systemDialog';
+import { translateDashboardText } from './utils/translateDashboardDisplay';
 
 function cloneCanvasElement(el: CanvasElementProps): CanvasElementProps {
   return JSON.parse(JSON.stringify(el)) as CanvasElementProps;
 }
 
 export default function DashboardEditor({ onBackToHome }: { onBackToHome?: () => void }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const {
     planes, activePlane, setActivePlaneId,
     selectedElementId, selectedElement, selectedElementIds,
@@ -663,7 +664,6 @@ export default function DashboardEditor({ onBackToHome }: { onBackToHome?: () =>
           label: t('dashboard.editorChrome.editGenericTemplate', {
             group: editingTemplateGroup.label,
             template: editingTemplateDef?.name ?? '',
-            defaultValue: `${editingTemplateGroup.label} · ${editingTemplateDef?.name ?? ''}`,
           }),
         }
     : editingGroup
@@ -1030,7 +1030,6 @@ export default function DashboardEditor({ onBackToHome }: { onBackToHome?: () =>
       name: t('dashboard.editorChrome.editGenericTemplate', {
         group: editingTemplateGroup.label,
         template: editingTemplateDef?.name ?? '',
-        defaultValue: `編輯樣板：${editingTemplateGroup.label} · ${editingTemplateDef?.name ?? ''}`,
       }),
       width: editW,
       height: editH,
@@ -1071,7 +1070,8 @@ export default function DashboardEditor({ onBackToHome }: { onBackToHome?: () =>
     <div className="flex h-full min-h-0 w-full flex-col overflow-hidden bg-surface-sub-background text-text-primary">
 
       {/* ── 頂部工具列 ── */}
-      <header className="flex items-center gap-3 px-4 h-12 bg-surface-primary border-b border-border-quaternary shrink-0 z-20">
+      {/* 窄畫面時按鈕文字不折行，整列改成可橫向捲動（BUG-033） */}
+      <header className="flex items-center gap-3 px-4 h-12 bg-surface-primary border-b border-border-quaternary shrink-0 z-20 overflow-x-auto whitespace-nowrap [&>*]:shrink-0">
         
         {editingTabListCell && editingTabListCellInfo ? (
           <>
@@ -1105,7 +1105,6 @@ export default function DashboardEditor({ onBackToHome }: { onBackToHome?: () =>
             <span className="text-body-xs text-text-quaternary">
               {t('dashboard.editorChrome.editGenericGroup', {
                 group: editingTemplateGroup?.label ?? '',
-                defaultValue: `編輯樣板：${editingTemplateGroup?.label ?? ''}`,
               })}
             </span>
             {(editingTemplateGroup?.genericGroup?.templates?.length ?? 0) > 1 ? (
@@ -1113,7 +1112,7 @@ export default function DashboardEditor({ onBackToHome }: { onBackToHome?: () =>
                 value={editingTemplateId ?? ''}
                 onChange={e => switchEditingTemplate(e.target.value)}
                 size="sm"
-                title={t('dashboard.editorChrome.switchTemplateHint', { defaultValue: '切換要編輯的樣板' })}
+                title={t('dashboard.editorChrome.switchTemplateHint')}
               >
                 {(editingTemplateGroup?.genericGroup?.templates ?? []).map(tpl => (
                   <option key={tpl.id} value={tpl.id}>{tpl.name}</option>
@@ -1145,14 +1144,20 @@ export default function DashboardEditor({ onBackToHome }: { onBackToHome?: () =>
             </div>
 
             {/* 平面名稱編輯器 */}
-            <div className="flex items-center gap-3 px-3 py-1.5 rounded-lg bg-zinc-800/50 border border-border-quaternary focus-within:border-border-theme-light transition-all">
+            <div className="flex items-center gap-3 px-3 py-1.5 rounded-lg bg-surface-secondary border border-border-quaternary focus-within:border-border-theme-light transition-all">
               <Monitor size={14} className="text-text-quaternary" />
-              <input
-                value={activePlane?.name ?? ''}
-                onChange={(e) => activePlane && updatePlane(activePlane.id, { name: e.target.value })}
-                className="bg-transparent border-none outline-none text-body-s-bold text-text-primary w-[200px] placeholder:text-text-quaternary"
-                placeholder={t('dashboard.unnamedPlane')}
-              />
+              {isEditMode ? (
+                <input
+                  value={activePlane?.name ?? ''}
+                  onChange={(e) => activePlane && updatePlane(activePlane.id, { name: e.target.value })}
+                  className="bg-transparent border-none outline-none text-body-s-bold text-text-primary w-[200px] placeholder:text-text-quaternary"
+                  placeholder={t('dashboard.unnamedPlane')}
+                />
+              ) : (
+                <span className="truncate text-body-s-bold text-text-primary w-[200px]">
+                  {activePlane?.name ? translateDashboardText(activePlane.name, i18n.language) : t('dashboard.unnamedPlane')}
+                </span>
+              )}
             </div>
 
             <div className="flex-1" />
@@ -1457,7 +1462,14 @@ export default function DashboardEditor({ onBackToHome }: { onBackToHome?: () =>
               : null
           }
           onUpdatePlane={(patch) => activePlane && updatePlane(activePlane.id, patch)}
-          onDeletePlane={() => activePlane && deletePlane(activePlane.id)}
+          onDeletePlane={() => {
+            if (!activePlane) return;
+            // 刪掉正在編輯的平面後回到清單、離開編輯模式（BUG-009：原本直接落到正式總控大屏且停在編輯模式）
+            deletePlane(activePlane.id);
+            selectElement(null);
+            setIsEditMode(false);
+            setView('list');
+          }}
           onUpdateElement={(patch) => {
             recordPropertyHistory();
             if (editingGroup) {

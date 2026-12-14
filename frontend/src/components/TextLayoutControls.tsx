@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import './ensureAuthLogsI18n';
 import {
   ArrowDown,
   ArrowLeft,
@@ -10,7 +12,6 @@ import {
 } from 'lucide-react';
 import type { TextWrapMode } from '../lib/textLayout';
 import type { LabelPlacement } from '../features/map-editor/utils/facilityLabelStyle';
-import { LABEL_PLACEMENT_LABELS } from '../features/map-editor/utils/facilityLabelStyle';
 import { Button, IconButton, fieldClass, cn } from './ui';
 
 type Props = {
@@ -64,6 +65,14 @@ const PLACEMENT_ICONS: Record<LabelPlacement, ReactNode> = {
   center: <Crosshair size={15} strokeWidth={2} />,
 };
 
+const PLACEMENT_LABEL_KEY: Record<LabelPlacement, string> = {
+  above: 'datePicker.ui.placementAbove',
+  below: 'datePicker.ui.placementBelow',
+  left: 'datePicker.ui.placementLeft',
+  right: 'datePicker.ui.placementRight',
+  center: 'datePicker.ui.placementCenter',
+};
+
 export function TextLayoutControls({
   textWrap,
   onTextWrapChange,
@@ -76,15 +85,16 @@ export function TextLayoutControls({
   showPlacement = false,
   disabled = false,
 }: Props) {
+  const { t } = useTranslation();
   return (
     <div className="space-y-2">
       <div>
-        <p className="mb-1.5 text-caption-2 text-text-quaternary">文字排列</p>
+        <p className="mb-1.5 text-caption-2 text-text-quaternary">{t('datePicker.ui.textArrangement')}</p>
         <div className="flex gap-1">
           <LayoutButton
             active={textWrap === 'single'}
             disabled={disabled}
-            title="單行（拉平不換行）"
+            title={t('datePicker.ui.singleLineNoWrap')}
             onClick={() => onTextWrapChange('single')}
           >
             <ArrowRightToLine size={15} strokeWidth={2} />
@@ -92,7 +102,7 @@ export function TextLayoutControls({
           <LayoutButton
             active={textWrap === 'wrap'}
             disabled={disabled}
-            title="自動換行"
+            title={t('datePicker.ui.autoWrap')}
             onClick={() => onTextWrapChange('wrap')}
           >
             <WrapText size={15} strokeWidth={2} />
@@ -102,7 +112,7 @@ export function TextLayoutControls({
 
       <div className="grid grid-cols-2 gap-2">
         <div>
-          <label className="mb-1 block text-caption-2 text-text-quaternary">標籤寬度（px）</label>
+          <label className="mb-1 block text-caption-2 text-text-quaternary">{t('datePicker.ui.labelWidthPx')}</label>
           <div className="flex items-center gap-1">
             <input
               type="number"
@@ -111,7 +121,7 @@ export function TextLayoutControls({
               step={1}
               disabled={disabled}
               value={labelBoxWidthPx ?? ''}
-              placeholder="自動"
+              placeholder={t('datePicker.ui.auto')}
               onChange={(e) => {
                 const raw = e.target.value.trim();
                 if (!raw) {
@@ -123,11 +133,11 @@ export function TextLayoutControls({
               }}
               className={cn(fieldClass({ size: 'sm', fullWidth: true }), 'font-mono')}
             />
-            <Button hierarchy="subordinate" variant="outlined" className="shrink-0" disabled={disabled} onPress={() => onLabelBoxWidthChange(undefined)}>自動</Button>
+            <Button hierarchy="subordinate" variant="outlined" className="shrink-0" disabled={disabled} onPress={() => onLabelBoxWidthChange(undefined)}>{t('datePicker.ui.auto')}</Button>
           </div>
         </div>
         <div>
-          <label className="mb-1 block text-caption-2 text-text-quaternary">標籤高度（px）</label>
+          <label className="mb-1 block text-caption-2 text-text-quaternary">{t('datePicker.ui.labelHeightPx')}</label>
           <div className="flex items-center gap-1">
             <input
               type="number"
@@ -136,7 +146,7 @@ export function TextLayoutControls({
               step={1}
               disabled={disabled}
               value={labelBoxHeightPx ?? ''}
-              placeholder="自動"
+              placeholder={t('datePicker.ui.auto')}
               onChange={(e) => {
                 const raw = e.target.value.trim();
                 if (!raw) {
@@ -148,21 +158,21 @@ export function TextLayoutControls({
               }}
               className={cn(fieldClass({ size: 'sm', fullWidth: true }), 'font-mono')}
             />
-            <Button hierarchy="subordinate" variant="outlined" className="shrink-0" disabled={disabled} onPress={() => onLabelBoxHeightChange(undefined)}>自動</Button>
+            <Button hierarchy="subordinate" variant="outlined" className="shrink-0" disabled={disabled} onPress={() => onLabelBoxHeightChange(undefined)}>{t('datePicker.ui.auto')}</Button>
           </div>
         </div>
       </div>
 
       {showPlacement && onLabelPlacementChange ? (
         <div>
-          <p className="mb-1.5 text-caption-2 text-text-quaternary">名稱位置</p>
+          <p className="mb-1.5 text-caption-2 text-text-quaternary">{t('datePicker.ui.namePlacement')}</p>
           <div className="flex flex-wrap gap-1">
             {PLACEMENT_ORDER.map((placement) => (
               <LayoutButton
                 key={placement}
                 active={labelPlacement === placement}
                 disabled={disabled}
-                title={LABEL_PLACEMENT_LABELS[placement]}
+                title={t(PLACEMENT_LABEL_KEY[placement])}
                 onClick={() => onLabelPlacementChange(placement)}
               >
                 {PLACEMENT_ICONS[placement]}

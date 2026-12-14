@@ -28,6 +28,24 @@ export function withDerivedLocation(
   return copy;
 }
 
+/** 速度上限（m/s）：遠高於任何車型，只擋明顯錯誤的值 */
+const TELEMETRY_VELOCITY_MAX_MPS = 60;
+
+/** 車輛動態的數值範圍；有欄位但不合理就回原因（BUG-048） */
+export function telemetryRangeIssue(payload: Record<string, unknown>): string | null {
+  const battery = (payload.energy as Record<string, unknown> | undefined)?.battery_level;
+  if (battery !== undefined && battery !== null) {
+    const n = Number(battery);
+    if (!Number.isFinite(n) || n < 0 || n > 100) return `電量 ${String(battery).slice(0, 20)} 超出 0～100`;
+  }
+  const velocity = (payload.kinematics as Record<string, unknown> | undefined)?.velocity;
+  if (velocity !== undefined && velocity !== null) {
+    const n = Number(velocity);
+    if (!Number.isFinite(n) || Math.abs(n) > TELEMETRY_VELOCITY_MAX_MPS) return `速度 ${String(velocity).slice(0, 20)} m/s 不合理`;
+  }
+  return null;
+}
+
 @Controller()
 export class MqttController {
   private readonly logger = new Logger(MqttController.name);
@@ -75,6 +93,41 @@ export class MqttController {
     return vehicleCode;
   }
 
+  /** 丟棄原因的日誌節流：同一台車、同一種訊息、同一個原因，一分鐘最多寫一次（附這段時間丟了幾筆） */
+  private readonly dropLog = new Map<string, { at: number; suppressed: number }>();
+
+  /**
+   * 收到但不處理的訊息要留下可查的紀錄（BUG-048）。原本格式錯誤、未註冊車輛的訊息直接 return，
+   * 後端沒有任何日誌，車端與維運都不知道訊息被丟了。
+   */
+  logDropped(topic: string, vehicleCode: string | null, reason: string): void {
+    const stream = topic.split('/').slice(3).join('/') || topic;
+    const key = `${vehicleCode ?? '-'}|${stream}|${reason}`;
+    const now = Date.now();
+    const entry = this.dropLog.get(key);
+    if (entry && now - entry.at < 60_000) {
+      entry.suppressed += 1;
+      return;
+    }
+    const extra = entry?.suppressed ? `（前一分鐘另丟 ${entry.suppressed} 筆同樣的）` : '';
+    this.dropLog.set(key, { at: now, suppressed: 0 });
+    if (this.dropLog.size > 5000) this.dropLog.clear();
+    this.logger.warn(`[MQTT 丟棄] ${vehicleCode ?? '未知車輛'} ${stream}：${reason}${extra}`);
+  }
+
+  /** 每支車輛訊息的入口檢查：車輛代號、內容是不是 JSON 物件、車輛有沒有註冊 */
+  private async admit(topic: string, vehicleCode: string, data: unknown): Promise<boolean> {
+    if (!data || typeof data !== 'object' || Array.isArray(data)) {
+      this.logDropped(topic, vehicleCode, typeof data === 'string' ? '內容不是 JSON 物件' : '內容是空的或不是物件');
+      return false;
+    }
+    if (!(await this.acceptsVehicle(vehicleCode))) {
+      this.logDropped(topic, vehicleCode, '車輛未註冊、已停用或正在重置中');
+      return false;
+    }
+    return true;
+  }
+
   private async acceptsVehicle(vehicleCode: string): Promise<boolean> {
     return typeof this.mqttService.acceptsVehicleInput !== 'function'
       || this.mqttService.acceptsVehicleInput(vehicleCode);
@@ -85,10 +138,16 @@ export class MqttController {
     const topic = context.getTopic();
     const raw = this.rawCopy(data);
     const vehicleCode = this.vehicleCodeFromTopic(topic, data);
-    if (!vehicleCode || !data) return;
-    if (!(await this.acceptsVehicle(vehicleCode))) return;
+    if (!vehicleCode) return this.logDropped(topic, null, 'topic 沒有車輛代號');
+    if (!(await this.admit(topic, vehicleCode, data))) return;
 
     const receivedAt = Date.now();
+    const rangeIssue = telemetryRangeIssue(data);
+    if (rangeIssue) {
+      this.logDropped(topic, vehicleCode, rangeIssue);
+      this.historyRecorder.capture('telemetry', { vehicleCode, topic, payload: raw, receivedAt, derived: { rejected: 'out_of_range', reason: rangeIssue } });
+      return;
+    }
     if (!(await this.redisService.setTelemetry(vehicleCode, data))) {
       // 即時系統拒收（比已收到的舊或重複）：歷史照實保存並標示，回放不拿它覆蓋狀態
       this.historyRecorder.capture('telemetry', { vehicleCode, topic, payload: raw, receivedAt, derived: { rejected: 'stale_or_duplicate' } });
@@ -134,8 +193,8 @@ export class MqttController {
     const topic = context.getTopic();
     const raw = this.rawCopy(data);
     const vehicleCode = this.vehicleCodeFromTopic(topic, data);
-    if (!vehicleCode || !data) return;
-    if (!(await this.acceptsVehicle(vehicleCode))) return;
+    if (!vehicleCode) return this.logDropped(topic, null, 'topic 沒有車輛代號');
+    if (!(await this.admit(topic, vehicleCode, data))) return;
 
     const receivedAt = Date.now();
     const { degraded, previousHealth, accepted } = await this.redisService.setHealth(vehicleCode, data);
@@ -181,8 +240,8 @@ export class MqttController {
     const topic = context.getTopic();
     const raw = this.rawCopy(data);
     const vehicleCode = this.vehicleCodeFromTopic(topic, data);
-    if (!vehicleCode || !data) return;
-    if (!(await this.acceptsVehicle(vehicleCode))) return;
+    if (!vehicleCode) return this.logDropped(topic, null, 'topic 沒有車輛代號');
+    if (!(await this.admit(topic, vehicleCode, data))) return;
 
     const receivedAt = Date.now();
     if (!(await this.redisService.setOperationUpdate(vehicleCode, data))) {
@@ -209,8 +268,8 @@ export class MqttController {
     const topic = context.getTopic();
     const raw = this.rawCopy(data);
     const vehicleCode = this.vehicleCodeFromTopic(topic, data);
-    if (!vehicleCode || !data) return;
-    if (!(await this.acceptsVehicle(vehicleCode))) return;
+    if (!vehicleCode) return this.logDropped(topic, null, 'topic 沒有車輛代號');
+    if (!(await this.admit(topic, vehicleCode, data))) return;
     this.historyRecorder.capture('command_ack', { vehicleCode, topic, payload: raw });
 
     await this.mqttService.handleCommandAck(vehicleCode, data);
@@ -221,8 +280,8 @@ export class MqttController {
     const topic = context.getTopic();
     const raw = this.rawCopy(data);
     const vehicleCode = this.vehicleCodeFromTopic(topic, data);
-    if (!vehicleCode || !data) return;
-    if (!(await this.acceptsVehicle(vehicleCode))) return;
+    if (!vehicleCode) return this.logDropped(topic, null, 'topic 沒有車輛代號');
+    if (!(await this.admit(topic, vehicleCode, data))) return;
     this.historyRecorder.capture('event', { vehicleCode, topic, payload: raw });
 
     // 只在新事件持久化成功後推播（重送、格式錯誤、寫入失敗都不推），帶中心端事件 ID
@@ -265,8 +324,8 @@ export class MqttController {
     const topic = context.getTopic();
     const raw = this.rawCopy(data);
     const vehicleCode = this.vehicleCodeFromTopic(topic, data);
-    if (!vehicleCode || !data) return;
-    if (!(await this.acceptsVehicle(vehicleCode))) return;
+    if (!vehicleCode) return this.logDropped(topic, null, 'topic 沒有車輛代號');
+    if (!(await this.admit(topic, vehicleCode, data))) return;
     this.historyRecorder.capture('facility', { vehicleCode: null, topic, payload: raw });
     this.replayRecorder.capture('facility', null, topic, data);
     this.eventsGateway.broadcastMqttMessage(topic, data);

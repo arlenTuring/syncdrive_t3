@@ -1,4 +1,4 @@
-import { NestFactory, Reflector } from '@nestjs/core';
+import { HttpAdapterHost, NestFactory, Reflector } from '@nestjs/core';
 import { MicroserviceOptions, Transport } from '@nestjs/microservices';
 import { SwaggerModule } from '@nestjs/swagger';
 import { ValidationPipe, type LogLevel } from '@nestjs/common';
@@ -8,7 +8,9 @@ import { json, urlencoded } from 'express';
 import type { NextFunction, Request, Response } from 'express';
 import { AppModule } from './app.module';
 import { ExternalPortGuard } from './common/external-port.guard';
+import { installProcessGuard } from './common/process-guard';
 import { scheduleWhitepaperDevMiddleware } from './common/schedule-whitepaper.dev';
+import { ChineseErrorFilter, InvalidInputQueryFilter } from './common/zh-error';
 import {
   buildInternalDocument,
   buildPublicDocument,
@@ -62,6 +64,9 @@ async function bootstrap() {
   // 以免衝擊尚未加裝飾子的既有 DTO（如 demo 模擬端點）。需要嚴格白名單的安全端點
   // （如 command/execute）於 controller 層自行套用更嚴格的 ValidationPipe。
   app.useGlobalPipes(new ValidationPipe({ transform: true }));
+  // 錯誤訊息一律中文（BUG-054）
+  const httpAdapter = app.get(HttpAdapterHost).httpAdapter;
+  app.useGlobalFilters(new InvalidInputQueryFilter(httpAdapter), new ChineseErrorFilter(httpAdapter));
 
   // 對外 port 的路由圍籬：從那個 port 進來、卻不是對外端點的請求一律 404
   app.useGlobalGuards(new ExternalPortGuard(app.get(Reflector)));
@@ -159,4 +164,5 @@ function keepIdleConnectionsOpen(server: Server): void {
   server.headersTimeout = 66_000;
 }
 
+installProcessGuard();
 bootstrap();

@@ -10,6 +10,8 @@ export type TimeTemplateListItem = {
   usage_status_label: string;
   created_at: string;
   updated_at: string;
+  /** 版本比對用（updated_at 原始值），儲存時帶回 expected_revision（BUG-075） */
+  revision: string;
 };
 
 export function formatTemplateTimestamp(ms: string | number | null | undefined): string {
@@ -37,5 +39,6 @@ export function toTimeTemplateListItem(row: TimeTemplate): TimeTemplateListItem 
     usage_status_label: usageStatusLabel(row.usageStatus),
     created_at: formatTemplateTimestamp(row.createdAt),
     updated_at: formatTemplateTimestamp(row.updatedAt),
+    revision: String(row.updatedAt ?? ''),
   };
 }

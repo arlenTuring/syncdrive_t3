@@ -5,6 +5,7 @@ import { MaintenanceTaskModule } from '../maintenance-task/maintenance-task.modu
 import { MapModule } from '../map/map.module';
 import { OperationShiftModule } from '../operation-shift/operation-shift.module';
 import { DispatchModule } from '../dispatch/dispatch.module';
+import { RedisModule } from '../redis/redis.module';
 import { FacilityService } from './facility.service';
 import { FacilityController } from './facility.controller';
 import { MaintenanceDistributionController } from './maintenance-distribution.controller';
@@ -17,6 +18,7 @@ import { MaintenanceDistributionService } from './maintenance-distribution.servi
     MaintenanceTaskModule,
     MapModule,
     DispatchModule,
+    RedisModule,
   ],
   providers: [FacilityService, MaintenanceDistributionService],
   controllers: [FacilityController, MaintenanceDistributionController],

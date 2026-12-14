@@ -19,8 +19,24 @@ describe("degraded plan form validation", () => {
         ...emptyPlanDraft(),
         name: "自定義",
         speedMode: "custom",
-        customSpeed: "55",
+        customSpeed: "35",
       })?.speed_limit_kmh,
+    ).toBe(35);
+    // 上限 40 km/h（BUG-045）
+    expect(
+      planDraftPayload({
+        ...emptyPlanDraft(),
+        name: "超速",
+        speedMode: "custom",
+        customSpeed: "55",
+      }),
+    ).toBeNull();
+    // 上限改由全域參數的車輛最高設計車速決定（BUG-036）
+    expect(
+      planDraftPayload(
+        { ...emptyPlanDraft(), name: "設計車速 60", speedMode: "custom", customSpeed: "55" },
+        60,
+      )?.speed_limit_kmh,
     ).toBe(55);
     expect(planDraftPayload({ ...emptyPlanDraft(), name: "  " })).toBeNull();
     expect(

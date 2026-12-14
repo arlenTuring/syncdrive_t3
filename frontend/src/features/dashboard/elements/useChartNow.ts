@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useOperatingClock } from '../utils/operatingClock';
+import { wallClock } from '../../../lib/systemTime';
 
 export function clockMinutes(ms: number): number {
-  const date = new Date(ms);
+  const date = wallClock(ms);
   return date.getHours() * 60 + date.getMinutes() + date.getSeconds() / 60;
 }
 

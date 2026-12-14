@@ -19,19 +19,24 @@ import {
   type VirtualFence,
 } from './types';
 import {
-  clearSeedVirtualFenceLocalData,
   deleteVirtualFence,
   loadVirtualFences,
   upsertVirtualFence,
 } from './virtualFenceStore';
-import { systemConfirm } from '../../lib/systemDialog';
+import { systemAlert, systemConfirm } from '../../lib/systemDialog';
 import { Button, IconButton } from '../../components/ui';
+import { useAuth } from '../access-control/AuthContext';
 
 const SELECT =
   'h-9 rounded-lg border border-border-quaternary bg-surface-primary px-3 text-body-s text-text-primary outline-none focus:border-border-theme-light';
 
 export function VirtualFencePage() {
   const { t } = useTranslation();
+  // 沒有權限的動作不顯示（BUG-083）
+  const { can } = useAuth();
+  const canCreate = can('site.virtual-fence.create');
+  const canEdit = can('site.virtual-fence.edit');
+  const canDelete = can('site.virtual-fence.delete');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [mapId, setMapId] = useState('');
@@ -54,23 +59,35 @@ export function VirtualFencePage() {
   const [listCollapsed, setListCollapsed] = useState(true);
   const [mode, setMode] = useState<FencePageMode>({ kind: 'browse' });
   const [draft, setDraft] = useState<FenceDraft>(emptyFenceDraft);
+  const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
     setError(null);
-    clearSeedVirtualFenceLocalData();
+    setNotice(null);
     void loadActiveMapContext()
-      .then((result) => {
+      .then(async (result) => {
         if (cancelled) return;
         setMapId(result.mapId);
         setDisplayName(result.displayName);
         setAreas(result.areas);
         setPixelSize(result.pixelSize);
         setPixelOrigin(result.pixelOrigin);
-        // loadVirtualFences 會自動剔除 vf-seed-* 示範假資料並升版儲存
-        const loaded = loadVirtualFences(result.mapId, result.areas);
-        setFences(loaded);
+        // 圍籬以後端為準；這台電腦若有舊版存的圍籬，第一次開頁時上傳
+        let loaded;
+        try {
+          loaded = await loadVirtualFences(result.mapId, result.areas);
+        } catch (err) {
+          throw new Error(
+            `${t('virtualFence.fencesLoadFailed')}${err instanceof Error ? `：${err.message}` : ''}`,
+          );
+        }
+        if (cancelled) return;
+        setFences(loaded.fences);
+        if (loaded.uploaded > 0) setNotice(t('virtualFence.localUploaded', { count: loaded.uploaded }));
+        else if (loaded.pending > 0) setNotice(t('virtualFence.localPending', { count: loaded.pending }));
         /**
          * 進頁面時<strong>不預選任何圍籬</strong>。
          *
@@ -157,30 +174,42 @@ export function VirtualFencePage() {
     else setMode({ kind: 'browse' });
   };
 
-  const saveDraft = () => {
-    if (!mapId) return;
+  const saveDraft = async () => {
+    if (!mapId || saving) return;
+    if (mode.kind !== 'edit' && mode.kind !== 'create') return;
+    setSaving(true);
     try {
-      if (mode.kind === 'edit') {
-        const result = upsertVirtualFence(mapId, fences, mode.fenceId, draft);
-        setFences(result.fences);
-        setMode({ kind: 'view', fenceId: result.fenceId });
-        return;
-      }
-      if (mode.kind === 'create') {
-        const result = upsertVirtualFence(mapId, fences, null, draft);
-        setFences(result.fences);
-        setMode({ kind: 'view', fenceId: result.fenceId });
-      }
+      const result = await upsertVirtualFence(
+        mapId,
+        fences,
+        mode.kind === 'edit' ? mode.fenceId : null,
+        draft,
+      );
+      setFences(result.fences);
+      setMode({ kind: 'view', fenceId: result.fenceId });
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('virtualFence.saveFailed'));
+      // 存檔失敗留在編輯畫面，草稿不丟
+      await systemAlert(
+        `${t('virtualFence.saveFailed')}${err instanceof Error ? `：${err.message}` : ''}`,
+        { tone: 'danger' },
+      );
+    } finally {
+      setSaving(false);
     }
   };
 
   const removeFence = async (fenceId: string) => {
     if (!mapId) return;
     if (!(await systemConfirm(t('virtualFence.confirmDelete'), { tone: 'danger' }))) return;
-    setFences(deleteVirtualFence(mapId, fences, fenceId));
-    setMode({ kind: 'browse' });
+    try {
+      setFences(await deleteVirtualFence(fences, fenceId));
+      setMode({ kind: 'browse' });
+    } catch (err) {
+      await systemAlert(
+        `${t('virtualFence.deleteFailed')}${err instanceof Error ? `：${err.message}` : ''}`,
+        { tone: 'danger' },
+      );
+    }
   };
 
   return (
@@ -209,7 +238,7 @@ export function VirtualFencePage() {
                   {t('virtualFence.currentMap', { name: displayName || mapId })}
                 </p>
               ) : null}
-              <Button className="w-fit shrink-0" onPress={startCreate} leadingIcon={<Plus />}>{t('virtualFence.create')}</Button>
+              {canCreate ? <Button className="w-fit shrink-0" onPress={startCreate} leadingIcon={<Plus />}>{t('virtualFence.create')}</Button> : null}
             </div>
           </>
         ) : (
@@ -218,6 +247,15 @@ export function VirtualFencePage() {
           </p>
         )}
       </div>
+
+      {notice ? (
+        <div className="flex shrink-0 items-center gap-3 border-b border-border-quaternary bg-status-info-light px-4 py-2 text-body-s text-text-secondary">
+          <p className="min-w-0 flex-1">{notice}</p>
+          <Button size="compact" hierarchy="subordinate" variant="standard" className="w-fit shrink-0" onPress={() => setNotice(null)}>
+            {t('common.close')}
+          </Button>
+        </div>
+      ) : null}
 
       <div className="flex min-h-0 flex-1">
         {loading ? (
@@ -241,8 +279,8 @@ export function VirtualFencePage() {
                 onSearchChange={setListSearch}
                 onSelect={openView}
                 onToggleVisible={toggleHidden}
-                onEdit={startEdit}
-                onDelete={removeFence}
+                onEdit={canEdit ? startEdit : undefined}
+                onDelete={canDelete ? removeFence : undefined}
               />
             ) : null}
 
@@ -272,8 +310,8 @@ export function VirtualFencePage() {
               <FenceViewPanel
                 detail={viewing}
                 onClose={() => setMode({ kind: 'browse' })}
-                onEdit={() => startEdit(viewing.id)}
-                onDelete={() => removeFence(viewing.id)}
+                onEdit={canEdit ? () => startEdit(viewing.id) : undefined}
+                onDelete={canDelete ? () => removeFence(viewing.id) : undefined}
               />
             ) : null}
 

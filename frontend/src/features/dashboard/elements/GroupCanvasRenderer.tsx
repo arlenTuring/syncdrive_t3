@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { CanvasElementProps } from '../types';
 import { useWidgetData } from './useWidgetData';
 import { resolveBuiltinGroupSql } from '../utils/resolveBuiltinGroupSql';
@@ -26,6 +27,7 @@ import {
 import { Edit3, Variable } from 'lucide-react';
 import { Button } from '../../../components/ui';
 import { FONT_FAMILY_PRIMARY } from '../../../styles/tokens';
+import { translateDashboardText } from '../utils/translateDashboardDisplay';
 
 function isShiftRosterGroup(label: string | undefined): boolean {
   return label === '正線班次' || label === '整備班表';
@@ -220,6 +222,7 @@ function TemplateInstance({
    */
   template?: import('../types').GroupTemplateDef | null;
 }) {
+  const { t } = useTranslation();
   const isPreviewMode = row === null;
   const hideChrome = !!element.templateHideChrome && !isPreviewMode;
   const varName = element.variableName || 'item';
@@ -312,7 +315,9 @@ function TemplateInstance({
             <span style={{ fontSize: 10, fontFamily: FONT_FAMILY_PRIMARY, color: '#AD46FF', fontWeight: 'bold' }}>
               {`{${varName}}`}
             </span>
-            <span style={{ fontSize: 9, color: 'rgba(173, 70, 255, 0.5)', marginLeft: 'auto' }}>預覽範本</span>
+            <span style={{ fontSize: 9, color: 'rgba(173, 70, 255, 0.5)', marginLeft: 'auto' }}>
+              {t('dashboardExt.widgetChrome.previewTemplate', { defaultValue: '預覽範本' })}
+            </span>
           </div>
         )}
         <div
@@ -422,6 +427,7 @@ function ScrollGroupView({
   isEditMode: boolean;
   onEnterEditMode: () => void;
 }) {
+  const { t } = useTranslation();
   const intervalSec = Math.max(2, element.groupScrollInterval ?? 5);
   const { tileWidth: tplW, tileHeight: tplH, padY } = computeGroupTileLayout(element, 1);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -454,7 +460,7 @@ function ScrollGroupView({
   if (isLoading && !isEditMode) {
     return (
       <div className="relative flex h-full w-full items-center justify-center overflow-hidden text-body-xs text-text-quaternary">
-        <span className="animate-pulse">載入資料…</span>
+        <span className="animate-pulse">{t('dashboardExt.widgetChrome.loadingData', { defaultValue: '載入資料…' })}</span>
       </div>
     );
   }
@@ -471,7 +477,7 @@ function ScrollGroupView({
     }
     return (
       <div className="relative flex h-full w-full items-center justify-center overflow-hidden text-body-xs text-text-disabled">
-        尚無資料
+        {t('dashboardExt.widgetChrome.noDataYet', { defaultValue: '尚無資料' })}
       </div>
     );
   }
@@ -666,6 +672,7 @@ function GenericSlotsGroupView({
   isEditMode: boolean;
   isPreviewMode: boolean;
 }) {
+  const { t } = useTranslation();
   const config = element.genericGroup;
   const capacity = Math.max(1, config?.capacityConfig?.capacity ?? element.slotCount ?? element.gridColumns ?? 6);
   const overflowFill = config?.capacityConfig?.overflowFill ?? 'blank';
@@ -717,7 +724,7 @@ function GenericSlotsGroupView({
     // 執行畫面不顯示範本卡：沒有接資料來源就是沒有資料
     return (
       <div className="relative flex h-full w-full items-center justify-center overflow-hidden text-body-xs text-text-disabled" data-group-empty="no-source">
-        尚無資料
+        {t('dashboardExt.widgetChrome.noDataYet', { defaultValue: '尚無資料' })}
       </div>
     );
   }
@@ -745,7 +752,7 @@ function GenericSlotsGroupView({
       <div className="relative w-full h-full overflow-hidden" data-generic-group={element.id} style={{ padding: `${padY}px ${padX}px` }}>
         {isInitialLoading && occupiedCount === 0 ? (
           <div className="relative flex h-full w-full items-center justify-center overflow-hidden text-body-xs text-text-quaternary">
-            <span className="animate-pulse">載入資料…</span>
+            <span className="animate-pulse">{t('dashboardExt.widgetChrome.loadingData', { defaultValue: '載入資料…' })}</span>
           </div>
         ) : occupiedCount === 0 ? (
           <div
@@ -753,7 +760,9 @@ function GenericSlotsGroupView({
             title={sourceError}
             data-group-empty={sourceError ? 'error' : 'empty'}
           >
-            {sourceError ? '資料讀取失敗' : '尚無資料'}
+            {sourceError
+              ? t('dashboardExt.widgetChrome.readFailed', { defaultValue: '資料讀取失敗' })
+              : t('dashboardExt.widgetChrome.noDataYet', { defaultValue: '尚無資料' })}
           </div>
         ) : (
           <div className="relative" style={{ width: '100%', height: tplH }}>
@@ -797,7 +806,7 @@ function GenericSlotsGroupView({
             style={{ background: 'rgba(15, 23, 43, 0.75)', pointerEvents: 'none' }}
             title={sourceError}
           >
-            資料讀取失敗
+            {t('dashboardExt.widgetChrome.readFailed', { defaultValue: '資料讀取失敗' })}
           </div>
         )}
         {showPendingCount && pendingCount > 0 && (
@@ -805,7 +814,7 @@ function GenericSlotsGroupView({
             className="absolute bottom-1 right-1 rounded px-2 py-0.5 text-caption-2 text-text-tertiary"
             style={{ background: 'rgba(15, 23, 43, 0.6)', pointerEvents: 'none' }}
           >
-            +{pendingCount} 未顯示
+            {t('dashboardExt.widgetChrome.pendingHidden', { count: pendingCount, defaultValue: `+${pendingCount} 未顯示` })}
           </div>
         )}
       </div>
@@ -822,14 +831,16 @@ function TileGroupView({
   rows: (Record<string, unknown> | null)[];
   isEditMode: boolean;
 }) {
+  const { i18n } = useTranslation();
   const layoutMode = element.layoutMode || 'grid';
   const itemCount = Math.max(1, rows.length);
   const layout = computeGroupTileLayout(element, itemCount);
   const { tileWidth: tplW, tileHeight: tplH, padX, padY, gapX, gapY, layoutCols } = layout;
 
-  const titleText = (element.headerTitle
+  const rawTitleText = (element.headerTitle
     ?? (element.label === '載具操作' || element.label === '載具控制' ? '載具控制' : '')
   ).trim();
+  const titleText = !isEditMode ? translateDashboardText(rawTitleText, i18n.language) : rawTitleText;
   const hasHeader = titleText.length > 0;
   const titleFs = Math.max(10, Math.min(48, element.headerTitleFontSize ?? 14));
   const headerH = hasHeader ? Math.round(titleFs * 1.4) + 4 : 0;
@@ -881,6 +892,7 @@ function TileGroupView({
 }
 
 export function GroupCanvasRenderer({ element, isEditMode, isCanvasSelected, onEnterEditMode }: Props) {
+  const { t } = useTranslation();
   const useGenericGroup = !!element.genericGroup?.enabled;
   // 泛用群組取代單一資料綁定與單一範本：雙畫板閘道只看群組本身的單一查詢，
   // 泛用群組沒有那份資料，閘道永遠判成 0 筆，檢視模式會一直落在空的預設畫板。
@@ -992,7 +1004,7 @@ export function GroupCanvasRenderer({ element, isEditMode, isCanvasSelected, onE
           <Button className="pointer-events-auto" leadingIcon={<Edit3 />} onPress={(e) => {
               e.stopPropagation();
               onEnterEditMode();
-            }}>編輯子畫布範本</Button>
+            }}>{t('dashboard.properties.canvas.editSubcanvas')}</Button>
         </div>
       )}
     </div>

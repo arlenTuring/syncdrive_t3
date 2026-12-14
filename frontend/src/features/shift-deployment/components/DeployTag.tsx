@@ -1,4 +1,7 @@
 import type { ReactNode } from 'react';
+import type { TFunction } from 'i18next';
+import i18n from '../../../i18n';
+import { zhOperations } from '../../../i18n/locales/sections/operations.zh';
 
 export type DeployTagTone = 'ok' | 'late' | 'review' | 'notYet' | 'gray' | 'reject' | 'run';
 
@@ -31,13 +34,68 @@ export function DeployTag({ tone, dot = false, children }: { tone: DeployTagTone
   );
 }
 
-/** 班次狀態文字對應的標籤色：準點綠、延誤黃、未發車灰框、完成灰、故障／取消紅、執行中藍 */
+const CANON = zhOperations.shiftDeploymentExt.canonicalStatus;
+const STATUS_KEY: Record<string, string> = {
+  [CANON.onTime]: 'onTime',
+  [CANON.completed]: 'completed',
+  [CANON.faulted]: 'faulted',
+  [CANON.reassigned]: 'reassigned',
+  [CANON.expired]: 'expired',
+  [CANON.cancelled]: 'cancelled',
+  [CANON.notDeparted]: 'notDeparted',
+  [CANON.inProgress]: 'inProgress',
+  [CANON.inReview]: 'inReview',
+  [CANON.active]: 'active',
+  [CANON.currentSchedule]: 'currentSchedule',
+  [CANON.noActiveSchedule]: 'noActiveSchedule',
+  [CANON.normalOperation]: 'normalOperation',
+  [CANON.degradedOperation]: 'degradedOperation',
+};
+
+const DELAY_REGEX = new RegExp(`^${CANON.delayPrefix.replace('+', '\\+')}(\\d+)${CANON.delaySuffix}$`);
+const MAINT_KEY_BY_ZH = new Map<string, string>(
+  Object.entries(zhOperations.vehicleRunSchedule.cardNames).map(([key, zhWord]) => [zhWord, key]),
+);
+
+export function statusText(label: string, t: TFunction = i18n.t.bind(i18n)): string {
+  const delay = DELAY_REGEX.exec(label);
+  if (delay) return t('shiftDeployment.statusText.delayMinutes', { minutes: Number(delay[1]) });
+  const key = STATUS_KEY[label];
+  return key ? t(`shiftDeployment.statusText.${key}`) : label;
+}
+
+export function levelText(raw: string, t: TFunction = i18n.t.bind(i18n)): string {
+  const match = /^Level\s+(\d+)$/i.exec(raw.trim());
+  if (match) return t('shiftDeploymentExt.levelN', { level: match[1] });
+  return raw;
+}
+
+export function maintTaskText(raw: string | undefined, t: TFunction = i18n.t.bind(i18n)): string {
+  if (!raw) return '—';
+  const key = MAINT_KEY_BY_ZH.get(raw.trim());
+  return key ? t(`vehicleRunSchedule.cardNames.${key}`) : raw;
+}
+
+export function isDelayedStatusLabel(label: string): boolean {
+  return DELAY_REGEX.test(label) || label.includes(CANON.delayedBackend) || label.startsWith(CANON.delayPrefix);
+}
+
+export function isDoneStatusLabel(label: string): boolean {
+  return (
+    label === CANON.completed
+    || label === CANON.reassigned
+    || label === CANON.expired
+    || label === CANON.cancelled
+    || label === CANON.endedBackend
+  );
+}
+
 export function tripStatusTone(label: string): DeployTagTone {
-  if (/延/.test(label)) return 'late';
-  if (/未發車|未開始/.test(label)) return 'notYet';
-  if (/故障|取消|失敗/.test(label)) return 'reject';
-  if (/完成/.test(label)) return 'gray';
-  if (/準/.test(label)) return 'ok';
-  if (/執行|行駛|進行/.test(label)) return 'run';
+  if (isDelayedStatusLabel(label)) return 'late';
+  if (label === CANON.notDeparted || label === CANON.pendingBackend) return 'notYet';
+  if (label === CANON.faulted || label === CANON.cancelled) return 'reject';
+  if (label === CANON.completed || label === CANON.endedBackend || label === CANON.reassigned || label === CANON.expired) return 'gray';
+  if (label === CANON.onTime) return 'ok';
+  if (label === CANON.inProgress) return 'run';
   return 'gray';
 }

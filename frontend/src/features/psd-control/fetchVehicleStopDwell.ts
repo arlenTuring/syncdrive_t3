@@ -1,6 +1,7 @@
 import { fetchShiftRecordDetail, fetchShiftRecordList } from '../shift-records/api/shiftRecordsApi';
 import { resolveBrowserApiBaseUrl } from '../../lib/browserApiBase';
 import type { ShiftRecordListItem } from '../shift-records/types';
+import { wallClock } from '../../lib/systemTime';
 
 type TimetableStation = {
   station_id?: string;
@@ -101,7 +102,7 @@ export async function fetchVehicleStopDwellSeconds(vehicleCode: string): Promise
     : [];
 
   const tripCode = String(operation?.trip_code ?? current?.trip_code ?? '').trim();
-  const now = new Date();
+  const now = wallClock(Date.now());
   const nowSec = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
   const trip =
     trips.find((item) => String(item.trip_code ?? '').toUpperCase() === tripCode.toUpperCase())

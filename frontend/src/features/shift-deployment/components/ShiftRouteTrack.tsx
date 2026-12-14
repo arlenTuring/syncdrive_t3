@@ -64,6 +64,8 @@ export function ShiftRouteTrack({ row }: { row: ShiftRow }) {
     });
     return rememberLegProgress(next).percent;
   }, [row.shiftKey, row.legDistanceMax, row.segmentIndex, row.segmentRemainPct, stations, payload]);
+  // 已完成的班次（整天清單裡的舊班次）不吃車端回報，直接畫到終點
+  const shown = row.routeDone ? 100 : percent;
 
   if (stations.length === 0) {
     return <span className="text-body-s text-text-quaternary">—</span>;
@@ -73,7 +75,7 @@ export function ShiftRouteTrack({ row }: { row: ShiftRow }) {
       <RouteTrackView
         widget={TRACK_WIDGET}
         stations={stations}
-        progressPercent={percent}
+        progressPercent={shown}
         vehicleIconBg="#51A2FF"
         actionIconUrl={null}
       />

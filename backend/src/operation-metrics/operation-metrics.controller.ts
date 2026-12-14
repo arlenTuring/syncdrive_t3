@@ -17,6 +17,8 @@ export class OperationMetricsController {
 
   /** 班次中心：目前營運日採用的每日計畫——總共／完成／延誤班次、達成率、剩餘班次、未達成原因 */
   @Get('shift-center')
+  // 班表部署管理的數據統計也讀這支（BUG-007：兩頁同一套數字）
+  @RequirePermission('dashboard.monitor.view', 'schedule.records.view', 'operations.shift-deployment.view')
   async getShiftCenter(
     @Query('date') date?: string,
     @Query('start') start?: string,

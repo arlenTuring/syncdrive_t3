@@ -1,3 +1,6 @@
+import i18n from "../../i18n";
+import { enFleetMap } from "../../i18n/locales/sections/fleetMap.en";
+import { zhFleetMap } from "../../i18n/locales/sections/fleetMap.zh";
 import { emptyReplayState, type ReplayState } from "./replayState";
 
 /**
@@ -41,6 +44,15 @@ export type InvestigatedPosition =
   | { state: "visible" }
   | { state: "missing"; reason: string };
 
+function invText(key: keyof typeof zhFleetMap.replayCore.investigation): string {
+  const full = `replayCore.investigation.${key}`;
+  if (i18n.exists(full)) return i18n.t(full);
+  const table = i18n.language?.startsWith("en")
+    ? enFleetMap.replayCore.investigation
+    : zhFleetMap.replayCore.investigation;
+  return table[key];
+}
+
 /** 調查載具在游標當下畫不出來的原因（不回退顯示別台車） */
 export function investigatedPositionReason(
   investigated: ReplayState | null,
@@ -49,9 +61,9 @@ export function investigatedPositionReason(
   hiddenReason: "stale" | "gap" | null,
 ): InvestigatedPosition {
   if (visible) return { state: "visible" };
-  if (!investigated) return { state: "missing", reason: "調查載具資料載入中" };
-  if (hiddenReason === "gap") return { state: "missing", reason: "最後一筆位置在資料缺段之前，缺段期間位置不明" };
-  if (hiddenReason === "stale") return { state: "missing", reason: "位置資料已過期（之後沒有再收到遙測）" };
-  if (!investigated.telemetry.has(vehicleCode)) return { state: "missing", reason: "游標之前沒有保存這台車的遙測（沒有位置）" };
-  return { state: "missing", reason: "遙測沒有有效的場域座標，無法定位" };
+  if (!investigated) return { state: "missing", reason: invText("loading") };
+  if (hiddenReason === "gap") return { state: "missing", reason: invText("gap") };
+  if (hiddenReason === "stale") return { state: "missing", reason: invText("stale") };
+  if (!investigated.telemetry.has(vehicleCode)) return { state: "missing", reason: invText("noTelemetry") };
+  return { state: "missing", reason: invText("invalidCoords") };
 }

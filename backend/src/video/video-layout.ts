@@ -1,4 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
+import { copyName } from '../common/copy-name';
 import { TILE_MAX } from './video.config';
 
 /** 版面座標是 0–CANVAS 的正規化整數（與螢幕像素無關）；監看時依每頁的 canvasAspectRatio 等比例 fit */
@@ -84,10 +85,7 @@ export function normalizeTags(raw: unknown): string[] {
   return out;
 }
 
-/** 複製來源的名稱：保留完整後綴，必要時截短原名（名稱上限 120 字） */
-export function duplicateName(name: string, max = 120) {
-  const suffix = '的複製';
-  const chars = [...name];
-  const room = max - [...suffix].length;
-  return (chars.length > room ? chars.slice(0, room).join('') : name) + suffix;
+/** 複製來源的名稱：「原名（複製）」，第 n 次撞名用「（複製 n）」；必要時截短原名（名稱上限 120 字） */
+export function duplicateName(name: string, attempt = 1, max = 120) {
+  return copyName(name, attempt, max);
 }

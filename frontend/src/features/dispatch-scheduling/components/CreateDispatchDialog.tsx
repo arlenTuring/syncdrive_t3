@@ -26,11 +26,10 @@ import {
 import {
   CreateDispatchConfirmTitle,
   CreateDispatchConfirmStep,
-  CONFIRM_PHRASE,
 } from './CreateDispatchConfirmStep';
 import { VehicleAssignSelect } from './VehicleAssignSelect';
 import {
-  PRIORITY_LABEL,
+  DISPATCH_PRIORITIES,
   type DispatchCreateInput,
   type DispatchListItem,
   type DispatchPriorityKey,
@@ -287,7 +286,7 @@ export function CreateDispatchDialog({
         }),
     [stations, stationNameById, broadcastMedia, mediaNameById, t],
   );
-  const canCreate = confirmText.trim() === confirmPhrase || confirmText.trim() === CONFIRM_PHRASE;
+  const canCreate = confirmText.trim() === confirmPhrase;
   const timeOffset = execTime ? minutesFromNow(execTime) : null;
   const timeOk = timeOffset != null && timeOffset >= 0 && timeOffset <= 60;
   const tripOk = Number(tripMinutes) > 0;
@@ -361,7 +360,7 @@ export function CreateDispatchDialog({
   };
 
   const submit = () => {
-    if (confirmText.trim() !== confirmPhrase && confirmText.trim() !== CONFIRM_PHRASE) return;
+    if (confirmText.trim() !== confirmPhrase) return;
     const firstStation =
       stations.find((stop) => stop.stationId)?.stationId ?? '';
     onCreate({
@@ -410,7 +409,7 @@ export function CreateDispatchDialog({
                   hideLabel
                   value={priority}
                   placeholder={t('dispatchScheduling.createDialog.pleaseSelect')}
-                  options={(Object.keys(PRIORITY_LABEL) as DispatchPriorityKey[]).map((key) => ({
+                  options={DISPATCH_PRIORITIES.map((key) => ({
                     value: key,
                     label: t(`dispatchScheduling.priority.${key}`),
                   }))}
@@ -470,7 +469,7 @@ export function CreateDispatchDialog({
                     {t('dispatchScheduling.createDialog.selected', {
                       name: `${selectedGroup.groupName}${
                         routeId
-                          ? `／${selectedGroup.routes.find((r) => r.routeId === routeId)?.label ?? ''}`
+                          ? ` / ${selectedGroup.routes.find((r) => r.routeId === routeId)?.label ?? ''}`
                           : ''
                       }`,
                     })}

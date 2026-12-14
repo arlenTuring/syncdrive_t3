@@ -7,6 +7,7 @@ import {
   useState,
 } from 'react'
 import type { ReactNode, RefObject } from 'react'
+import { useTranslation } from 'react-i18next'
 import type { MqttLiveEntry } from '../live/mqttLiveTypes'
 import type {
   MapAreaLayout,
@@ -307,6 +308,7 @@ export function MapAreaCanvas({
   onBasemapDoubleClick,
   routePlanningOverlay = null,
 }: MapAreaCanvasProps) {
+  const { t: tr } = useTranslation()
   const mapRef = useRef<HTMLDivElement>(null)
   const mapScaleRef = useRef(1)
   const BULK_MAP_DRAG_START_PX = 4
@@ -674,7 +676,7 @@ export function MapAreaCanvas({
         >
           {!isEmbedded && !inCropMode ? (
             <div className="pointer-events-none absolute bottom-full left-0 mb-1 whitespace-nowrap text-caption-1 text-text-secondary">
-              {`畫布 ${pixelSize.width} × ${pixelSize.height} px`}
+              {tr('mapFenceExt.canvasSize', { w: pixelSize.width, h: pixelSize.height })}
             </div>
           ) : null}
         <div
@@ -743,7 +745,7 @@ export function MapAreaCanvas({
               <div
                 data-map-bulk-move-layer
                 className="absolute inset-0 z-[1] cursor-move"
-                title="拖曳以移動所有 Area"
+                title={tr('mapFenceExt.areaDrag.moveAllAreas')}
                 onPointerDown={onBulkMoveLayerPointerDown}
               />
             ) : null}

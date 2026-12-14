@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import type { FacilityObject } from '../types/facility'
 import {
   FACILITY_PIN_TO_TOP_KEY,
@@ -16,6 +17,7 @@ export function FacilityLayerSection({
   readOnly,
   onPatchParameters,
 }: Props) {
+  const { t } = useTranslation()
   if (facility.type === 'Slot') return null
 
   const pinned = isFacilityPinToTop(facility)
@@ -23,16 +25,16 @@ export function FacilityLayerSection({
   return (
     <section className="space-y-2 rounded-lg border border-border-quaternary bg-black-30 p-3">
       <h3 className="text-caption-2 uppercase text-text-tertiary">
-        圖層順序
+        {t('mapFenceExt.layerOrder.title')}
       </h3>
       <p className="text-caption-2 text-text-quaternary">
-        預設依資產列表順序疊放。道路線預設繪製在設施區塊之上；若仍被遮住可啟用置頂。
+        {t('mapFenceExt.layerOrder.hint')}
       </p>
       <Button hierarchy="subordinate" variant="outlined" className="w-full" disabled={readOnly} onPress={() =>
           onPatchParameters({
             [FACILITY_PIN_TO_TOP_KEY]: pinned ? undefined : true,
           })
-        }>{pinned ? '取消置頂' : '置頂顯示（重疊時在最上層）'}</Button>
+        }>{pinned ? t('mapFenceExt.layerOrder.unpin') : t('mapFenceExt.layerOrder.pinToTop')}</Button>
     </section>
   )
 }

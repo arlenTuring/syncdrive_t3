@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next';
+import '../../../i18n';
 import type { DoorVisualState } from '../constants';
 
 const STATE_COLOR: Record<DoorVisualState, string> = {
@@ -9,14 +11,6 @@ const STATE_COLOR: Record<DoorVisualState, string> = {
   offline: '#A1A1AA',
 };
 
-const STATE_ARIA: Record<DoorVisualState, string> = {
-  open: '常態開',
-  closing: '動作中關',
-  closed: '常態關',
-  opening: '動作中開',
-  alarm: '對位不一致告警',
-  offline: '失去連線',
-};
 
 type DoorLinkIndicatorProps = {
   state?: DoorVisualState;
@@ -43,19 +37,18 @@ export function DoorLinkIndicator({
   label,
   className = '',
 }: DoorLinkIndicatorProps) {
+  const { t } = useTranslation();
   const color = STATE_COLOR[state];
   const amount = splitAmount(state, openPercent);
   const inMotion = state === 'opening' || state === 'closing';
-  /** 每扇最大外移距離（px）；關閉時為 0，僅保留中縫 */
   const slide = Math.round(amount * 11);
 
   return (
     <div className={`flex min-w-0 flex-1 flex-col items-center gap-2 ${className}`}>
       <div
         className="relative h-10 w-11 shrink-0"
-        aria-label={`${label} ${STATE_ARIA[state]}`}
+        aria-label={`${label} ${t(`psdControl.bodyVisual.${state}`)}`}
       >
-        {/* 左門扇 */}
         <span
           className={[
             'absolute top-0 bottom-0 left-0 w-[calc(50%-0.5px)] rounded-sm transition-transform duration-500 ease-out',
@@ -67,7 +60,6 @@ export function DoorLinkIndicator({
           }}
           aria-hidden
         />
-        {/* 右門扇 */}
         <span
           className={[
             'absolute top-0 bottom-0 right-0 w-[calc(50%-0.5px)] rounded-sm transition-transform duration-500 ease-out',
@@ -79,7 +71,6 @@ export function DoorLinkIndicator({
           }}
           aria-hidden
         />
-        {/* 中縫上下凹口（關閉／半開時可見，強調兩片接合） */}
         {amount < 0.85 ? (
           <>
             <span

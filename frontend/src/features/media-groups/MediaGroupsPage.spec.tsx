@@ -195,15 +195,15 @@ describe('媒體分組清單', () => {
     expect(backend.groups.get('MGR-A')!.mediaIds).toEqual(['MED-1']);
   });
 
-  it('只有檢視權限：操作時提示權限不足，不送出修改', async () => {
+  it('只有檢視權限：不顯示建立、編輯、刪除、加入、移除（BUG-083），不送出修改', async () => {
     const backend = createFakeGroupsBackend({ media: MEDIA, groups: [{ id: 'MGR-A', name: '站點到站', version: 1, mediaIds: ['MED-1', 'MED-2'] }] });
     mount(backend, ['media.groups.view']);
     await settle();
-    await click('建立分組');
     await click('展開 站點到站');
-    await click('加入媒體');
-    await click('從此分組移除「到站語音（國語）」（不會刪除媒體）');
-    expect(denied).toEqual(['media.groups.create', 'media.groups.edit', 'media.groups.edit']);
+    for (const label of ['建立分組', '編輯分組 站點到站', '刪除分組 站點到站', '加入媒體', '從此分組移除「到站語音（國語）」（不會刪除媒體）']) {
+      expect(() => button(label)).toThrow();
+    }
+    expect(denied).toEqual([]);
     expect(backend.calls.every((call) => call.startsWith('GET'))).toBe(true);
     expect(memberNames()).toEqual(['到站語音（國語）', '到站文字跑馬燈']);
   });

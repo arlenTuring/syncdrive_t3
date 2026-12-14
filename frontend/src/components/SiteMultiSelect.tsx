@@ -1,5 +1,7 @@
 import { Check, ChevronDown } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import './ensureAuthLogsI18n';
 import { AnchoredPopover } from '../lib/AnchoredPopover';
 import { CheckboxIndicator, cn, fieldClass, MENU_BADGE_CLASS, MENU_CHECK_CLASS, MENU_EMPTY_CLASS, MENU_PANEL_CLASS, menuItemClass, TRIGGER_ICON_CLASS } from './ui';
 
@@ -15,13 +17,13 @@ export function SiteMultiSelect({
   options,
   onChange,
   ariaLabel,
-  allLabel = '全部',
+  allLabel,
   maxSelections = 100,
   className = '',
   filterPlaceholder,
   hideAllOption = false,
   triggerLabel,
-  emptyLabel = '目前沒有來源標籤',
+  emptyLabel,
 }: {
   values: string[];
   options: SiteMultiSelectOption[];
@@ -39,6 +41,9 @@ export function SiteMultiSelect({
   /** 清單沒有任何選項時的文字 */
   emptyLabel?: string;
 }) {
+  const { t } = useTranslation();
+  const resolvedAllLabel = allLabel ?? t('datePicker.ui.all');
+  const resolvedEmptyLabel = emptyLabel ?? t('datePicker.ui.noSourceTags');
   const anchorRef = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [filter, setFilter] = useState('');
@@ -46,7 +51,7 @@ export function SiteMultiSelect({
   const [panelWidth, setPanelWidth] = useState(280);
   const selected = useMemo(() => new Set(values), [values]);
   const labels = options.filter((option) => selected.has(option.value)).map((option) => option.label);
-  const summary = labels.length === 0 ? allLabel : labels.length === 1 ? labels[0] : `${labels[0]} +${labels.length - 1}`;
+  const summary = labels.length === 0 ? resolvedAllLabel : labels.length === 1 ? labels[0] : `${labels[0]} +${labels.length - 1}`;
   const toggle = (value: string) => {
     if (selected.has(value)) onChange(values.filter((item) => item !== value));
     else if (values.length < maxSelections) onChange([...values, value]);
@@ -76,7 +81,7 @@ export function SiteMultiSelect({
           }
         }}
       >
-        <span className="min-w-0 flex-1 truncate" title={labels.join('、') || allLabel}>{triggerLabel ?? summary}</span>
+        <span className="min-w-0 flex-1 truncate" title={labels.join(t('common.listSeparator')) || resolvedAllLabel}>{triggerLabel ?? summary}</span>
         <ChevronDown className={cn(TRIGGER_ICON_CLASS, 'transition-transform', open && 'rotate-180')} aria-hidden />
       </button>
       <AnchoredPopover
@@ -110,7 +115,7 @@ export function SiteMultiSelect({
             className={menuItemClass(values.length === 0)}
             onClick={() => onChange([])}
           >
-            <span className="min-w-0 flex-1 truncate">{allLabel}</span>
+            <span className="min-w-0 flex-1 truncate">{resolvedAllLabel}</span>
             {values.length === 0 ? <Check className={MENU_CHECK_CLASS} aria-hidden /> : null}
           </button>
         )}
@@ -134,7 +139,7 @@ export function SiteMultiSelect({
             </button>
           );
         })}
-        {visible.length === 0 ? <div className={MENU_EMPTY_CLASS}>{keyword ? '沒有符合的項目' : emptyLabel}</div> : null}
+        {visible.length === 0 ? <div className={MENU_EMPTY_CLASS}>{keyword ? t('datePicker.ui.noMatchingItems') : resolvedEmptyLabel}</div> : null}
       </AnchoredPopover>
     </>
   );

@@ -26,8 +26,9 @@ type FenceListPanelProps = {
   onSearchChange: (value: string) => void;
   onSelect: (id: string) => void;
   onToggleVisible: (id: string) => void;
-  onEdit: (id: string) => void;
-  onDelete: (id: string) => void;
+  /** 沒有權限時不傳，選單不顯示這一項 */
+  onEdit?: (id: string) => void;
+  onDelete?: (id: string) => void;
 };
 
 export function FenceListPanel({
@@ -143,10 +144,10 @@ export function FenceListPanel({
                     ) : (
                       <EyeOff className="size-3.5" aria-hidden />
                     )}</Button>
-                  <IconButton hierarchy="subordinate" variant="standard" className="shrink-0" title={t('common.moreActions')} aria-expanded={menuOpen} onPress={(e) => {
+                  {onEdit || onDelete ? <IconButton hierarchy="subordinate" variant="standard" className="shrink-0" title={t('common.moreActions')} aria-expanded={menuOpen} onPress={(e) => {
                       e.stopPropagation();
                       setMenuId((prev) => (prev === fence.id ? null : fence.id));
-                    }} label={t('common.moreActions')} icon={<Ellipsis />} />
+                    }} label={t('common.moreActions')} icon={<Ellipsis />} /> : null}
                 </div>
 
                 {menuOpen ? (
@@ -155,14 +156,14 @@ export function FenceListPanel({
                     className="absolute right-2 top-11 z-40 min-w-[120px] overflow-hidden rounded-lg border border-border-quaternary bg-surface-popup py-1 shadow-xl"
                     onClick={(e) => e.stopPropagation()}
                   >
-                    <Button hierarchy="subordinate" variant="standard" className="w-full" onPress={() => {
+                    {onEdit ? <Button hierarchy="subordinate" variant="standard" className="w-full" onPress={() => {
                         setMenuId(null);
                         onEdit(fence.id);
-                      }} leadingIcon={<Pencil />}>{t('common.edit')}</Button>
-                    <Button hierarchy="danger" variant="text" className="w-full" onPress={() => {
+                      }} leadingIcon={<Pencil />}>{t('common.edit')}</Button> : null}
+                    {onDelete ? <Button hierarchy="danger" variant="text" className="w-full" onPress={() => {
                         setMenuId(null);
                         onDelete(fence.id);
-                      }} leadingIcon={<Trash2 />}>{t('common.delete')}</Button>
+                      }} leadingIcon={<Trash2 />}>{t('common.delete')}</Button> : null}
                   </div>
                 ) : null}
               </li>

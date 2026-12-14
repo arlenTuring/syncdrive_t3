@@ -1,4 +1,6 @@
 import { useId, useRef, useState, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import '../../ensureAuthLogsI18n';
 import { cn } from '../cn';
 import type { FieldStyle } from '../variants';
 
@@ -57,6 +59,7 @@ export function InputNumber({
   id?: string;
   name?: string;
 }) {
+  const { t } = useTranslation();
   const precision = Math.max(decimals(min), decimals(max), decimals(step));
   const factor = 10 ** precision;
   const clamp = (n: number) => Math.min(max ?? Infinity, Math.max(min ?? -Infinity, Math.round(n * factor) / factor));
@@ -149,7 +152,7 @@ export function InputNumber({
           {unit != null ? <span className="t3-number__unit">{unit}</span> : null}
         </span>
         <span className="t3-handler" data-style={fieldStyle} data-state={disabled ? 'disabled' : handlerState ?? 'default'}>
-          {([['up', 1, '增加數值', atMax], ['down', -1, '減少數值', atMin]] as const).map(([direction, delta, name2, edge]) => (
+          {([['up', 1, t('datePicker.ui.incrementValue'), atMax], ['down', -1, t('datePicker.ui.decrementValue'), atMin]] as const).map(([direction, delta, name2, edge]) => (
             <button
               key={direction}
               type="button"

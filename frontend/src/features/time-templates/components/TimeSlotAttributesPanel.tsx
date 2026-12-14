@@ -5,6 +5,7 @@ import {
   ATTRIBUTES_PANEL_PADDING_TOP_PX,
   createDraftAttribute,
   isAttributeNameWithinLimit,
+  isHeadwayValid,
   type TimeSlotAttribute,
 } from '../types/editor';
 import { PanelNoData } from './PanelNoData';
@@ -46,7 +47,7 @@ export function TimeSlotAttributesPanel({
   const confirmAttribute = (id: string) => {
     const attr = attributes.find((item) => item.id === id);
     if (!attr) return;
-    if (!attr.name.trim() || attr.headwaySeconds == null || attr.headwaySeconds <= 0) return;
+    if (!attr.name.trim() || !isHeadwayValid(attr.headwaySeconds)) return;
     if (!isAttributeNameWithinLimit(attr.name.trim())) return;
     updateAttribute(id, { isDraft: false, name: attr.name.trim() });
   };

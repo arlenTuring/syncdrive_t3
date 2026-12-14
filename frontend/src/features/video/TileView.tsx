@@ -1,7 +1,8 @@
 import { Maximize, Minimize, SlidersHorizontal, Volume2, VolumeX } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { LivePlayer, type PlayerStats } from './LivePlayer';
-import { videoApi, type LiveSession, type SourceOption, type Tile } from './api';
+import { translateVideoBackendText, videoApi, type LiveSession, type SourceOption, type Tile } from './api';
 import { pillLabelParts, tileBadges } from './status';
 import { SourcePill } from './SourcePill';
 import { Button, IconButton } from '../../components/ui';
@@ -40,6 +41,7 @@ export function TileView({
   zoomed?: boolean;
   onZoom?: () => void;
 }) {
+  const { t } = useTranslation();
   const [session, setSession] = useState<{ sourceId: string; value: LiveSession } | null>(null);
   const [sessionError, setSessionError] = useState<{ sourceId: string; text: string } | null>(null);
   const [stats, setStats] = useState<PlayerStats | null>(null);
@@ -80,12 +82,12 @@ export function TileView({
   };
 
   const live = session && session.sourceId === sourceId ? session.value : null;
-  const error = sessionError && sessionError.sourceId === sourceId ? sessionError.text : '';
-  const title = tile.displayName || source?.name || `第 ${tile.position + 1} 格`;
+  const error = sessionError && sessionError.sourceId === sourceId ? translateVideoBackendText(sessionError.text) : '';
+  const title = tile.displayName || source?.name || t('video.monitor.nthCellFallback', { index: tile.position + 1 });
   const badges = tileBadges(source, Boolean(tile.sourceId), error ? { ...(stats ?? ({} as PlayerStats)), state: 'error', error } : stats);
 
   const number = String(tile.position + 1).padStart(2, '0');
-  const [code, label] = pillLabelParts(tile.displayName || source?.name || `第 ${tile.position + 1} 個視窗`, source?.vehicleCode);
+  const [code, label] = pillLabelParts(tile.displayName || source?.name || t('video.monitor.nthWindowFallback', { index: tile.position + 1 }), source?.vehicleCode);
   const status = badges[0];
   const statusText = [status?.text, live && stats?.fps ? `${stats.fps} fps` : '', live && stats?.transport ? (stats.transport === 'webrtc' ? 'WebRTC' : 'HLS') : ''].filter(Boolean).join('・');
 
@@ -95,8 +97,8 @@ export function TileView({
       <div ref={boxRef} className="flex h-full w-full min-h-0 min-w-0 flex-col overflow-hidden rounded-lg bg-surface-primary">
         <div className="flex h-11 shrink-0 items-center px-4 text-body-m text-text-secondary">{number}</div>
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-3 pb-11 text-center text-body-m text-text-secondary">
-          <span>尚未選擇影像來源</span>
-          {canConfigure ? <Button hierarchy="subordinate" variant="tonal" onPress={onSettings}>選擇影像來源</Button> : null}
+          <span>{t('video.monitor.noSourceSelected')}</span>
+          {canConfigure ? <Button hierarchy="subordinate" variant="tonal" onPress={onSettings}>{t('video.monitor.selectSourceBtn')}</Button> : null}
         </div>
       </div>
     );
@@ -109,18 +111,28 @@ export function TileView({
         <LivePlayer hlsUrl={live.hlsUrl} whepUrl={live.whepUrl} muted={!audio} fit="cover" onStats={setStats} onExpired={refresh} className="absolute inset-0" />
       ) : (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-3 text-center text-body-m text-text-secondary">
-          <span>{error || (!source || source.deleted ? '來源已刪除，請重新選擇來源' : !source.enabled ? '來源已停用' : source.state === 'offline' ? '來源離線，等待恢復' : '準備播放…')}</span>
+          <span>
+            {error || (
+              !source || source.deleted
+                ? t('video.monitor.sourceDeletedReselect')
+                : !source.enabled
+                  ? t('video.monitor.sourceDisabled')
+                  : source.state === 'offline'
+                    ? t('video.monitor.sourceOfflineWaiting')
+                    : t('video.monitor.preparingPlayback')
+            )}
+          </span>
           {!source || source.deleted || !source.enabled ? (
-            <Button hierarchy="subordinate" variant="tonal" onPress={onSettings}>重新選擇來源</Button>
+            <Button hierarchy="subordinate" variant="tonal" onPress={onSettings}>{t('video.monitor.reselectSourceBtn')}</Button>
           ) : null}
         </div>
       )}
       <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start gap-2 p-3">
         <SourcePill code={code} label={label} tone={status?.tone ?? 'zinc'} statusText={statusText} />
         <div className="pointer-events-auto ml-auto flex shrink-0 items-center gap-1">
-          <IconButton size="small" hierarchy="subordinate" variant="standard" onPress={onAudio} label={audio ? `關閉 ${title} 聲音` : `開啟 ${title} 聲音`} icon={audio ? <Volume2 /> : <VolumeX />} />
-          <IconButton size="small" hierarchy="subordinate" variant="standard" onPress={fullscreen} label={zoomed ? `${title} 返回整頁` : pageFullscreen ? `${title} 放大` : `${title} 全螢幕`} icon={zoomed ? <Minimize /> : <Maximize />} />
-          <IconButton size="small" hierarchy="subordinate" variant="standard" onPress={onSettings} label={`設定 ${title} 的來源`} icon={<SlidersHorizontal />} />
+          <IconButton size="small" hierarchy="subordinate" variant="standard" onPress={onAudio} label={audio ? t('video.monitor.muteTileAria', { title }) : t('video.monitor.unmuteTileAria', { title })} icon={audio ? <Volume2 /> : <VolumeX />} />
+          <IconButton size="small" hierarchy="subordinate" variant="standard" onPress={fullscreen} label={zoomed ? t('video.monitor.tileBackToGridAria', { title }) : pageFullscreen ? t('video.monitor.tileZoomAria', { title }) : t('video.monitor.tileFullscreenAria', { title })} icon={zoomed ? <Minimize /> : <Maximize />} />
+          <IconButton size="small" hierarchy="subordinate" variant="standard" onPress={onSettings} label={t('video.monitor.tileSettingsAria', { title })} icon={<SlidersHorizontal />} />
         </div>
       </div>
     </div>

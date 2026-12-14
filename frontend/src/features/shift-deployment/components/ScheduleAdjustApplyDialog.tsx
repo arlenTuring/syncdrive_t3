@@ -273,8 +273,7 @@ export function ScheduleAdjustApplyDialog({
 
   const handleReject = async () => {
     if (!(await systemConfirm(t('shiftDeployment.adjust.confirmReject'), { tone: 'danger' }))) return;
-    // 駁回要留下是誰駁回的；記成「取消」會讓稽核看不出這筆是被否決的
-    void resolvePendingScheduleAdjust('REJECTED', account.name, '主管駁回');
+    void resolvePendingScheduleAdjust('REJECTED', account.name, t('shiftDeploymentExt.supervisorRejected'));
     finishApplied();
   };
 
@@ -403,7 +402,7 @@ export function ScheduleAdjustApplyDialog({
             <>
               <Button hierarchy="danger" variant="outlined" disabled={busy} onPress={handleReject}>{t('shiftDeployment.adjust.reject')}</Button>
               <div className="flex items-center gap-4">
-                <Button hierarchy="subordinate" variant="text" disabled={busy} onPress={() => setStep(1)}>{t('shiftDeployment.adjust.previous')}</Button>
+                <Button variant="standard" disabled={busy} onPress={() => setStep(1)}>{t('shiftDeployment.adjust.previous')}</Button>
                 {mustStopFirst ? (
                   <Button hierarchy="danger" variant="outlined" disabled={busy || approvalText.trim() !== approvalPhrase} onPress={() => void handleStopCurrent()}>{busy ? <Loader2 className="size-4 animate-spin" /> : null}
                     {t('shiftDeployment.adjust.stopCurrent')}</Button>
@@ -415,9 +414,10 @@ export function ScheduleAdjustApplyDialog({
             </>
           ) : (
             <>
-              <Button hierarchy="subordinate" variant="tonal" onPress={onClose}>{t('common.cancel')}</Button>
+              {/* deploy.html 第二步：取消（無底色 standard）在左；上一步（主題色 standard）＋送出在右 */}
+              <Button hierarchy="subordinate" variant="standard" onPress={onClose}>{t('common.cancel')}</Button>
               <div className="flex items-center gap-4">
-                <Button hierarchy="subordinate" variant="text" disabled={busy} onPress={() => setStep(1)}>{t('shiftDeployment.adjust.previous')}</Button>
+                <Button variant="standard" disabled={busy} onPress={() => setStep(1)}>{t('shiftDeployment.adjust.previous')}</Button>
                 {mustStopFirst && !supervisorApproval ? (
                   <Button hierarchy="danger" variant="outlined" disabled={busy || !shiftId} onPress={() => void handleStopCurrent()}>{busy ? <Loader2 className="size-4 animate-spin" /> : null}
                     {t('shiftDeployment.adjust.stopCurrent')}</Button>

@@ -163,4 +163,14 @@ describe('車輛運行班表', () => {
     expect(deviations(card(), order({ vehicle: 'PMS02', status: 'PROCESSING', startedAt: start }), start + 60_000)).toEqual(['vehicle_mismatch']);
     expect(deviations(card(), order({ cancelRequested: true }), start + 999_000)).toEqual(['cancelled']);
   });
+
+  it('中心端取消後車端回 FAULTED 是取消不是故障；輪替換車寫已改派、過期寫逾時結案', () => {
+    const start = card().start;
+    const cancelledByCenter = { status: 'FAULTED', cancelRequested: true, closedReason: 'cancelled_by_center' };
+    expect(deviations(card(), order(cancelledByCenter), start + 999_000)).toEqual(['cancelled']);
+    expect(deviations(card(), order({ ...cancelledByCenter, cancelSource: 'rotation' }), start + 999_000)).toEqual(['rotated']);
+    expect(deviations(card(), order({ status: 'FAULTED', cancelRequested: true, closedReason: 'expired_unstarted' }), start + 999_000)).toEqual(['expired']);
+    // 被別張單取代的單原本就故障過，照樣算故障
+    expect(deviations(card(), order({ status: 'FAULTED', cancelRequested: true, closedReason: 'superseded', startedAt: start }), start + 60_000)).toEqual(['faulted']);
+  });
 });

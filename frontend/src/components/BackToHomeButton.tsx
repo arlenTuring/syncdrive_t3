@@ -1,4 +1,6 @@
 import { ArrowLeft } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
+import './ensureAuthLogsI18n'
 import { Button } from './ui'
 
 type BackToHomeButtonProps = {
@@ -8,17 +10,18 @@ type BackToHomeButtonProps = {
 
 /** 從各圖台返回首頁（模式選擇） */
 export function BackToHomeButton({ onClick, className }: BackToHomeButtonProps) {
+  const { t } = useTranslation()
   return (
     <Button
       hierarchy="subordinate"
       variant="outlined"
       leadingIcon={<ArrowLeft />}
       onPress={onClick}
-      title="返回首頁"
-      aria-label="返回首頁"
+      title={t('datePicker.ui.backToHome')}
+      aria-label={t('datePicker.ui.backToHome')}
       className={className}
     >
-      首頁
+      {t('datePicker.ui.home')}
     </Button>
   )
 }

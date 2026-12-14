@@ -1,5 +1,6 @@
 import { OperationOrder, OrderStatus } from '../database/entities/operation-order.entity';
 import { orderBusinessKind } from './order-business-kind';
+import { CLOSE_LABELS, closeKind } from './order-close-reason';
 
 export type ShiftTab = 'mainline' | 'maintenance';
 
@@ -49,13 +50,15 @@ export const LIST_COLUMNS = [
 ] as const;
 
 /**
- * 清單需要的 payload 子欄（別名 o）：路線名、沒有路線名時的站名、中心端取消、車輛故障。
+ * 清單需要的 payload 子欄（別名 o）：路線名、沒有路線名時的站名、中心端取消與原因、車輛故障。
  * 一張單的完整 payload 有好幾 KB（站序、動作、進度紀錄），清單 20 筆原本就要回傳 30 多 KB；
  * 完整內容走 order/detail。JSON null 拿掉，跟沒有這個欄位一樣（判斷都是 truthy／?? 取值）。
  */
 export const LIST_PAYLOAD_SQL = `jsonb_strip_nulls(jsonb_build_object(
   'route_name', o.payload->'route_name',
   'cancel_requested_at', o.payload->'cancel_requested_at',
+  'closed_reason', o.payload->'closed_reason',
+  'cancel_source', o.payload->'cancel_source',
   'vehicle_fault', o.payload->'vehicle_fault',
   'vehicle_phase', o.payload->'vehicle_phase',
   'stations', CASE
@@ -103,7 +106,8 @@ export function resolveExecutionStatus(order: OperationOrder): {
   if (order.status === OrderStatus.FAULTED) {
     // 中心端取消後車端照協議回報 FAULTED：是操作結束，不是車輛故障，篩選也分開算
     const payload = (order.payload ?? {}) as Record<string, unknown>;
-    if (payload.cancel_requested_at) return { key: 'cancelled', label: '已中止（中心端取消）' };
+    const kind = closeKind(payload);
+    if (kind) return { key: 'cancelled', label: CLOSE_LABELS[kind] };
     return { key: 'faulted', label: '故障' };
   }
   if (hasPendingVehicleFault(order)) {
@@ -199,9 +203,10 @@ export function matchesTab(order: OperationOrder, tab: ShiftTab): boolean {
     orderBusinessKind({ lineKind: order.lineKind, payload: order.payload as Record<string, unknown> | null })
       ?? order.lineKind ?? '',
   ).toUpperCase();
+  // 入廠、出廠、調車（TRANSITION）歸整備班次頁籤，正線頁籤只列正線（BUG-029）
   if (tab === 'maintenance') {
-    return lineKind === 'MAINTENANCE';
+    return lineKind === 'MAINTENANCE' || lineKind === 'TRANSITION';
   }
   // 分類不明的單兩個分頁都不列（跟 listShiftRecords 的 SQL 一致），不拿班次代號猜
-  return lineKind === 'MAINLINE' || lineKind === 'TRANSITION' || lineKind === 'TEST';
+  return lineKind === 'MAINLINE' || lineKind === 'TEST';
 }

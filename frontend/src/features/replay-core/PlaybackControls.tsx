@@ -1,9 +1,10 @@
 import { SiteSelect } from '../../components/SiteSelect';
 import { Pause, Play, SkipBack, SkipForward } from "lucide-react";
 import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import type { TimelineGap, ReplayFrame } from "./replayState";
 import { formatClock, formatClockMs, formatDateTime, REPLAY_TIME_ZONE } from "./time";
-import { GAP_REASON, SOURCE_LABEL, STREAM_LABEL } from "./replayLabels";
+import { gapReasonLabel, sourceLabel, streamLabel } from "./replayLabels";
 import { REPLAY_SPEEDS, type ReplayPlayer, type ReplaySpeed } from "./useReplayPlayer";
 import { IconButton } from '../../components/ui';
 
@@ -29,6 +30,7 @@ export function PlaybackControls({
   timelineLabel: string;
   emptyMessage: string;
 }) {
+  const { t } = useTranslation();
   const span = window_ ? Math.max(1, window_.to - window_.from) : 1;
   const cursor = player.cursor;
   const disabled = cursor == null || !window_;
@@ -50,17 +52,17 @@ export function PlaybackControls({
       ) : (
         <>
           <p className="mt-1 text-body-s text-text-secondary">
-            {subtitle ? <>{subtitle}{"\u3000"}</> : null}
+            {subtitle ? <>{subtitle}{"　"}</> : null}
             {formatDateTime(window_.from)}～{formatClock(window_.to)}
-            {window_.ongoing ? "（進行中，載入時為止）" : ""}
+            {window_.ongoing ? t("replayCore.playback.ongoingSuffix") : ""}
             <span className="ml-2 text-body-xs text-text-quaternary">
               {timelineLabel}・{REPLAY_TIME_ZONE}
             </span>
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-2 sm:flex-nowrap sm:gap-3">
             <IconButton
-              label="上一幀"
-              title="上一幀（Shift＋←）"
+              label={t("replayCore.playback.prevFrame")}
+              title={t("replayCore.playback.prevFrameTitle")}
               hierarchy="subordinate"
               variant="tonal"
               onPress={player.stepPrev}
@@ -68,14 +70,14 @@ export function PlaybackControls({
               icon={<SkipBack />}
             />
             <IconButton
-              label={player.playing ? "暫停" : "播放"}
+              label={player.playing ? t("replayCore.playback.pause") : t("replayCore.playback.play")}
               onPress={player.playing ? player.pause : player.play}
               disabled={disabled}
               icon={player.playing ? <Pause /> : <Play />}
             />
             <IconButton
-              label="下一幀"
-              title="下一幀（Shift＋→）"
+              label={t("replayCore.playback.nextFrame")}
+              title={t("replayCore.playback.nextFrameTitle")}
               hierarchy="subordinate"
               variant="tonal"
               onPress={player.stepNext}
@@ -98,7 +100,7 @@ export function PlaybackControls({
                         key={index}
                         className={`absolute h-full rounded ${gap.reason === "not_recorded" ? "bg-status-inactive-light" : "bg-status-error-light"}`}
                         style={{ left: `${from * 100}%`, width: `${Math.max(0.5, (to - from) * 100)}%` }}
-                        title={GAP_REASON[gap.reason] ?? gap.reason}
+                        title={gapReasonLabel(gap.reason)}
                       />
                     );
                   })}
@@ -110,14 +112,14 @@ export function PlaybackControls({
                 step={1}
                 value={cursor != null ? Math.min(span, Math.max(0, cursor.t - window_.from)) : 0}
                 onChange={(event) => player.seek(window_.from + Number(event.target.value))}
-                aria-label="回放時間軸"
+                aria-label={t("replayCore.playback.timelineAria")}
                 className="relative w-full accent-link-theme-filled"
               />
             </div>
             <SiteSelect
               value={player.speed}
               onChange={(event) => player.setSpeed(Number(event.target.value) as ReplaySpeed)}
-              aria-label="回放倍速"
+              aria-label={t("replayCore.playback.speedAria")}
               size="sm"
               className="shrink-0"
             >
@@ -137,6 +139,7 @@ export function PlaybackControls({
 
 /** 目前這一幀：來源、序號、同一毫秒第幾筆；連續播放時游標是整毫秒，顯示最後套用的那一筆 */
 function FrameInfo({ player }: { player: ReplayPlayer }) {
+  const { t } = useTranslation();
   const frame: ReplayFrame | null = player.state?.last ?? null;
   const position = player.framePosition;
   return (
@@ -144,25 +147,25 @@ function FrameInfo({ player }: { player: ReplayPlayer }) {
       {frame ? (
         <>
           <span>
-            目前幀：<span className="text-text-secondary">{STREAM_LABEL[frame.stream] ?? frame.stream}</span>
+            {t("replayCore.playback.currentFramePrefix")}<span className="text-text-secondary">{streamLabel(frame.stream)}</span>
             {frame.vehicle_code ? `・${frame.vehicle_code}` : ""}
-            {frame.source ? `・${SOURCE_LABEL[frame.source] ?? frame.source}` : ""}
+            {frame.source ? `・${sourceLabel(frame.source)}` : ""}
           </span>
           <span className="font-mono">seq {frame.seq}</span>
           {position ? (
             <span>
-              同一毫秒第 {position.index}／{position.total} 筆
+              {t("replayCore.playback.sameMsPosition", { index: position.index, total: position.total })}
             </span>
           ) : null}
-          {player.cursor?.seq == null ? <span>（連續播放：已套用到這一毫秒的全部資料）</span> : null}
+          {player.cursor?.seq == null ? <span>{t("replayCore.playback.continuousNote")}</span> : null}
         </>
       ) : (
-        <span>目前幀：起點狀態（游標之前最後保存的資料）</span>
+        <span>{t("replayCore.playback.initialStateNote")}</span>
       )}
-      {player.atStart ? <span className="text-status-warning">已是第一幀</span> : null}
-      {player.atEnd ? <span className="text-status-warning">已是最後一幀</span> : null}
-      {player.buffering || player.stepping ? <span>載入回放資料…</span> : null}
-      <span className="ml-auto hidden text-text-disabled sm:inline">逐幀：Shift＋← ／ Shift＋→</span>
+      {player.atStart ? <span className="text-status-warning">{t("replayCore.playback.atFirstFrame")}</span> : null}
+      {player.atEnd ? <span className="text-status-warning">{t("replayCore.playback.atLastFrame")}</span> : null}
+      {player.buffering || player.stepping ? <span>{t("replayCore.playback.loadingData")}</span> : null}
+      <span className="ml-auto hidden text-text-disabled sm:inline">{t("replayCore.playback.stepShortcut")}</span>
     </div>
   );
 }

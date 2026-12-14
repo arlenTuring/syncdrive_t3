@@ -1,4 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
+import './ensureAuthLogsI18n'
 import { isChunkLoadError, reloadForNewBuild } from '../lib/chunkReload'
 import { Button } from './ui'
 
@@ -10,6 +12,36 @@ type Props = {
 type State = {
   error: Error | null
   remountKey: number
+}
+
+function ViewErrorFallback({
+  title,
+  message,
+  onRetry,
+}: {
+  title?: string
+  message: string
+  onRetry: () => void
+}) {
+  const { t } = useTranslation()
+  return (
+    <div className="flex h-full min-h-0 w-full flex-col items-center justify-center gap-4 bg-surface-background px-6 text-center">
+      <div className="max-w-lg space-y-2">
+        <h2 className="text-headline-5 text-text-primary">
+          {title ?? t('datePicker.ui.viewLoadFailed')}
+        </h2>
+        <p className="break-words font-mono text-body-xs text-status-error-emphasis">
+          {message}
+        </p>
+        <p className="text-body-xs text-text-quaternary">
+          {t('datePicker.ui.viewLoadFailedHint')}
+        </p>
+      </div>
+      <Button hierarchy="superior" variant="filled" onPress={onRetry}>
+        {t('datePicker.ui.retry')}
+      </Button>
+    </div>
+  )
 }
 
 /**
@@ -44,22 +76,11 @@ export class ViewErrorBoundary extends Component<Props, State> {
     const { error, remountKey } = this.state
     if (error) {
       return (
-        <div className="flex h-full min-h-0 w-full flex-col items-center justify-center gap-4 bg-surface-background px-6 text-center">
-          <div className="max-w-lg space-y-2">
-            <h2 className="text-headline-5 text-text-primary">
-              {this.props.title ?? '畫面載入失敗'}
-            </h2>
-            <p className="break-words font-mono text-body-xs text-status-error-emphasis">
-              {error.message}
-            </p>
-            <p className="text-body-xs text-text-quaternary">
-              若剛更新過程式，請先按重試；仍失敗再硬重新整理（Cmd+Shift+R）。
-            </p>
-          </div>
-          <Button hierarchy="superior" variant="filled" onPress={this.handleRetry}>
-            重試
-          </Button>
-        </div>
+        <ViewErrorFallback
+          title={this.props.title}
+          message={error.message}
+          onRetry={this.handleRetry}
+        />
       )
     }
 

@@ -11,6 +11,21 @@ type CleanupCriteria = { category: CleanupCategory; from?: number; to: number; v
 
 const PLAN_TTL_MS = 10 * 60_000;
 const BATCH_SIZE = 2_000;
+
+/**
+ * 各類別清理後要回收空間的資料表（BUG-016）。原始遙測是 Timescale hypertable，用 drop_chunks／保留政策回收，不在這裡。
+ */
+const RECLAIM_TABLES: Partial<Record<CleanupCategory, string[]>> = {
+  vehicle_history: ['vehicle_history_frames'],
+  degraded_replay: ['degraded_replay_frames', 'degraded_replay_sessions'],
+  security_events: ['security_event_logs'],
+  bulk_logs: ['command_logs', 'junction_interlock_logs'],
+};
+/** 表內只剩這麼少列、卻還佔超過門檻的空間時，才整理重寫（VACUUM FULL 會鎖表，列數少才幾秒鐘） */
+export const FULL_VACUUM_MAX_LIVE_ROWS = 100_000;
+export const FULL_VACUUM_MIN_BYTES = 256 * 1024 * 1024;
+
+export type ReclaimResult = { table: string; bytesBefore: number; bytesAfter: number; vacuum: 'plain' | 'full' | 'failed'; error?: string };
 const CATEGORY_INFO: Record<CleanupCategory, { label: string; impact: string; tables: string[]; vehicleFilter: boolean; trustedTime: string }> = {
   vehicle_history: { label: '一般運行歷史', impact: '清除後該期間無法完整回放；系統會留下「已依保留政策清除」缺段。', tables: ['vehicle_history_frames', 'vehicle_history_segments', 'vehicle_history_gaps', 'vehicle_history_stream_keys'], vehicleFilter: true, trustedTime: 'received_at（後端接收時間）' },
   degraded_replay: { label: '歷史降級回放', impact: '只處理已結束的回放 Session；進行中 Session 與仍被引用的地圖快照會保留。', tables: ['degraded_replay_frames', 'degraded_replay_sessions', 'degraded_replay_maps'], vehicleFilter: true, trustedTime: 'received_at／ended_real（後端時間）' },
@@ -25,6 +40,19 @@ function telemetrySchedule(job: { config?: { drop_after?: string } } | null) {
   if (!job) return { enabled: false };
   const match = /^(\d+) (day|hour)/.exec(job.config?.drop_after ?? '');
   return match ? { enabled: true, retention_value: Number(match[1]), retention_unit: match[2] } : { enabled: true };
+}
+
+export const POLICY_RETENTION_MAX = 3650;
+export const POLICY_INTERVAL_MIN = 15;
+export const POLICY_INTERVAL_MAX = 10080;
+
+/** 保留政策的數值上下限；預覽與儲存共用，避免一邊擋一邊不擋（BUG-038） */
+export function assertPolicyLimits(unit: unknown, value: number, interval: number): void {
+  const reasons: string[] = [];
+  if (unit !== 'hour' && unit !== 'day') reasons.push('保留單位要是小時或天');
+  if (!Number.isInteger(value) || value < 1 || value > POLICY_RETENTION_MAX) reasons.push(`保留期限要是 1～${POLICY_RETENTION_MAX} 的整數`);
+  if (!Number.isInteger(interval) || interval < POLICY_INTERVAL_MIN || interval > POLICY_INTERVAL_MAX) reasons.push(`執行間隔要是 ${POLICY_INTERVAL_MIN}～${POLICY_INTERVAL_MAX} 分鐘的整數`);
+  if (reasons.length > 0) throw new BadRequestException(`保留期限或執行間隔無效：${reasons.join('；')}`);
 }
 
 @Injectable()
@@ -242,7 +270,7 @@ export class DataRetentionService implements OnModuleInit, OnModuleDestroy {
       let deleted = 0;
       while (true) {
         const [state] = await this.db.query(`SELECT stop_requested FROM data_cleanup_jobs WHERE id=$1`, [jobId]);
-        if (state?.stop_requested) { await this.finish(jobId, 'stopped', deleted, beforeDb, beforeDisk); return; }
+        if (state?.stop_requested) { await this.finish(jobId, 'stopped', deleted, beforeDb, beforeDisk, deleted > 0 ? await this.reclaimSpace(criteria.category) : []); return; }
         const count = await this.deleteBatch(criteria);
         deleted += count;
         await this.db.query(`UPDATE data_cleanup_jobs SET deleted_count=$2 WHERE id=$1`, [jobId, deleted]);
@@ -251,7 +279,8 @@ export class DataRetentionService implements OnModuleInit, OnModuleDestroy {
       // 沒刪到資料就不用重算串流索引，也不用記缺段
       if (criteria.category === 'vehicle_history' && deleted > 0) await this.finalizeHistory(criteria);
       if (criteria.category === 'degraded_replay') await this.db.query(`DELETE FROM degraded_replay_maps m WHERE NOT EXISTS (SELECT 1 FROM degraded_replay_sessions s WHERE s.map_hash=m.map_hash)`);
-      await this.finish(jobId, 'completed', deleted, beforeDb, beforeDisk);
+      const reclaim = deleted > 0 ? await this.reclaimSpace(criteria.category) : [];
+      await this.finish(jobId, 'completed', deleted, beforeDb, beforeDisk, reclaim);
     } catch (error) {
       const failedAt = Date.now();
       const message = error instanceof Error ? error.message : String(error);
@@ -266,9 +295,19 @@ export class DataRetentionService implements OnModuleInit, OnModuleDestroy {
   }
 
   private diskFree() { try { const s = statfsSync(process.env.DATA_STORAGE_PATH || process.cwd()); return Number(s.bavail) * Number(s.bsize); } catch { return null; } }
-  private async finish(jobId: string, status: 'completed' | 'stopped', deleted: number, beforeDb: number, beforeDisk: number | null) {
+  private async finish(jobId: string, status: 'completed' | 'stopped', deleted: number, beforeDb: number, beforeDisk: number | null, reclaim: ReclaimResult[] = []) {
     const [after] = await this.db.query(`SELECT pg_database_size(current_database())::bigint bytes`); const afterDisk = this.diskFree();
-    const result = { databaseBytesBefore: beforeDb, databaseBytesAfter: Number(after.bytes), diskFreeBytesBefore: beforeDisk, diskFreeBytesAfter: afterDisk, note: '批次 DELETE 的空間通常先供 PostgreSQL 重用，不保證立即縮檔或歸還作業系統；未執行 VACUUM FULL。' };
+    const done = reclaim.filter((r) => r.vacuum !== 'failed').map((r) => r.table);
+    const full = reclaim.filter((r) => r.vacuum === 'full').map((r) => r.table);
+    const failed = reclaim.filter((r) => r.vacuum === 'failed').map((r) => r.table);
+    const note = reclaim.length === 0
+      ? '沒有執行空間回收（沒刪到資料，或此類別由資料庫保留政策回收）。'
+      : [
+          done.length ? `已對 ${done.join('、')} 執行 VACUUM，刪除的空間供新資料重用` : '',
+          full.length ? `${full.join('、')} 剩下的資料很少，另外整理重寫（VACUUM FULL），空間已還給作業系統` : '',
+          failed.length ? `${failed.join('、')} 空間回收失敗，改由資料庫自動 VACUUM 處理` : '',
+        ].filter(Boolean).join('；') + '。';
+    const result = { databaseBytesBefore: beforeDb, databaseBytesAfter: Number(after.bytes), diskFreeBytesBefore: beforeDisk, diskFreeBytesAfter: afterDisk, reclaim, note };
     await this.db.query(`UPDATE data_cleanup_jobs SET status=$2, deleted_count=$3, result=$4, finished_at=$5 WHERE id=$1`, [jobId, status, deleted, result, Date.now()]);
     await this.db.query(`UPDATE data_retention_policies p SET last_success_at=CASE WHEN $2='completed' THEN $3 ELSE last_success_at END, next_run_at=CASE WHEN enabled THEN $3 + interval_minutes * 60000::bigint ELSE NULL END, last_error=NULL FROM data_cleanup_jobs j WHERE j.id=$1 AND j.trigger='policy' AND p.category=j.category`, [jobId, status, Date.now()]);
   }
@@ -294,6 +333,53 @@ export class DataRetentionService implements OnModuleInit, OnModuleDestroy {
     const clause = this.clause(c, time); const rows = await this.db.query(`WITH targets AS (SELECT ctid FROM ${table} WHERE ${extra} AND ${clause.sql} LIMIT ${BATCH_SIZE}), deleted AS (DELETE FROM ${table} t USING targets x WHERE t.ctid=x.ctid RETURNING 1) SELECT count(*)::int count FROM deleted`, clause.values); return Number(rows[0]?.count ?? 0);
   }
 
+  /**
+   * 刪除後回收空間（BUG-016）。
+   *
+   * 只用 DELETE 時，死掉的列要等自動 VACUUM 才能重用；運行歷史每小時刪一批、同時一直寫入，
+   * 自動 VACUUM 跟不上就會一直長大（曾經 6.7 GB 只剩 45 列）。這裡每次清完：
+   * 1. 一律做一般 VACUUM：標記可重用空間、截掉檔尾空頁，不擋寫入。
+   * 2. 若表內只剩很少列卻還佔很大空間（例如手動清空、重置之後），再做 VACUUM FULL 把檔案縮小。
+   *    VACUUM FULL 會鎖表，所以限定列數少（幾秒內完成），等鎖最多 5 秒、執行最多 2 分鐘，拿不到就跳過，下次再試。
+   */
+  private async reclaimSpace(category: CleanupCategory): Promise<ReclaimResult[]> {
+    const results: ReclaimResult[] = [];
+    for (const table of RECLAIM_TABLES[category] ?? []) {
+      const size = async () => Number((await this.db.query(`SELECT pg_total_relation_size($1::regclass)::bigint bytes`, [table]))[0]?.bytes ?? 0);
+      const bytesBefore = await size();
+      try {
+        // PARALLEL 0：平行清索引要用共享記憶體（/dev/shm），Docker 預設只有 64 MB，實測會失敗
+        // 「could not resize shared memory segment ... No space left on device」。自動 VACUUM 本來就不平行。
+        await this.db.query(`VACUUM (ANALYZE, PARALLEL 0) ${table}`);
+        const [stat] = await this.db.query(`SELECT n_live_tup::bigint live FROM pg_stat_user_tables WHERE relname=$1`, [table]);
+        const live = Number(stat?.live ?? 0);
+        let vacuum: ReclaimResult['vacuum'] = 'plain';
+        if (live <= FULL_VACUUM_MAX_LIVE_ROWS && (await size()) >= FULL_VACUUM_MIN_BYTES) {
+          const runner = this.db.createQueryRunner();
+          try {
+            await runner.connect();
+            await runner.query(`SET lock_timeout = '5s'`);
+            await runner.query(`SET statement_timeout = '120s'`);
+            await runner.query(`VACUUM (FULL, ANALYZE) ${table}`);
+            vacuum = 'full';
+          } catch (error) {
+            this.logger.warn(`${table} VACUUM FULL 跳過：${error instanceof Error ? error.message : String(error)}`);
+          } finally {
+            await runner.query(`RESET lock_timeout`).catch(() => undefined);
+            await runner.query(`RESET statement_timeout`).catch(() => undefined);
+            await runner.release().catch(() => undefined);
+          }
+        }
+        results.push({ table, bytesBefore, bytesAfter: await size(), vacuum });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        this.logger.warn(`${table} 空間回收失敗：${message}`);
+        results.push({ table, bytesBefore, bytesAfter: bytesBefore, vacuum: 'failed', error: message });
+      }
+    }
+    return results;
+  }
+
   private async finalizeHistory(c: CleanupCriteria) {
     await this.db.query(`INSERT INTO vehicle_history_gaps(segment_id,vehicle_code,from_real,to_real,reason,count,detail) VALUES(NULL,$1,$2,$3,'retention_cleanup',0,'資料已依手動清理或保留政策清除')`, [c.vehicleCode ?? null, c.from ?? 0, c.to]);
     // 錄製器每秒都在 upsert 串流索引（依 stream_key COLLATE "C" 排序）；這裡也照同樣順序鎖列、只動真的有變的列，
@@ -307,7 +393,7 @@ export class DataRetentionService implements OnModuleInit, OnModuleDestroy {
   async previewPolicy(category: string, input: any, operatorId: string) {
     const unit = input?.retentionUnit === 'hour' ? 'hour' : input?.retentionUnit === 'day' ? 'day' : null;
     const value = Number(input?.retentionValue); const interval = Number(input?.intervalMinutes);
-    if (!unit || !Number.isInteger(value) || value < 1 || value > 3650 || !Number.isInteger(interval) || interval < 15 || interval > 10080) throw new BadRequestException('保留期限或執行間隔無效');
+    assertPolicyLimits(unit, value, interval);
     const duration = value * (unit === 'day' ? 86_400_000 : 3_600_000);
     const plan = await this.preview({ category, to: Date.now() - duration }, operatorId);
     await this.db.query(`UPDATE data_cleanup_plans SET criteria=criteria || $2::jsonb WHERE id=$1`, [plan.planId, JSON.stringify({ purpose: 'policy', proposedPolicy: { enabled: Boolean(input.enabled), retentionValue: value, retentionUnit: unit, intervalMinutes: interval } })]);
@@ -317,7 +403,8 @@ export class DataRetentionService implements OnModuleInit, OnModuleDestroy {
   async savePolicy(category: string, input: any, operatorId: string) {
     if (!CATEGORY_INFO[category as CleanupCategory]) throw new BadRequestException('不支援的資料類別');
     const enabled = Boolean(input?.enabled); const value = Number(input?.retentionValue); const unit = input?.retentionUnit; const interval = Number(input?.intervalMinutes);
-    if (!['hour','day'].includes(unit) || !Number.isInteger(value) || value < 1 || !Number.isInteger(interval) || interval < 15) throw new BadRequestException('政策設定無效');
+    // 跟預覽同一套上限（BUG-038：儲存原本沒有上限，存 999999 天、間隔 99999999 分鐘會排到 2217 年）
+    assertPolicyLimits(unit, value, interval);
     const [stored] = await this.db.query(`SELECT * FROM data_retention_policies WHERE category=$1`, [category]);
     const current = category === 'telemetry' ? { ...stored, ...telemetrySchedule(await this.legacyTelemetryPolicy()) } : stored;
     const oldMs = Number(current?.retention_value ?? value) * (current?.retention_unit === 'hour' ? 3_600_000 : 86_400_000); const newMs = value * (unit === 'hour' ? 3_600_000 : 86_400_000);

@@ -1,4 +1,5 @@
-import { BadRequestException, Controller, Get, Query } from '@nestjs/common';
+import { BadRequestException, Controller, Get, Query, Req } from '@nestjs/common';
+import type { Request } from 'express';
 import {
   ApiBadRequestResponse,
   ApiOkResponse,
@@ -54,10 +55,12 @@ export class VehicleEtaController {
   @ApiOkResponse({ type: VehicleEtaByStationResponseDto })
   @ApiBadRequestResponse({ type: EtaErrorDto, description: '參數格式錯誤' })
   async byStation(
+    @Req() req: Request & { vehicleScope?: string[] },
     @Query('station_id') stationId?: string | string[],
     @Query('limit_per_station') limitPerStation?: string,
   ): Promise<VehicleEtaByStationResponseDto> {
     return this.vehicleEtaService.getByStation({
+      scope: req?.vehicleScope,
       stationIds: toStringArray(stationId),
       limitPerStation: parseCountParam(
         limitPerStation,
@@ -91,10 +94,12 @@ export class VehicleEtaController {
   @ApiOkResponse({ type: VehicleEtaByVehicleResponseDto })
   @ApiBadRequestResponse({ type: EtaErrorDto, description: '參數格式錯誤' })
   async byVehicle(
+    @Req() req: Request & { vehicleScope?: string[] },
     @Query('vehicle_code') vehicleCode?: string | string[],
     @Query('next_stops') nextStops?: string,
   ): Promise<VehicleEtaByVehicleResponseDto> {
     return this.vehicleEtaService.getByVehicle({
+      scope: req?.vehicleScope,
       vehicleCodes: toStringArray(vehicleCode),
       nextStops: parseCountParam(
         nextStops,

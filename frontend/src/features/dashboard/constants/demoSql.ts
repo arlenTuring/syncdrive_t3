@@ -234,7 +234,16 @@ SELECT
   severity::text AS severity
 FROM security_event_logs
 WHERE created_at >= ${DAY_MS}
-ORDER BY created_at DESC
+-- 置頂：未確認的嚴重、警告事件排在前面，同一級再照時間（BUG-072）。路口聯鎖請求一天兩千多筆，
+-- 只照時間排會把故障擠出清單
+ORDER BY
+  CASE
+    WHEN COALESCE(is_acknowledged, false) THEN 3
+    WHEN severity::text = 'CRITICAL' THEN 0
+    WHEN severity::text = 'WARNING' THEN 1
+    ELSE 2
+  END,
+  created_at DESC
 LIMIT 12
 `.trim();
 
@@ -254,7 +263,7 @@ export const SHIFT_CENTER_SUMMARY_SQL = `
 SELECT
   COUNT(*)::int AS total_shifts,
   COUNT(*) FILTER (WHERE status = 'END')::int AS completed_shifts,
-  COUNT(*) FILTER (WHERE status = 'FAULTED')::int AS delayed_shifts,
+  COUNT(*) FILTER (WHERE status = 'FAULTED' AND NOT (payload ? 'cancel_requested_at'))::int AS delayed_shifts,
   COALESCE(
     ROUND(
       100.0 * COUNT(*) FILTER (WHERE status = 'END')::numeric
@@ -364,8 +373,8 @@ export const DEPLOYMENT_MAJOR_EVENTS_SQL = `
 SELECT
   COALESCE(NULLIF(display_message, ''), NULLIF(category_label, ''), event_code::text) AS event_title,
   COALESCE(vehicle_code, '') || ' 嚴重' AS event_level,
-  TO_CHAR(to_timestamp(created_at / 1000) AT TIME ZONE 'Asia/Taipei', 'YYYY.MM.DD') AS event_date,
-  TO_CHAR(to_timestamp(created_at / 1000) AT TIME ZONE 'Asia/Taipei', 'HH24:MI:SS') AS event_time,
+  TO_CHAR(to_timestamp(created_at / 1000) AT TIME ZONE current_setting('TimeZone'), 'YYYY.MM.DD') AS event_date,
+  TO_CHAR(to_timestamp(created_at / 1000) AT TIME ZONE current_setting('TimeZone'), 'HH24:MI:SS') AS event_time,
   '無更多事件'::text AS empty_hint
 FROM security_event_logs
 WHERE severity = 'CRITICAL'
@@ -401,14 +410,14 @@ SELECT
     ORDER BY offset_minutes ASC
     LIMIT 1
   )::int AS next_val,
-  to_char(date_trunc('minute', timezone('Asia/Taipei', NOW())) + interval '60 minutes', 'HH24:MI') AS next_hint
+  to_char(date_trunc('minute', timezone(current_setting('TimeZone'), NOW())) + interval '60 minutes', 'HH24:MI') AS next_hint
 `.trim();
 
 /** 運能趨勢折線：當前運能（過去～現在）+ 預期走勢（現在～未來） */
 export const CAPACITY_TREND_CHART_SQL = `
 SELECT
   to_char(
-    date_trunc('minute', timezone('Asia/Taipei', NOW())) + (offset_minutes || ' minutes')::interval,
+    date_trunc('minute', timezone(current_setting('TimeZone'), NOW())) + (offset_minutes || ' minutes')::interval,
     'HH24:MI'
   ) AS time,
   actual_util,
@@ -628,6 +637,7 @@ FROM (
 
 /** 正線班次：每筆訂單（YYMMDD-trip_code）+ route_id 站點巢狀結構 */
 export const MAINLINE_SHIFTS_SQL = `
+-- 時間照系統基礎設定的時區：查詢服務每次執行前把連線時區設成它（BUG-093），不寫死台北
 WITH ${MAP_STATION_NAMES_CTE},
 active_orders AS (
   SELECT
@@ -641,8 +651,8 @@ active_orders AS (
     ${orderBusinessKindSql('o')} AS business_kind,
     CASE
       WHEN o.planned_start IS NOT NULL THEN
-        EXTRACT(HOUR FROM timezone('Asia/Taipei', to_timestamp(o.planned_start / 1000)))::int * 60
-        + EXTRACT(MINUTE FROM timezone('Asia/Taipei', to_timestamp(o.planned_start / 1000)))::int
+        EXTRACT(HOUR FROM timezone(current_setting('TimeZone'), to_timestamp(o.planned_start / 1000)))::int * 60
+        + EXTRACT(MINUTE FROM timezone(current_setting('TimeZone'), to_timestamp(o.planned_start / 1000)))::int
       -- 沒有計畫發車時刻就是沒有，不從班次代號推
       ELSE NULL
     END AS trip_start_minutes,
@@ -982,10 +992,15 @@ SELECT
       LPAD((o.trip_start_minutes % 60)::int::text, 2, '0')
     ELSE to_char(to_timestamp(COALESCE(o.planned_start, o.created_at) / 1000.0), 'HH24:MI')
   END AS depart_time,
+  -- 實際發車（車端回報開始的時刻）；班表部署管理「實際發車時間」欄寫成「預計 → 實際」（deploy.html）
+  to_char(
+    timezone(current_setting('TimeZone'), to_timestamp(NULLIF(COALESCE(o.payload->>'op_started_at', o.payload->>'actual_started_at'), '')::numeric / 1000.0)),
+    'HH24:MI'
+  ) AS actual_depart_time,
   -- 到站時間。原本是「開車時間 + 6 分」的假值，但每一筆都有 planned_end，照它寫。
   to_char(
     timezone(
-      'Asia/Taipei',
+      current_setting('TimeZone'),
       to_timestamp(COALESCE(o.planned_end, (o.payload->'destination'->>'arrive_at')::bigint, o.created_at + 360000) / 1000.0)
     ),
     'HH24:MI'
@@ -1099,8 +1114,13 @@ SELECT
   '整備站點' AS station_label,
   CASE WHEN o.status = 'PENDING' THEN '預計開始' ELSE '完成預估' END AS eta_label,
   COALESCE(NULLIF(o.eta_remain, ''), '—') AS eta_remain,
-  to_char(timezone('Asia/Taipei', to_timestamp(o.planned_start / 1000.0)), 'HH24:MI') AS depart_time,
-  to_char(timezone('Asia/Taipei', to_timestamp(o.planned_end / 1000.0)), 'HH24:MI') AS end_time,
+  to_char(timezone(current_setting('TimeZone'), to_timestamp(o.planned_start / 1000.0)), 'HH24:MI') AS depart_time,
+  to_char(timezone(current_setting('TimeZone'), to_timestamp(o.planned_end / 1000.0)), 'HH24:MI') AS end_time,
+  -- 實際發車（車端回報開始的時刻）；班表部署管理「實際發車時間」欄寫成「預計 → 實際」（deploy.html）
+  to_char(
+    timezone(current_setting('TimeZone'), to_timestamp(NULLIF(COALESCE(o.payload->>'op_started_at', o.payload->>'actual_started_at'), '')::numeric / 1000.0)),
+    'HH24:MI'
+  ) AS actual_depart_time,
   COALESCE((o.payload->>'route_progress')::int, CASE WHEN o.status = 'PENDING' THEN 0 ELSE NULL END) AS route_progress,
   (o.status = 'FAULTED') AS is_alert,
   COALESCE(NULLIF(o.payload->>'operation_action', ''), o.payload->>'task_type', '') AS operation_action,

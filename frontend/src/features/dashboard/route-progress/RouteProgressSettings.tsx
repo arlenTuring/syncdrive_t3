@@ -321,12 +321,12 @@ export function RouteProgressSettings({
         <div className="space-y-2 pt-2 border-t border-border-quaternary">
           <div className="flex items-center justify-between">
             <SH icon={<MapPin size={12} />} label={t('dashboard.routeProgress.manualStations')} color="#00BC7D" />
-            <IconButton size="small" hierarchy="subordinate" variant="standard" onPress={addStation} label="新增" icon={<Plus />} />
+            <IconButton size="small" hierarchy="subordinate" variant="standard" onPress={addStation} label={t('dashboard.properties.add')} icon={<Plus />} />
           </div>
           {w.stations.map((s, i) => (
             <div
               key={s.id}
-              className="flex items-center gap-1 bg-zinc-800/40 p-1.5 rounded border border-border-quaternary"
+              className="flex items-center gap-1 bg-surface-secondary p-1.5 rounded border border-border-quaternary"
             >
               <input
                 value={s.name}
@@ -335,7 +335,7 @@ export function RouteProgressSettings({
                 placeholder={t('dashboard.routeProgress.stationName')}
                 style={{ fontSize: 10 }}
               />
-              <IconButton size="small" hierarchy="danger" variant="standard" onPress={() => removeStation(i)} label="刪除" icon={<Trash2 />} />
+              <IconButton size="small" hierarchy="danger" variant="standard" onPress={() => removeStation(i)} label={t('common.delete')} icon={<Trash2 />} />
             </div>
           ))}
         </div>
@@ -347,7 +347,7 @@ export function RouteProgressSettings({
           <div className="flex gap-1">
             <Button hierarchy="subordinate" variant="tonal" title={t('dashboard.routeProgress.loadCatalog')} onPress={() => onUpdate({ actionIconRules: buildCatalogActionRules() })}>{t('dashboard.routeProgress.catalogBtn')}</Button>
             <Button hierarchy="subordinate" variant="tonal" title={t('dashboard.routeProgress.loadSample')} onPress={() => onUpdate({ actionIconRules: [...DEFAULT_ROUTE_ACTION_ICON_RULES] })}>{t('dashboard.routeProgress.sampleBtn')}</Button>
-            <IconButton size="small" hierarchy="subordinate" variant="standard" onPress={addRule} label="新增" icon={<Plus />} />
+            <IconButton size="small" hierarchy="subordinate" variant="standard" onPress={addRule} label={t('dashboard.properties.add')} icon={<Plus />} />
           </div>
         </div>
         {rules.length === 0 && (
@@ -363,7 +363,7 @@ export function RouteProgressSettings({
                 placeholder={t('dashboard.routeProgress.ruleLabel')}
                 style={{ fontSize: 10 }}
               />
-              <IconButton size="small" hierarchy="danger" variant="standard" onPress={() => removeRule(i)} label="刪除" icon={<Trash2 />} />
+              <IconButton size="small" hierarchy="danger" variant="standard" onPress={() => removeRule(i)} label={t('common.delete')} icon={<Trash2 />} />
             </div>
             <input
               value={rule.sourceVarKey}

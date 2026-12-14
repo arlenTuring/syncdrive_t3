@@ -121,7 +121,8 @@ export class VideoStorageService implements OnModuleInit, OnModuleDestroy {
       bytes = null;
     }
     const ok = bytes !== null && bytes > 0;
-    const end = durationMs !== null ? start + Math.round(durationMs) : endHint ?? start;
+    // 錄影伺服器回的長度是小數秒，換成毫秒會有小數；資料庫欄位是整數，要先取整（BUG-053）
+    const end = durationMs !== null ? start + Math.round(durationMs) : Math.round(endHint ?? start);
     const now = Date.now();
     const rows: Array<{ id: string }> = await this.dataSource.query(
       `INSERT INTO video_recording_segments (source_id, revision_id, segment_key, start_at, end_at, status, bytes, timestamp_basis, failure_reason, created_at, updated_at)
@@ -170,7 +171,7 @@ export class VideoStorageService implements OnModuleInit, OnModuleDestroy {
         if (!stat) continue;
         if (!next && Date.now() - stat.mtimeMs < 90_000) break; // 還在寫入
         const span = spans.find((s) => Date.parse(s.start) <= start + 1_000 && Date.parse(s.start) + s.duration * 1000 > start);
-        const spanEnd = span ? Date.parse(span.start) + span.duration * 1000 : null;
+        const spanEnd = span ? Math.round(Date.parse(span.start) + span.duration * 1000) : null;
         const nextStart = next ? parseSegmentStart(next)! : null;
         const end = Math.min(...[spanEnd, nextStart, start + segmentSeconds() * 3 * 1000].filter((v): v is number => v !== null && v > start));
         await this.indexSegment(dir.name, `${dir.name}/${f}`, null, Number.isFinite(end) ? end : start);
@@ -346,12 +347,18 @@ export class VideoStorageService implements OnModuleInit, OnModuleDestroy {
 
   // ── 回收 ─────────────────────────────────────────────
   async maintenance() {
-    try {
-      await this.scanRecordings();
-      await this.retention();
-      await this.fillChecksums();
-    } catch (error) {
-      this.logger.warn(`錄影維護失敗：${(error as Error).message}`);
+    // 三件事各自執行：片段索引失敗不能連帶讓保留清理也停掉（BUG-053 時清理整天沒跑）
+    const steps: Array<[string, () => Promise<unknown>]> = [
+      ['片段索引', () => this.scanRecordings()],
+      ['保留清理', () => this.retention()],
+      ['校驗碼', () => this.fillChecksums()],
+    ];
+    for (const [label, run] of steps) {
+      try {
+        await run();
+      } catch (error) {
+        this.logger.warn(`錄影維護失敗（${label}）：${(error as Error).message}`);
+      }
     }
   }
 
@@ -365,6 +372,13 @@ export class VideoStorageService implements OnModuleInit, OnModuleDestroy {
       [now - p.retentionDays * DAY, now],
     );
     deleted += await this.deleteSegments(expired.map((r: { id: string }) => r.id), '已超過保留天數');
+    // 刪到一半被中斷（例如後端重開）的片段會停在 DELETE_PENDING，上面的條件撿不到，永遠是「待刪除」（BUG-095）。
+    // 放超過 10 分鐘的接著刪完：刪檔是 force，檔案已經不在也照樣定案成 DELETED
+    const stuck = await this.dataSource.query(
+      `SELECT id FROM video_recording_segments WHERE status = 'DELETE_PENDING' AND updated_at < $1 ORDER BY start_at LIMIT 500`,
+      [now - 10 * 60_000],
+    );
+    deleted += await this.deleteSegments(stuck.map((r: { id: string }) => r.id), '接續中斷的刪除');
     let n = await this.numbers(p);
     if (n.usedBytes > (n.allowedBytes * p.highWatermarkPct) / 100) {
       const target = (n.allowedBytes * p.lowWatermarkPct) / 100;

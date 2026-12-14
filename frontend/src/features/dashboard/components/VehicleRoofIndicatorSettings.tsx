@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import type { CanvasElementProps } from '../types';
 import {
   DEFAULT_ROOF_INDICATOR,
@@ -16,6 +17,7 @@ export function VehicleRoofIndicatorSettings({
   el: CanvasElementProps;
   onUpdate: (p: Partial<CanvasElementProps>) => void;
 }) {
+  const { t } = useTranslation();
   const current = resolveRoofIndicatorConfig(el.vehicleRoofIndicator);
   const patch = (p: Partial<VehicleRoofIndicatorConfig>) =>
     onUpdate({ vehicleRoofIndicator: { ...current, ...p } });
@@ -40,20 +42,24 @@ export function VehicleRoofIndicatorSettings({
 
   return (
     <div className="space-y-2 rounded-lg border border-border-theme-light bg-surface-theme-light p-3">
-      <div className="text-caption-2 uppercase text-text-theme">車頂軌道進度</div>
+      <div className="text-caption-2 uppercase text-text-theme">
+        {t('dashboardExt.roofIndicator.title', { defaultValue: '車頂軌道進度' })}
+      </div>
       <p className="text-caption-2 text-text-quaternary">
-        名稱＝車目前判給的軌道；線段左端是這次通行的入口、箭頭是出口；百分比是這條軌道走了幾成（換軌道重算，不是整張訂單的進度）。停在格位、在場區移動（沒有對應軌道）時不顯示。
+        {t('dashboardExt.roofIndicator.hint', {
+          defaultValue: '名稱＝車目前判給的軌道；線段左端是這次通行的入口、箭頭是出口；百分比是這條軌道走了幾成（換軌道重算，不是整張訂單的進度）。停在格位、在場區移動（沒有對應軌道）時不顯示。',
+        })}
       </p>
-      {check('enabled', '顯示')}
+      {check('enabled', t('dashboardExt.roofIndicator.show', { defaultValue: '顯示' }))}
       {current.enabled && (
         <>
           <div className="grid grid-cols-2 gap-1.5">
-            {check('showTrackName', '軌道名稱')}
-            {check('showPercent', '百分比')}
+            {check('showTrackName', t('dashboardExt.roofIndicator.trackName', { defaultValue: '軌道名稱' }))}
+            {check('showPercent', t('dashboardExt.roofIndicator.percent', { defaultValue: '百分比' }))}
           </div>
           <div className="grid grid-cols-2 gap-1.5">
             <label className="block text-caption-2 text-text-quaternary">
-              字級（px）
+              {t('dashboardExt.roofIndicator.fontSizePx', { defaultValue: '字級（px）' })}
               <input
                 type="number"
                 min={8}
@@ -64,7 +70,7 @@ export function VehicleRoofIndicatorSettings({
               />
             </label>
             <label className="block text-caption-2 text-text-quaternary">
-              線段長度（px）
+              {t('dashboardExt.roofIndicator.barLengthPx', { defaultValue: '線段長度（px）' })}
               <input
                 type="number"
                 min={24}
@@ -76,10 +82,10 @@ export function VehicleRoofIndicatorSettings({
             </label>
           </div>
           <div className="grid grid-cols-2 gap-1.5">
-            {color('progressColor', '已走線段／移動點')}
-            {color('railColor', '未走線段／入口／出口')}
-            {color('textColor', '文字')}
-            {color('backgroundColor', '底色')}
+            {color('progressColor', t('dashboardExt.roofIndicator.progressColor', { defaultValue: '已走線段／移動點' }))}
+            {color('railColor', t('dashboardExt.roofIndicator.railColor', { defaultValue: '未走線段／入口／出口' }))}
+            {color('textColor', t('dashboardExt.roofIndicator.textColor', { defaultValue: '文字' }))}
+            {color('backgroundColor', t('dashboardExt.roofIndicator.bgColor', { defaultValue: '底色' }))}
           </div>
         </>
       )}

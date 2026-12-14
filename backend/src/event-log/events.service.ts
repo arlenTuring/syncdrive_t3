@@ -293,9 +293,26 @@ export class EventsService {
       acknowledgedAt: row.acknowledged_at === null ? null : Number(row.acknowledged_at),
       acknowledgedByName: row.acknowledged_by_name,
       acknowledgementNote: row.acknowledgement_note,
-      // 設備恢復狀態只接受有契約的真實來源；目前沒有，一律未知
-      recoveryStatus: 'UNKNOWN' as const,
     };
+  }
+
+  /**
+   * 復原狀態（BUG-068）：車端沒有「已復原」的回報契約，改看事件之後這台車有沒有再正常跑完一張訂單——
+   * 有＝已恢復營運（附時間）；嚴重／警告事件之後還沒有＝尚未恢復；資訊類事件或不是車輛事件＝不適用。
+   */
+  private async recovery(row: EventRow): Promise<{ recoveryStatus: 'RECOVERED' | 'NOT_RECOVERED' | 'NOT_APPLICABLE'; recoveredAt: number | null }> {
+    const severity = String(row.severity ?? '').toUpperCase();
+    if (!row.vehicle_code || (severity !== 'CRITICAL' && severity !== 'WARNING')) {
+      return { recoveryStatus: 'NOT_APPLICABLE', recoveredAt: null };
+    }
+    const [next] = await this.dataSource.query(
+      `SELECT min(completed_at)::text AS at FROM operation_orders
+        WHERE vehicle_code = $1 AND status = 'END' AND completed_at > $2`,
+      [row.vehicle_code, String(row.created_at)],
+    );
+    return next?.at
+      ? { recoveryStatus: 'RECOVERED', recoveredAt: Number(next.at) }
+      : { recoveryStatus: 'NOT_RECOVERED', recoveredAt: null };
   }
 
   private parseId(id: string) {
@@ -319,6 +336,7 @@ export class EventsService {
     );
     return {
       ...this.present(row, labels),
+      ...(await this.recovery(row)),
       sop: type && (type.sopText || type.sopUrl) ? { text: type.sopText, url: type.sopUrl } : null,
       location: redact(row.location),
       params: redact(row.params),

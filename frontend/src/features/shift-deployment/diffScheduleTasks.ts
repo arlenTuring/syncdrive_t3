@@ -1,3 +1,5 @@
+import type { TFunction } from 'i18next';
+import i18n from '../../i18n';
 import type { StatusTagStyle } from '../../components/StatusTag';
 import type {
   GeneratedScheduleBlock,
@@ -30,16 +32,7 @@ const SKIP_SOURCES = new Set<ScheduleBlockSource>([
   'relief_loop',
 ]);
 
-const TASK_LABEL: Partial<Record<ScheduleEngineTaskType, string>> = {
-  passenger: '載客',
-  charging: '充電',
-  inspection: '行前檢查',
-  servicing: '保養',
-  washing: '洗車',
-  standby: '待命',
-  maneuver: '機動',
-  dispatch: '調度',
-};
+const LABELLED_TASKS = new Set<ScheduleEngineTaskType>(['passenger', 'charging', 'inspection', 'servicing', 'washing', 'standby', 'maneuver', 'dispatch']);
 
 const TASK_TAG_STYLE: Partial<Record<ScheduleEngineTaskType, StatusTagStyle>> = {
   passenger: { container: 'bg-link-tonal', dot: 'bg-link-theme-filled' },
@@ -53,13 +46,13 @@ const TASK_TAG_STYLE: Partial<Record<ScheduleEngineTaskType, StatusTagStyle>> = 
   idle: { container: 'bg-surface-secondary', dot: 'bg-status-inactive' },
 };
 
-function diffReason(kind: ScheduleDiffKind, taskType: ScheduleEngineTaskType): string {
+function diffReason(kind: ScheduleDiffKind, taskType: ScheduleEngineTaskType, t: TFunction): string {
   if (kind === 'delete') {
     return taskType === 'passenger'
-      ? '因班距拉寬，此任務位被取消'
-      : '因更換班表，此任務位被取消';
+      ? t('shiftDeployment.diff.reasonHeadwayWidened')
+      : t('shiftDeployment.diff.reasonScheduleChanged');
   }
-  return taskType === 'passenger' ? '因運量提升，增加班次' : '該為模板任務內容';
+  return taskType === 'passenger' ? t('shiftDeployment.diff.reasonDemandUp') : t('shiftDeployment.diff.reasonTemplateTask');
 }
 
 function isComparableBlock(block: GeneratedScheduleBlock): boolean {
@@ -96,8 +89,8 @@ export function formatDiffDepartLabel(minutes: number): string {
   return label.length >= 5 ? label.slice(0, 5) : label;
 }
 
-export function taskTypeLabel(taskType: ScheduleEngineTaskType): string {
-  return TASK_LABEL[taskType] ?? taskType;
+export function taskTypeLabel(taskType: ScheduleEngineTaskType, t: TFunction = i18n.t.bind(i18n)): string {
+  return LABELLED_TASKS.has(taskType) ? t(`shiftDeployment.taskType.${taskType}`) : taskType;
 }
 
 export function taskTypeTagStyle(taskType: ScheduleEngineTaskType): StatusTagStyle {
@@ -107,6 +100,7 @@ export function taskTypeTagStyle(taskType: ScheduleEngineTaskType): StatusTagSty
 export function diffSchedulePlans(
   currentPlan: GeneratedSchedulePlan | null | undefined,
   nextPlan: GeneratedSchedulePlan | null | undefined,
+  t: TFunction = i18n.t.bind(i18n),
 ): ScheduleDiffRow[] {
   const currentBlocks = collectBlocks(currentPlan);
   const nextBlocks = collectBlocks(nextPlan);
@@ -132,11 +126,11 @@ export function diffSchedulePlans(
       id: `delete:${block.id}:${index}`,
       kind: 'delete',
       taskType: block.taskType,
-      taskLabel: taskTypeLabel(block.taskType),
+      taskLabel: taskTypeLabel(block.taskType, t),
       tagStyle: taskTypeTagStyle(block.taskType),
       newDepartLabel: '',
       originalDepartLabel: formatDiffDepartLabel(block.plannedStartMinute),
-      reason: diffReason('delete', block.taskType),
+      reason: diffReason('delete', block.taskType, t),
       sortMinute: block.plannedStartMinute,
     });
   });
@@ -147,11 +141,11 @@ export function diffSchedulePlans(
       id: `create:${block.id}:${index}`,
       kind: 'create',
       taskType: block.taskType,
-      taskLabel: taskTypeLabel(block.taskType),
+      taskLabel: taskTypeLabel(block.taskType, t),
       tagStyle: taskTypeTagStyle(block.taskType),
       newDepartLabel: formatDiffDepartLabel(block.plannedStartMinute),
       originalDepartLabel: '',
-      reason: diffReason('create', block.taskType),
+      reason: diffReason('create', block.taskType, t),
       sortMinute: block.plannedStartMinute,
     });
   });

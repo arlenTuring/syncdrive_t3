@@ -1,3 +1,4 @@
+import i18n from '../../i18n';
 import { fetchMapLibraryBackendStatus } from '../map-editor/api/mapLibraryApi';
 import { resolveMapId } from '../map-editor/constants/builtinMaps';
 import type { MapAreaObject, MapPixelSize } from '../map-editor/types/area';
@@ -65,13 +66,13 @@ export async function loadActiveMapContext(): Promise<ActiveMapContext> {
   }
 
   if (!mapId) {
-    throw new Error('目前沒有啟用的地圖');
+    throw new Error(i18n.t('mapFenceExt.fence.noActiveMap'));
   }
 
   const resolvedId = resolveMapId(mapId);
   const parsed = await resolveParsedMapForPlatform(resolvedId);
   if (!parsed) {
-    throw new Error(`找不到地圖：${mapId}`);
+    throw new Error(i18n.t('mapFenceExt.fence.mapNotFound', { mapId }));
   }
 
   return {

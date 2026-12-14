@@ -4,6 +4,7 @@ import { VariableProvider } from '../VariableContext';
 import { EditModeProvider } from '../context/EditModeContext';
 import { getDefaultChildren } from '../utils/dualCanvas';
 import { Edit3 } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { Button } from '../../../components/ui';
 
 function buildIndexVariables(element: CanvasElementProps): Record<string, number> {
@@ -20,6 +21,7 @@ export function DualCanvasDefaultView({
   isEditMode: boolean;
   onEnterEditMode: () => void;
 }) {
+  const { t } = useTranslation();
   const children = getDefaultChildren(element);
   const variables = buildIndexVariables(element);
 
@@ -55,7 +57,7 @@ export function DualCanvasDefaultView({
           <Button className="pointer-events-auto" leadingIcon={<Edit3 />} onPress={(e) => {
               e.stopPropagation();
               onEnterEditMode();
-            }}>編輯子畫布範本</Button>
+            }}>{t('dashboard.properties.canvas.editSubcanvas')}</Button>
         </div>
       )}
     </div>

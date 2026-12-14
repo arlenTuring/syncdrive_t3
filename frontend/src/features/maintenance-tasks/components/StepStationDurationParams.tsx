@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   fetchYardFacilityEquipment,
   resolveActiveMaintenanceMapId,
@@ -49,6 +50,7 @@ export function StepStationDurationParams({
   preferredFacilityPurpose,
   includeStations = false,
 }: StepStationDurationParamsProps) {
+  const { t } = useTranslation();
   const task = normalizeStationDurationDraft(draft);
   const patchTask = (patch: Partial<StationDurationTaskDraft>) =>
     onChange(normalizeStationDurationDraft({ ...task, ...patch }));
@@ -67,6 +69,7 @@ export function StepStationDurationParams({
       // 停靠站排在設施格之後——設施才是主要選項，停靠站是待命才有的額外選擇
       const mapId = await resolveActiveMaintenanceMapId();
       const stations = await fetchMapStations(mapId);
+      const stationCat = t('wizardsExt.maintenanceTasks.stationCategory');
       return [
         ...facilities.items,
         ...stations.stations.map((station): FieldEquipmentItem => ({
@@ -76,9 +79,9 @@ export function StepStationDurationParams({
           equipmentKind: 'docking',
           objectCategory: 'facility',
           label: station.stationName,
-          purpose: '停靠站',
+          purpose: stationCat,
           areaId: station.areaId,
-          areaName: '停靠站',
+          areaName: stationCat,
         })),
       ];
     })()
@@ -98,7 +101,7 @@ export function StepStationDurationParams({
     return () => {
       cancelled = true;
     };
-  }, [preferredFacilityPurpose, includeStations]);
+  }, [preferredFacilityPurpose, includeStations, t]);
 
   return (
     <StepSectionToggle
@@ -114,10 +117,10 @@ export function StepStationDurationParams({
                     durationFollowTemplate: checked,
                   })
                 } />
-              依照排班調度決定時長
+              {t('wizardsExt.maintenanceTasks.followScheduleDuration')}
             </label>
             <p className="mt-1.5 pl-6 text-body-xs text-text-quaternary">
-              勾選後，排班引擎會直接採用時間模板中該任務區間的原始長度，不限固定作業時長。
+              {t('wizardsExt.maintenanceTasks.followScheduleHint')}
             </p>
           </div>
         )}
@@ -126,7 +129,7 @@ export function StepStationDurationParams({
           <div>
             <span className="mb-2 flex items-center gap-1 text-body-s text-text-secondary">
               <span className="text-status-error">*</span>
-              單次作業時長 (分鐘)
+              {t('wizardsExt.maintenanceTasks.singleDurationMin')}
             </span>
             <input
               type="text"
@@ -137,7 +140,7 @@ export function StepStationDurationParams({
                   operationDurationMinutes: sanitizeIntegerInput(e.target.value),
                 })
               }
-              placeholder="請輸入分鐘數"
+              placeholder={t('wizardsExt.maintenanceTasks.enterMinutesPlaceholder')}
               className={DURATION_INPUT_CLASS}
             />
           </div>
@@ -150,7 +153,10 @@ export function StepStationDurationParams({
           equipmentError={equipmentError}
           equipmentHint={
             equipment.length > 0
-              ? `場域共 ${equipment.length} 座設施格可掛載（${equipment.map((e) => e.mapCode).join('、')}）；掛哪一座由整備任務決定，不受地圖用途限制`
+              ? t('maintenanceTasks.equipmentHint', {
+                  count: equipment.length,
+                  codes: equipment.map((e) => e.mapCode).join(t('common.listSeparator')),
+                })
               : undefined
           }
           newRow={() => ({

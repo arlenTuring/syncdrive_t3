@@ -1,4 +1,5 @@
 import type { ShiftRecordListItem } from '../shift-records/types';
+import { wallClock } from '../../lib/systemTime';
 
 export type DwellConflict = {
   tripCode: string;
@@ -34,7 +35,7 @@ function tripEndMinutes(item: ShiftRecordListItem, start: number): number {
 
 export function resolveDwellConflict(
   items: ShiftRecordListItem[],
-  now = new Date(),
+  now = wallClock(Date.now()),
 ): DwellConflict | null {
   const nowMin = now.getHours() * 60 + now.getMinutes();
   const ranked = items

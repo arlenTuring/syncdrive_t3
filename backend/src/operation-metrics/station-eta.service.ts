@@ -83,15 +83,16 @@ export class StationEtaService {
     }));
     const tripStates = new Map<string, TripState>();
     const sources = [
-      ...(tail ? [{ day: tail.operatingDay, shiftId: tail.shiftId, digest: tail.planDigest }] : []),
-      ...(adoption ? [{ day, shiftId: adoption.shift_id, digest: adoption.plan_digest }] : []),
+      ...(tail ? [{ day: tail.operatingDay, shiftId: tail.shiftId, digest: tail.planDigest, version: tail.planVersion }] : []),
+      ...(adoption ? [{ day, shiftId: adoption.shift_id, digest: adoption.plan_digest, version: adoption.plan_version ?? null }] : []),
     ];
     for (const source of sources) {
       /*
        * 班次代號只在「同一營運日、同一份計畫」內唯一（E021830 每天都有）；重播時再限定這一次執行，
        * 同一天跑過的前幾輪不會跟這一輪串在一起（跟運能統計同一個條件）。
        */
-      const params: unknown[] = [source.day, source.shiftId, source.digest];
+      // 訂單跟計畫都有版本就比版本（輪替換車、調車不算改版），否則比展開摘要（daily-plan.ts orderMatchesAdoption）
+      const params: unknown[] = [source.day, source.shiftId, source.digest, source.version];
       const replay = this.clock.replayRun();
       let runFilter = '';
       if (replay?.runId) {
@@ -110,7 +111,9 @@ export class StationEtaService {
          FROM operation_orders
          WHERE payload->>'operating_day' = $1
            AND payload->>'plan_shift_id' = $2
-           AND payload->>'plan_digest' = $3
+           AND (CASE WHEN $4::text IS NOT NULL AND payload->>'plan_version' IS NOT NULL
+                     THEN payload->>'plan_version' = $4::text
+                     ELSE payload->>'plan_digest' = $3 END)
            ${runFilter}
          ORDER BY created_at ASC`,
         params,

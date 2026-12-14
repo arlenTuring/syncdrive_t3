@@ -1,3 +1,4 @@
+import i18n from "../../i18n";
 import { resolveBrowserApiBaseUrl } from "../../lib/browserApiBase";
 import type { ReplayCursor } from "../replay-core/cursor";
 import type { ReplayFrame } from "../replay-core/replayState";
@@ -14,8 +15,8 @@ async function json<T>(path: string, signal?: AbortSignal): Promise<T> {
   });
   if (!response.ok) {
     const body = (await response.json().catch(() => null)) as { message?: string | string[] } | null;
-    const message = Array.isArray(body?.message) ? body.message.join("、") : body?.message;
-    if (response.status === 403) throw new Error(message || "沒有檢視運行管理紀錄的權限");
+    const message = Array.isArray(body?.message) ? body.message.join(i18n.t("common.listSeparator")) : body?.message;
+    if (response.status === 403) throw new Error(message || i18n.t("vehicleRunHistory.noPermission"));
     throw new Error(message || `API ${response.status}`);
   }
   return response.json() as Promise<T>;
@@ -24,7 +25,7 @@ async function json<T>(path: string, signal?: AbortSignal): Promise<T> {
 export type CoverageGap = {
   from_real: number;
   to_real: number;
-  reason: "not_recorded" | "write_failed" | "backpressure" | "backend_restart";
+  reason: "not_recorded" | "write_failed" | "backpressure" | "backend_restart" | "mqtt_disconnected" | "retention_cleanup";
   count?: number;
   detail?: string | null;
 };

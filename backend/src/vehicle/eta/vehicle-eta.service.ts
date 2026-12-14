@@ -1,5 +1,5 @@
 import { SystemFoundationSettingsService } from '../../system-health/system-foundation-settings.service';
-import { Injectable, Logger, Optional } from '@nestjs/common';
+import { Injectable, Logger, Optional, ForbiddenException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { Repository } from 'typeorm';
 import { VTMS_VEHICLE_CODES } from '../../common/vehicle-codes';
@@ -70,6 +70,24 @@ type PlanIndex = Map<
  *       班次的計畫時刻不會有出入。</li>
  * </ul>
  */
+/**
+ * 車端回報的訂單中心查不到：當成沒有訂單（不帶訂單、班次、目標站），只留車況。
+ * knownOrders 為 null 表示這次沒能核對，原樣回傳。
+ */
+export function withoutUnknownOrder(operation: OperationPayload | null, knownOrders: Set<string> | null): OperationPayload | null {
+  if (!operation || !knownOrders) return operation;
+  const orderId = operation.order_id;
+  if (typeof orderId !== 'string' || !orderId.trim() || knownOrders.has(orderId)) return operation;
+  return { ...operation, order_id: undefined, trip_code: undefined, current_leg: undefined } as OperationPayload;
+}
+
+/** 金鑰的車輛授權（BUG-085：只授權 PMS01 的金鑰原本查得到 11 台車） */
+function scopeFilter(scope: string[] | undefined): (vehicleCode: string) => boolean {
+  if (!scope) return () => true;
+  const allowed = new Set(scope);
+  return (vehicleCode) => allowed.has(vehicleCode);
+}
+
 @Injectable()
 export class VehicleEtaService {
   private readonly logger = new Logger(VehicleEtaService.name);
@@ -83,14 +101,37 @@ export class VehicleEtaService {
     @Optional() private readonly systemSettings?: SystemFoundationSettingsService,
   ) {}
 
+  /**
+   * 車端回報的訂單裡，中心資料庫真的有的那些（BUG-052：資料庫清空後，車端快照仍帶著舊單
+   * 261212-S052047，對外 ETA 就把一張不存在的單當成執行中）。查不到資料庫時不過濾（null）。
+   */
+  private async knownOrderIds(orderIds: Array<string | null | undefined>): Promise<Set<string> | null> {
+    const ids = [...new Set(orderIds.filter((id): id is string => typeof id === 'string' && id.trim().length > 0))];
+    if (!this.vehicleRepository?.manager) return null;
+    if (!ids.length) return new Set();
+    try {
+      const rows: Array<{ order_id: string }> = await this.vehicleRepository.manager.query(
+        'SELECT order_id FROM operation_orders WHERE order_id = ANY($1::text[])',
+        [ids],
+      );
+      return new Set(rows.map((row) => row.order_id));
+    } catch (error) {
+      this.logger.warn(`核對車端訂單失敗，暫不過濾：${(error as Error).message}`);
+      return null;
+    }
+  }
+
   /** 這次查詢用的延誤界線，loadContext 時從系統基礎設定讀 */
   private delayThresholds = DEFAULT_DELAY_THRESHOLDS;
 
   async getByStation(query: {
     stationIds?: string[];
     limitPerStation: number;
+    /** 金鑰授權的車；undefined＝不限（內部登入或固定金鑰） */
+    scope?: string[];
   }): Promise<VehicleEtaByStationResponseDto> {
     const context = await this.loadContext();
+    const inScope = scopeFilter(query.scope);
     const wanted = query.stationIds?.length ? new Set(query.stationIds) : null;
 
     const stations = context.stations
@@ -105,6 +146,7 @@ export class VehicleEtaService {
     );
 
     for (const vehicle of context.vehicles) {
+      if (!inScope(vehicle.vehicleCode)) continue;
       const leg = vehicle.operation?.current_leg;
       const stationId = leg?.target_station_id?.trim();
       if (!stationId) continue;
@@ -136,7 +178,13 @@ export class VehicleEtaService {
   async getByVehicle(query: {
     vehicleCodes?: string[];
     nextStops: number;
+    /** 金鑰授權的車；undefined＝不限（內部登入或固定金鑰） */
+    scope?: string[];
   }): Promise<VehicleEtaByVehicleResponseDto> {
+    const inScope = scopeFilter(query.scope);
+    // 指名查沒授權的車：跟訂單 API 一樣回 403（BUG-085）
+    const denied = (query.vehicleCodes ?? []).filter((code) => !inScope(code));
+    if (denied.length) throw new ForbiddenException(`這把金鑰沒有授權查詢 ${denied.join('、')}`);
     const context = await this.loadContext();
     const wanted = query.vehicleCodes?.length
       ? new Set(query.vehicleCodes)
@@ -145,6 +193,7 @@ export class VehicleEtaService {
     const vehicles: VehicleEtaEntryDto[] = [];
     for (const vehicle of context.vehicles) {
       if (wanted && !wanted.has(vehicle.vehicleCode)) continue;
+      if (!inScope(vehicle.vehicleCode)) continue;
       vehicles.push(this.buildVehicleEntry(vehicle, context, query.nextStops));
     }
 
@@ -352,13 +401,17 @@ export class VehicleEtaService {
     const snapshot =
       await this.redisService.getAllVehiclesSnapshot(vehicleCodes);
 
+    const knownOrders = await this.knownOrderIds(
+      Object.values(snapshot).map((entry) => (entry as { operation?: OperationPayload } | undefined)?.operation?.order_id),
+    );
+
     const vehicles: VehicleSnapshot[] = [];
     let freshCount = 0;
     for (const vehicleCode of vehicleCodes) {
       const entry = snapshot[vehicleCode] as
         | { telemetry?: TelemetryPayload; operation?: OperationPayload }
         | undefined;
-      const operation = entry?.operation ?? null;
+      const operation = withoutUnknownOrder(entry?.operation ?? null, knownOrders);
       const telemetry = entry?.telemetry ?? null;
       if (!operation && !telemetry) continue;
 

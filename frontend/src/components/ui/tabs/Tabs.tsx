@@ -1,4 +1,6 @@
 import { useRef, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import '../../ensureAuthLogsI18n';
 import { cn } from '../cn';
 
 /**
@@ -79,6 +81,7 @@ function TabList<T extends string>({
   onMore?: (id: T) => void;
   panelPerTab?: boolean;
 }) {
+  const { t } = useTranslation();
   const buttons = useRef(new Map<T, HTMLButtonElement>());
   const axis = VERTICAL.has(variant) ? 'vertical' : 'horizontal';
   const hasIcons = items.some((item) => item.icon != null);
@@ -150,7 +153,7 @@ function TabList<T extends string>({
               {item.badge != null ? <span className="t3-tab__badge" aria-hidden>{item.badge}</span> : null}
               {/* More 是獨立的同層按鈕（不巢狀在頁籤按鈕裡），點了只發更多操作、不切換頁籤 */}
               {onMore ? (
-                <button type="button" className="t3-tab__more" aria-label="更多操作" onClick={(event) => { event.stopPropagation(); onMore(item.id); }}>
+                <button type="button" className="t3-tab__more" aria-label={t('datePicker.ui.moreActions')} onClick={(event) => { event.stopPropagation(); onMore(item.id); }}>
                   <MoreIcon />
                 </button>
               ) : null}

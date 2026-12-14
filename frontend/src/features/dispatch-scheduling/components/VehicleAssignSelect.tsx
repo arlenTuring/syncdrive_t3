@@ -1,5 +1,7 @@
 import { ChevronDown } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import '../../../i18n';
 import { VTMS_VEHICLE_POOL } from '../../dashboard/constants/vtmsVehiclePool';
 import type { DispatchListItem, DispatchStatusKey } from '../types';
 
@@ -22,16 +24,17 @@ export function reservedVehicleCodesFromRows(rows: DispatchListItem[]): string[]
 }
 
 function VehicleStatusPill({ status }: { status: VehicleAssignStatus }) {
+  const { t } = useTranslation();
   if (status === 'available') {
     return (
-      <span className="shrink-0 rounded-full bg-[rgba(0,201,81,0.28)] px-2 py-0.5 text-body-xs-bold tracking-[0.5px] text-text-primary">
-        可用
+      <span className="shrink-0 rounded-full bg-status-success-light px-2 py-0.5 text-body-xs-bold tracking-[0.5px] text-status-success">
+        {t('dispatchSchedulingExt.vehicleStatus.available')}
       </span>
     );
   }
   return (
-    <span className="shrink-0 rounded-full bg-[rgba(146,64,14,0.55)] px-2 py-0.5 text-body-xs-bold tracking-[0.5px] text-[#E7C9A3]">
-      預約任務
+    <span className="shrink-0 rounded-full bg-status-warning-light px-2 py-0.5 text-body-xs-bold tracking-[0.5px] text-status-warning">
+      {t('dispatchSchedulingExt.vehicleStatus.reserved')}
     </span>
   );
 }
@@ -47,6 +50,7 @@ export function VehicleAssignSelect({
   reservedCodes,
   onChange,
 }: VehicleAssignSelectProps) {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const reserved = useMemo(() => new Set(reservedCodes), [reservedCodes]);
@@ -71,7 +75,7 @@ export function VehicleAssignSelect({
     <div ref={rootRef} className="relative w-full">
       <button
         type="button"
-        aria-label="指派載具"
+        aria-label={t('dispatchScheduling.createDialog.assignVehicle')}
         aria-expanded={open}
         aria-haspopup="listbox"
         onClick={() => setOpen((prev) => !prev)}
@@ -87,7 +91,7 @@ export function VehicleAssignSelect({
             {selectedStatus ? <VehicleStatusPill status={selectedStatus} /> : null}
           </>
         ) : (
-          <span className="min-w-0 flex-1 truncate tracking-[0.5px] text-text-tertiary">請選擇</span>
+          <span className="min-w-0 flex-1 truncate tracking-[0.5px] text-text-tertiary">{t('dispatchScheduling.createDialog.pleaseSelect')}</span>
         )}
         <ChevronDown
           className={`size-3.5 shrink-0 text-text-quaternary transition-transform ${open ? 'rotate-180' : ''}`}

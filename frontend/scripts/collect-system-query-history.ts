@@ -6,14 +6,16 @@
  * 目前版本；使用者自己改過的（指紋對不上）一律不動。
  *
  * 用法（在 frontend 目錄）：npx tsx scripts/collect-system-query-history.ts
- * 改了 demoSql.ts 裡這幾個查詢並提交之後要重跑一次，把舊版加進歷史。
+ * 改了 demoSql.ts 裡這幾個查詢之前（還沒提交也一樣）先跑一次：工作目錄裡的版本也會記下來
+ * （commit 標「未提交」），本機版面已經換成未提交版本的，之後才升級得到。已記過的版本不會被刪掉。
  */
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { sqlFingerprint } from '../src/features/dashboard/utils/sqlFingerprint.ts';
 import { SYSTEM_QUERY_FAMILIES } from '../src/features/dashboard/constants/systemQueryFamilies.ts';
+import { SYSTEM_QUERY_HISTORY } from '../src/features/dashboard/constants/systemQueryHistory.ts';
 
 const repoRoot = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
 const file = 'frontend/src/features/dashboard/constants/demoSql.ts';
@@ -27,10 +29,15 @@ const commits = execFileSync('git', ['log', 'HEAD', '--remotes=origin', '--forma
   });
 
 const work = mkdtempSync(join(tmpdir(), 'sysq-'));
-const entries = new Map<string, { family: string; fingerprint: string; firstSeen: string; commit: string }>();
+const entries = new Map<string, { family: string; fingerprint: string; firstSeen: string; commit: string }>(
+  SYSTEM_QUERY_HISTORY.map((row) => [`${row.family}:${row.fingerprint}`, { ...row }]),
+);
+const today = new Date().toISOString().slice(0, 10);
 
-for (const { sha, date } of commits.reverse()) {
-  const source = execFileSync('git', ['show', `${sha}:${file}`], { cwd: repoRoot, encoding: 'utf8' });
+for (const { sha, date } of [...commits.reverse(), { sha: 'worktree', date: today }]) {
+  const source = sha === 'worktree'
+    ? readFileSync(resolve(repoRoot, file), 'utf8')
+    : execFileSync('git', ['show', `${sha}:${file}`], { cwd: repoRoot, encoding: 'utf8' });
   const path = join(work, `demoSql_${sha}.ts`);
   writeFileSync(path, source);
   let mod: Record<string, unknown>;
@@ -45,7 +52,10 @@ for (const { sha, date } of commits.reverse()) {
     if (typeof sql !== 'string' || !sql.trim()) continue;
     const fingerprint = sqlFingerprint(sql);
     const key = `${family.id}:${fingerprint}`;
-    if (!entries.has(key)) entries.set(key, { family: family.id, fingerprint, firstSeen: date, commit: sha.slice(0, 7) });
+    const known = entries.get(key);
+    const commit = sha === 'worktree' ? '未提交' : sha.slice(0, 7);
+    // 先前記成「未提交」的版本，之後真的提交了就換成那個提交
+    if (!known || (known.commit === '未提交' && sha !== 'worktree')) entries.set(key, { family: family.id, fingerprint, firstSeen: known?.firstSeen ?? date, commit });
   }
 }
 

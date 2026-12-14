@@ -12,6 +12,8 @@ export enum EventCode {
   // 中心端判定（班表部署管理的班車延誤監督），車端不能回報
   TRIP_DELAYED = 'TRIP_DELAYED',
   SYSTEM_BACKUP_FAILED = 'SYSTEM_BACKUP_FAILED',
+  // 中心端判定：一段時間沒收到車輛心跳（BUG-077），車端不能回報
+  VEHICLE_COMM_LOST = 'VEHICLE_COMM_LOST',
 }
 
 export type EventSourceType = 'VEHICLE' | 'FACILITY' | 'SYSTEM';

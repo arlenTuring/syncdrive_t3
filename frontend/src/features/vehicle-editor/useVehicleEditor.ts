@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import i18n from '../../i18n';
 import { buildExportFilename } from '../../lib/exportFilename';
 import { normalizeDegrees } from '../map-editor/utils/rotation';
 import { VEHICLE_DEFINITIONS_STORAGE_KEY } from '../../lib/canvasCacheReset';
@@ -147,7 +148,7 @@ export function useVehicleEditor() {
         } else {
           setSync(id, {
             status: 'error',
-            message: error instanceof Error ? error.message : '儲存失敗',
+            message: error instanceof Error ? error.message : i18n.t('mapFenceExt.vehicleEditorExt.saveFailed'),
           });
         }
       }
@@ -250,7 +251,7 @@ export function useVehicleEditor() {
       const now = Date.now();
       const vehicle: VehicleDefinition = {
         id: newVehicleId(),
-        name: name.trim() || '未命名載具',
+        name: name.trim() || i18n.t('mapFenceExt.vehicleEditorExt.unnamedVehicle'),
         width,
         height,
         backgroundColor: '#000000',

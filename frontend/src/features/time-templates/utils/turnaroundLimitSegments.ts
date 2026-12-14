@@ -1,3 +1,6 @@
+import i18n from '../../../i18n';
+import { enFleetMap } from '../../../i18n/locales/sections/fleetMap.en';
+import { zhFleetMap } from '../../../i18n/locales/sections/fleetMap.zh';
 import {
   isMainlineTaskType,
   parseIntervalStartMinutes,
@@ -117,10 +120,19 @@ export function formatTurnaroundLimitLabel(
   vehicleCount?: number | null,
 ): string {
   if (seconds == null || seconds <= 0) return '—';
+  const table = i18n.language?.startsWith('en')
+    ? enFleetMap.wizardsExt.timeTemplates
+    : zhFleetMap.wizardsExt.timeTemplates;
   if (vehicleCount != null && vehicleCount > 0) {
-    return `${seconds}秒, ${vehicleCount}台車`;
+    return i18n.exists('wizardsExt.timeTemplates.turnaroundWithVehicles')
+      ? i18n.t('wizardsExt.timeTemplates.turnaroundWithVehicles', { seconds, count: vehicleCount })
+      : table.turnaroundWithVehicles
+          .replaceAll('{{seconds}}', String(seconds))
+          .replaceAll('{{count}}', String(vehicleCount));
   }
-  return `${seconds}秒`;
+  return i18n.exists('wizardsExt.timeTemplates.headwaySecCompact')
+    ? i18n.t('wizardsExt.timeTemplates.headwaySecCompact', { seconds })
+    : table.headwaySecCompact.replaceAll('{{seconds}}', String(seconds));
 }
 
 export function resolveStrictestTurnaroundLimitSeconds(

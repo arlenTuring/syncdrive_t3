@@ -1,3 +1,4 @@
+import i18n from "../../i18n";
 import { resolveBrowserApiBaseUrl } from "../../lib/browserApiBase";
 import { getDemoAccount } from "../schedule-management/utils/demoAccountPreference";
 import type { ReplayVehicleModelSnapshot } from "../replay-core/ReplayMapLayer";
@@ -41,7 +42,7 @@ export type ExecutionResponse = DegradedOperationPlanInput & {
     | "ended"
     | "cancelled"
     | "failed";
-  control_status: "not_dispatched" | "pending" | "applied" | "failed";
+  control_status: "not_dispatched" | "pending" | "dispatching" | "applied" | "partial" | "failed" | "restored";
   command_tracking: unknown[];
   schedule_mode: "immediate" | "scheduled";
   scheduled_for_operating: string | null;
@@ -94,7 +95,7 @@ async function json<T>(path: string, init?: RequestInit): Promise<T> {
       message?: string | string[];
     } | null;
     const message = Array.isArray(body?.message)
-      ? body.message.join("、")
+      ? body.message.join(i18n.t("common.listSeparator"))
       : body?.message;
     throw new Error(message || `API ${response.status}`);
   }
@@ -245,7 +246,7 @@ export async function fetchActiveMapId(): Promise<string> {
     "/syncdrive-api/map/library/active",
   );
   const mapId = String(body.mapId ?? "").trim();
-  if (!mapId) throw new Error("目前沒有啟用的地圖");
+  if (!mapId) throw new Error(i18n.t("degradedOp.noActiveMap"));
   return mapId;
 }
 

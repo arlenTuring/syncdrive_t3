@@ -1,7 +1,9 @@
 import { ArrowLeft, ChevronLeft, Clock3, MessageSquareText } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import type { TFunction } from "i18next";
+import { useTranslation } from "react-i18next";
+import "../../i18n";
 import { PlaybackControls } from "../replay-core/PlaybackControls";
-import { GAP_REASON } from "../replay-core/replayLabels";
 import { useReplayPlayer, type ReplaySource } from "../replay-core/useReplayPlayer";
 import { VehicleDataPanel } from "../replay-core/VehicleDataPanel";
 import {
@@ -18,6 +20,7 @@ import {
   type ReplayMeta,
 } from "./api";
 import { ImpactMetrics } from "./DegradedIcons";
+import { translateDegradedBackendText } from "./degradedLifecycle";
 import { MapViewport } from "./MapViewport";
 import { ReplayMapLayer } from "../replay-core/ReplayMapLayer";
 import { replayVehicleModelNotice } from "../replay-core/vehicleModelNotice";
@@ -31,14 +34,28 @@ import {
 import { Button } from '../../components/ui';
 
 const PAGE_SIZE = 20;
+const KNOWN_ACTIONS = new Set([
+  "immediate_submitted",
+  "schedule_submitted",
+  "schedule_due",
+  "parameters_adjusted",
+  "schedule_cancelled",
+  "degraded_restored",
+]);
+const KNOWN_GAP_REASONS = new Set([
+  "write_failed",
+  "backpressure",
+  "backend_restart",
+  "mqtt_disconnected",
+  "retention_cleanup",
+  "clock_run_changed",
+  "clock_unsynced",
+  "frame_limit",
+  "not_recorded",
+]);
 
-/**
- * 歷史降級紀錄：右側列表／詳情，左側當時地圖與回放控制。
- *
- * 列表、詳情、回放共用同一個選取的 execution；在列表與詳情之間切換不影響游標與播放。
- * 換一筆就停止前一筆、清掉它的資料。整頁唯讀：不能執行、調整或解除降級。
- */
 export function DegradedHistoryView({ onBack }: { onBack: () => void }) {
+  const { t } = useTranslation();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [panel, setPanel] = useState<"list" | "detail">("list");
   const [detail, setDetail] = useState<{ id: string; value: HistoryDetail | null; error: string | null } | null>(null);
@@ -60,15 +77,15 @@ export function DegradedHistoryView({ onBack }: { onBack: () => void }) {
     return () => controller.abort();
   }, [selectedId]);
 
-  // 回應帶著自己的 id：跟目前選的不同就當作還在載入，不會拿上一筆的資料來顯示
   const currentDetail = detail?.id === selectedId ? detail : null;
   const currentMeta = meta?.id === selectedId ? meta : null;
 
   return (
     <div className="grid h-full min-h-0 grid-cols-1 xl:grid-cols-[minmax(0,1.7fr)_minmax(360px,1fr)]">
       <section className="relative flex min-h-[420px] min-w-0 flex-col border-b border-border-quaternary p-4 xl:min-h-0 xl:border-r xl:border-b-0">
-        <Button variant="outlined" className="absolute top-4 left-4 z-20" leadingIcon={<ChevronLeft />} onPress={onBack}>返回看即時</Button>
-        {/* 以紀錄 id 為 key：換一筆就整個重建，前一筆的播放、請求、資料一起丟掉 */}
+        <Button variant="outlined" className="absolute top-4 left-4 z-20" leadingIcon={<ChevronLeft />} onPress={onBack}>
+          {t("degradedOp.backToLive")}
+        </Button>
         <ReplayStage
           key={selectedId ?? "none"}
           selectedId={selectedId}
@@ -103,11 +120,11 @@ function HistoryList({
   selectedId: string | null;
   onSelect: (id: string) => void;
 }) {
+  const { t, i18n } = useTranslation();
   const [items, setItems] = useState<HistoryItem[]>([]);
   const [total, setTotal] = useState<number | null>(null);
   const [page, setPage] = useState(1);
   const [retry, setRetry] = useState(0);
-  // 哪一次請求已經有結果（成功或失敗）；跟目前要的不同就是載入中
   const [settled, setSettled] = useState<{ key: string; error: string | null } | null>(null);
   const requestKey = `${page}:${retry}`;
   const loading = settled?.key !== requestKey;
@@ -133,47 +150,52 @@ function HistoryList({
   const hasMore = total != null && items.length < total;
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <h2 className="mb-4 text-headline-5">歷史降級紀錄</h2>
+      <h2 className="mb-4 text-headline-5">{t("degradedOp.historyButton")}</h2>
       <div className="min-h-0 flex-1 overflow-y-auto pr-1">
         {error && items.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center gap-3 text-status-error-emphasis">
-            歷史紀錄載入失敗：{error}
-            <Button hierarchy="subordinate" variant="text" onPress={() => setRetry((value) => value + 1)}>重試</Button>
+            {t("degradedOp.history.loadFailed", { error: translateDegradedBackendText(error, t, i18n.language) })}
+            <Button hierarchy="subordinate" variant="text" onPress={() => setRetry((value) => value + 1)}>{t("common.retry")}</Button>
           </div>
         ) : !loading && items.length === 0 ? (
-          <div className="flex h-full items-center justify-center text-text-quaternary">尚無降級紀錄</div>
+          <div className="flex h-full items-center justify-center text-text-quaternary">{t("degradedOp.history.empty")}</div>
         ) : (
           <ol className="relative space-y-3 border-l border-border-quaternary pl-6">
-            {items.map((item) => (
-              <li key={item.execution_id} className="relative">
-                <span className="absolute top-1/2 -left-[29px] size-2.5 -translate-y-1/2 rounded-full bg-status-inactive" />
-                <button
-                  type="button"
-                  onClick={() => onSelect(item.execution_id)}
-                  className={`w-full rounded-xl border bg-[#1b1d21] p-4 text-left hover:border-border-theme ${
-                    item.execution_id === selectedId ? "border-border-theme" : "border-border-quaternary"
-                  }`}
-                >
-                  <div className="flex items-start gap-3">
-                    <div className="min-w-0 flex-1">
-                      <span className={`text-body-s ${levelText(item.level)}`}>Level {item.level}</span>
-                      <p className="truncate text-body-m">{item.name}</p>
-                      <p className="mt-1 text-body-s text-text-tertiary">{historyRange(item)}</p>
-                      {replayNote(item) ? (
-                        <p className="mt-1 text-body-xs text-status-warning">{replayNote(item)}</p>
-                      ) : null}
+            {items.map((item) => {
+              const note = replayNote(item, t, i18n.language);
+              return (
+                <li key={item.execution_id} className="relative">
+                  <span className="absolute top-1/2 -left-[29px] size-2.5 -translate-y-1/2 rounded-full bg-status-inactive" />
+                  <button
+                    type="button"
+                    onClick={() => onSelect(item.execution_id)}
+                    className={`w-full rounded-xl border bg-surface-popup p-4 text-left hover:border-border-theme ${
+                      item.execution_id === selectedId ? "border-border-theme" : "border-border-quaternary"
+                    }`}
+                  >
+                    <div className="flex items-start gap-3">
+                      <div className="min-w-0 flex-1">
+                        <span className={`text-body-s ${levelText(item.level)}`}>{t("degradedOp.levelN", { level: item.level })}</span>
+                        <p className="truncate text-body-m">{item.name}</p>
+                        <p className="mt-1 text-body-s text-text-tertiary">{historyRange(item, t)}</p>
+                        {note ? (
+                          <p className="mt-1 text-body-xs text-status-warning">{note}</p>
+                        ) : null}
+                      </div>
+                      <StatusBadge status={item.execution_status} />
                     </div>
-                    <StatusBadge status={item.execution_status} />
-                  </div>
-                </button>
-              </li>
-            ))}
+                  </button>
+                </li>
+              );
+            })}
           </ol>
         )}
-        {error && items.length > 0 ? <p className="mt-3 text-body-s text-status-error-emphasis">{error}</p> : null}
-        {loading ? <p className="py-4 text-center text-body-s text-text-quaternary">載入中…</p> : null}
+        {error && items.length > 0 ? <p className="mt-3 text-body-s text-status-error-emphasis">{translateDegradedBackendText(error, t, i18n.language)}</p> : null}
+        {loading ? <p className="py-4 text-center text-body-s text-text-quaternary">{t("common.loading")}</p> : null}
         {hasMore && !loading ? (
-          <Button hierarchy="subordinate" variant="outlined" className="mt-3 w-full" onPress={() => setPage((value) => value + 1)}>載入更多（{items.length}／{total}）</Button>
+          <Button hierarchy="subordinate" variant="outlined" className="mt-3 w-full" onPress={() => setPage((value) => value + 1)}>
+            {t("degradedOp.history.loadMore", { shown: items.length, total })}
+          </Button>
         ) : null}
       </div>
     </div>
@@ -187,34 +209,41 @@ function HistoryDetailPanel({
   detail: { value: HistoryDetail | null; error: string | null } | null;
   onBack: () => void;
 }) {
+  const { t, i18n } = useTranslation();
   const value = detail?.value ?? null;
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <Button hierarchy="subordinate" variant="text" className="mb-4 self-start" leadingIcon={<ArrowLeft />} onPress={onBack}>降級紀錄詳情</Button>
+      <Button hierarchy="subordinate" variant="text" className="mb-4 self-start" leadingIcon={<ArrowLeft />} onPress={onBack}>
+        {t("degradedOp.history.detailTitle")}
+      </Button>
       {detail?.error ? (
-        <div className="text-status-error-emphasis">詳情載入失敗：{detail.error}</div>
+        <div className="text-status-error-emphasis">
+          {t("degradedOp.history.detailLoadFailed", { error: translateDegradedBackendText(detail.error, t, i18n.language) })}
+        </div>
       ) : !value ? (
-        <div className="text-text-quaternary">載入中…</div>
+        <div className="text-text-quaternary">{t("common.loading")}</div>
       ) : (
         <div className="min-h-0 flex-1 overflow-y-auto pr-1">
-          <span className="text-body-s text-text-tertiary">計畫名稱</span>
+          <span className="text-body-s text-text-tertiary">{t("degradedOp.planNameLabel")}</span>
           <div className="flex items-start gap-3">
             <h3 className="min-w-0 flex-1 text-headline-5 break-words">{value.name}</h3>
-            <span className={`shrink-0 rounded px-3 py-1 text-body-xs ${levelBadge(value.level)}`}>Level {value.level}</span>
+            <span className={`shrink-0 rounded px-3 py-1 text-body-xs ${levelBadge(value.level)}`}>
+              {t("degradedOp.levelN", { level: value.level })}
+            </span>
           </div>
           <p className="mt-3 flex items-center gap-2 text-text-secondary">
             <Clock3 className="size-4 text-text-tertiary" />
-            {durationLabel(value)}
+            {durationLabel(value, t)}
           </p>
           <p className="mt-2 flex items-start gap-2 text-text-secondary">
             <MessageSquareText className="mt-0.5 size-4 shrink-0 text-text-tertiary" />
-            <span className="whitespace-pre-wrap">{value.description || "未填寫說明"}</span>
+            <span className="whitespace-pre-wrap">{value.description || t("degradedOp.noDescription")}</span>
           </p>
           <ImpactMetrics speedLimitKmh={value.speed_limit_kmh} className="mt-4" />
-          <p className="mt-1 text-right text-body-xs text-text-quaternary">本次最終參數</p>
-          <h4 className="mt-5 border-t border-border-quaternary pt-4 text-body-m">參數詳細紀錄</h4>
+          <p className="mt-1 text-right text-body-xs text-text-quaternary">{t("degradedOp.history.finalParamsNote")}</p>
+          <h4 className="mt-5 border-t border-border-quaternary pt-4 text-body-m">{t("degradedOp.history.paramHistoryTitle")}</h4>
           {value.parameter_changes.length === 0 ? (
-            <p className="mt-3 text-body-s text-text-quaternary">沒有參數變更紀錄</p>
+            <p className="mt-3 text-body-s text-text-quaternary">{t("degradedOp.history.noParamChanges")}</p>
           ) : (
             <ol className="mt-3 space-y-3">
               {[...value.parameter_changes].reverse().map((change) => (
@@ -228,57 +257,57 @@ function HistoryDetailPanel({
   );
 }
 
-const ACTION_LABEL: Record<string, string> = {
-  immediate_submitted: "立即執行",
-  schedule_submitted: "預約執行",
-  schedule_due: "預約生效",
-  parameters_adjusted: "調整參數",
-  schedule_cancelled: "取消預約",
-  degraded_restored: "解除降級",
-};
-
 function ParameterChangeRow({ change }: { change: ParameterChange }) {
+  const { t } = useTranslation();
   const effective = change.effective_at_operating;
   const changedLevel = change.previous_level != null && change.previous_level !== change.level;
   const changedSpeed =
     change.previous_speed_limit_kmh != null && change.previous_speed_limit_kmh !== change.speed_limit_kmh;
+  const actionLabel = KNOWN_ACTIONS.has(change.action)
+    ? t(`degradedOp.history.actions.${change.action}`)
+    : change.action;
   return (
     <li className="border-l-2 border-border-tertiary pl-3">
       <div className="text-headline-5">{effective != null ? formatClockSeconds(effective) : "—"}</div>
       <div className="text-body-s text-text-secondary">
-        {ACTION_LABEL[change.action] ?? change.action}
+        {actionLabel}
         {change.action === "degraded_restored" && change.speed_limit_kmh != null ? (
           <span className="text-text-tertiary">
-            （解除前：速限 {change.speed_limit_kmh} km/h・Level {change.level}）
+            {t("degradedOp.history.beforeRestoreSummary", { speed: change.speed_limit_kmh, level: change.level })}
           </span>
         ) : change.action !== "schedule_cancelled" && change.speed_limit_kmh != null ? (
           <>
-            　速限 {changedSpeed ? `${change.previous_speed_limit_kmh} → ` : ""}
-            <b className="font-normal text-text-primary">{change.speed_limit_kmh}</b> km/h　・　等級{" "}
-            {changedLevel ? `Level ${change.previous_level} → ` : ""}
-            <b className="font-normal text-text-primary">Level {change.level}</b>
+            {t("degradedOp.history.paramChangeSpeedPrefix")}
+            {changedSpeed ? `${change.previous_speed_limit_kmh} → ` : ""}
+            <b className="font-normal text-text-primary">{change.speed_limit_kmh}</b>
+            {t("degradedOp.history.paramChangeLevelSep")}
+            {changedLevel ? `${t("degradedOp.levelN", { level: change.previous_level })} → ` : ""}
+            <b className="font-normal text-text-primary">{t("degradedOp.levelN", { level: change.level })}</b>
           </>
         ) : null}
       </div>
       <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-2 text-body-xs text-text-quaternary">
-        <dt>操作</dt>
+        <dt>{t("degradedOp.history.operatedLabel")}</dt>
         <dd>
-          {formatDateTimeSeconds(change.operated_at_real)}（實際時間）・{change.operator_id}
+          {formatDateTimeSeconds(change.operated_at_real)}{t("degradedOp.history.realTimeTag")} · {change.operator_id}
         </dd>
-        <dt>生效</dt>
-        <dd>{effective != null ? `${formatDateTimeSeconds(effective)}（營運時間）` : "未生效"}</dd>
-        <dt>指令</dt>
+        <dt>{t("degradedOp.history.effectiveLabel")}</dt>
+        <dd>
+          {effective != null
+            ? `${formatDateTimeSeconds(effective)}${t("degradedOp.history.operatingTimeTag")}`
+            : t("degradedOp.history.notEffective")}
+        </dd>
+        <dt>{t("degradedOp.history.commandLabel")}</dt>
         <dd>
           {change.control.dispatched_at_real != null
-            ? `已下發 ${formatDateTimeSeconds(change.control.dispatched_at_real)}`
-            : "未下發（車端控制契約尚未接通）"}
+            ? t("degradedOp.history.dispatchedAt", { time: formatDateTimeSeconds(change.control.dispatched_at_real) })
+            : t("degradedOp.history.notDispatchedShort")}
         </dd>
       </dl>
     </li>
   );
 }
 
-/** 歷史降級的回放來源：時間軸＝營運時間；同一份逐幀規則（replay-core） */
 function degradedSource(executionId: string, meta: ReplayMeta): ReplaySource | null {
   const window_ = meta.window;
   const replayable =
@@ -295,7 +324,6 @@ function degradedSource(executionId: string, meta: ReplayMeta): ReplaySource | n
       return { frames: body.frames, reference: body.reference };
     },
     frames: async ({ after, to }, signal) => {
-      // 降級的 frames 從回放時段開頭算起；游標在時段之前時，從開頭那一毫秒（含）要
       const before = after.t < window_.from_operating;
       const page = await fetchReplayFrames(
         executionId,
@@ -316,7 +344,6 @@ function degradedSource(executionId: string, meta: ReplayMeta): ReplaySource | n
   };
 }
 
-/** 資料庫 bigint 上限：「整毫秒」游標的嚴格之後＝該毫秒最後一筆之後 */
 const MAX_SEQ = "9223372036854775807";
 
 function ReplayStage({
@@ -328,6 +355,7 @@ function ReplayStage({
   meta: { value: ReplayMeta | null; error: string | null } | null;
   detail: HistoryDetail | null;
 }) {
+  const { t, i18n } = useTranslation();
   const value = meta?.value ?? null;
   const source = useMemo(() => (selectedId && value ? degradedSource(selectedId, value) : null), [selectedId, value]);
   const player = useReplayPlayer(source);
@@ -348,15 +376,21 @@ function ReplayStage({
 
   let body: React.ReactNode;
   if (!selectedId) {
-    body = <StageMessage>請從右側選取一筆歷史降級紀錄</StageMessage>;
+    body = <StageMessage>{t("degradedOp.history.selectRecordPrompt")}</StageMessage>;
   } else if (meta?.error) {
-    body = <StageMessage tone="error">回放資訊載入失敗：{meta.error}</StageMessage>;
+    body = (
+      <StageMessage tone="error">
+        {t("degradedOp.history.replayMetaFailed", {
+          error: translateDegradedBackendText(meta.error, t, i18n.language),
+        })}
+      </StageMessage>
+    );
   } else if (!value) {
-    body = <StageMessage>載入回放資訊…</StageMessage>;
+    body = <StageMessage>{t("degradedOp.history.loadingReplayMeta")}</StageMessage>;
   } else if (value.availability.state === "not_started") {
-    body = <StageMessage>這筆降級沒有正式開始，沒有可回放的時段</StageMessage>;
+    body = <StageMessage>{t("degradedOp.history.replayNotStarted")}</StageMessage>;
   } else if (value.availability.state === "none") {
-    body = <StageMessage>無歷史資料：這筆降級沒有保存回放資料</StageMessage>;
+    body = <StageMessage>{t("degradedOp.history.replayNone")}</StageMessage>;
   } else {
     body = (
       <MapViewport storageKey="history">
@@ -377,6 +411,13 @@ function ReplayStage({
   }
 
   const canPlay = !!source;
+  const modelNotice = replayVehicleModelNotice(value?.vehicle_model ?? null);
+  const gapReasonLabel = inGap
+    ? KNOWN_GAP_REASONS.has(inGap.reason)
+      ? t(`degradedOp.history.gapReasons.${inGap.reason}`)
+      : inGap.reason
+    : "";
+
   return (
     <>
       <div className="relative mt-12 min-h-0 flex-1 overflow-hidden rounded-2xl border border-border-quaternary bg-surface-sub-background">
@@ -385,36 +426,51 @@ function ReplayStage({
           <div className="pointer-events-none absolute top-3 left-3 z-10 flex max-w-[70%] flex-col gap-2 text-body-xs">
             {params ? (
               <span className="self-start rounded-lg bg-black-50 px-3 py-1.5 text-text-primary">
-                回放時刻參數：Level {params.level}・速限 {params.speedLimitKmh} km/h
+                {t("degradedOp.history.replayParamsBadge", {
+                  level: params.level,
+                  speed: params.speedLimitKmh,
+                })}
               </span>
             ) : null}
             {value?.availability.state === "partial" ? (
               <span className="self-start rounded-lg bg-status-warning-light px-3 py-1.5 text-status-warning">
-                資料不完整：{value.availability.reason}
+                {t("degradedOp.history.dataIncomplete", {
+                  reason: translateDegradedBackendText(value.availability.reason, t, i18n.language),
+                })}
               </span>
             ) : null}
-            {replayVehicleModelNotice(value?.vehicle_model ?? null) ? (
+            {modelNotice ? (
               <span className="self-start rounded-lg bg-status-warning-light px-3 py-1.5 text-status-warning">
-                {replayVehicleModelNotice(value?.vehicle_model ?? null)}
+                {modelNotice}
               </span>
             ) : null}
             {inGap ? (
               <span className="self-start rounded-lg bg-status-error-light px-3 py-1.5 text-status-error-emphasis">
-                資料缺段（{GAP_REASON[inGap.reason] ?? inGap.reason}），此段沒有車輛資料
+                {t("degradedOp.history.dataGapBanner", { reason: gapReasonLabel })}
               </span>
             ) : null}
             {visible.hidden.length > 0 ? (
-              <span className="self-start rounded-lg bg-zinc-800/90 px-3 py-1.5 text-text-secondary">
-                未顯示：{visible.hidden.map((item) => `${item.code}（${item.reason === "gap" ? "缺段" : "資料過期"}）`).join("、")}
+              <span className="self-start rounded-lg bg-surface-secondary px-3 py-1.5 text-text-secondary">
+                {t("degradedOp.history.hiddenVehiclesBanner", {
+                  items: visible.hidden
+                    .map((item) =>
+                      item.reason === "gap"
+                        ? t("degradedOp.history.hiddenReasonGap", { code: item.code })
+                        : t("degradedOp.history.hiddenReasonStale", { code: item.code }),
+                    )
+                    .join(t("common.listSeparator")),
+                })}
               </span>
             ) : null}
             {player.error ? (
-              <span className="self-start rounded-lg bg-status-error-light px-3 py-1.5 text-status-error-emphasis">{player.error}</span>
+              <span className="self-start rounded-lg bg-status-error-light px-3 py-1.5 text-status-error-emphasis">
+                {translateDegradedBackendText(player.error, t, i18n.language)}
+              </span>
             ) : null}
           </div>
         ) : null}
         {canPlay && selectedVehicle ? (
-          <div className="absolute top-3 right-3 bottom-3 z-20 flex w-[min(380px,85%)] flex-col overflow-hidden rounded-xl border border-border-quaternary bg-[#121214]/95 shadow-2xl">
+          <div className="absolute top-3 right-3 bottom-3 z-20 flex w-[min(380px,85%)] flex-col overflow-hidden rounded-xl border border-border-quaternary bg-surface-popup shadow-2xl">
             <VehicleDataPanel
               vehicleCode={selectedVehicle}
               vehicles={visible.vehicles.map((vehicle) => vehicle.code)}
@@ -429,13 +485,13 @@ function ReplayStage({
         ) : null}
       </div>
       <PlaybackControls
-        heading="歷史降級運轉回放"
+        heading={t("degradedOp.history.playbackHeading")}
         subtitle={detail?.name ?? null}
         window_={source?.window ?? null}
         player={player}
         gaps={gaps}
-        timelineLabel="營運時間"
-        emptyMessage="選取一筆有回放資料的紀錄後可以播放"
+        timelineLabel={t("degradedOp.history.operatingTimeLabel")}
+        emptyMessage={t("degradedOp.history.playbackEmpty")}
       />
     </>
   );
@@ -449,54 +505,63 @@ function StageMessage({ children, tone }: { children: React.ReactNode; tone?: "e
   );
 }
 
+const EXEC_STATUS_CLASS: Record<HistoryItem["execution_status"], string> = {
+  ended: "bg-status-success-light text-status-success",
+  cancelled: "bg-link-standard-hover text-text-secondary",
+  active: "bg-status-error-light text-status-error-emphasis",
+  activating: "bg-status-error-light text-status-error-emphasis",
+  restoring: "bg-status-warning-light text-status-warning",
+  scheduled: "bg-status-warning-light text-status-warning",
+  failed: "bg-status-error-light text-status-error-emphasis",
+};
+
 function StatusBadge({ status }: { status: HistoryItem["execution_status"] }) {
-  const map: Record<HistoryItem["execution_status"], [string, string]> = {
-    ended: ["已解除", "bg-status-success-light text-status-success"],
-    cancelled: ["已取消預約", "bg-link-standard-hover text-text-secondary"],
-    active: ["進行中", "bg-status-error-light text-status-error-emphasis"],
-    activating: ["啟動中", "bg-status-error-light text-status-error-emphasis"],
-    restoring: ["恢復中", "bg-status-warning-light text-status-warning"],
-    scheduled: ["待執行", "bg-status-warning-light text-status-warning"],
-    failed: ["失敗", "bg-status-error-light text-status-error-emphasis"],
-  };
-  const [label, className] = map[status] ?? [status, "bg-link-standard-hover"];
-  return <span className={`shrink-0 rounded-md px-3 py-1 text-body-s ${className}`}>{label}</span>;
+  const { t } = useTranslation();
+  const className = EXEC_STATUS_CLASS[status] ?? "bg-link-standard-hover";
+  const key = `degradedOp.history.execStatus.${status}`;
+  const tr = t(key);
+  return <span className={`shrink-0 rounded-md px-3 py-1 text-body-s ${className}`}>{tr === key ? status : tr}</span>;
 }
 
-function replayNote(item: HistoryItem): string | null {
+function replayNote(item: HistoryItem, t: TFunction, language: string): string | null {
   switch (item.replay.state) {
     case "none":
-      return "無歷史資料";
+      return t("degradedOp.history.noHistoryShort");
     case "partial":
-      return `資料不完整：${item.replay.reason ?? ""}`;
+      return t("degradedOp.history.dataIncomplete", {
+        reason: translateDegradedBackendText(item.replay.reason, t, language),
+      });
     default:
       return null;
   }
 }
 
-function historyRange(item: HistoryItem): string {
+function historyRange(item: HistoryItem, t: TFunction): string {
   if (item.started_at_operating == null) {
     return item.scheduled_for_operating != null
-      ? `未開始（預約 ${formatDateTime(item.scheduled_for_operating)}）`
-      : "未開始";
+      ? t("degradedOp.history.notStartedScheduled", { time: formatDateTime(item.scheduled_for_operating) })
+      : t("degradedOp.history.notStarted");
   }
-  const end = item.ended_at_operating != null ? formatClock(item.ended_at_operating) : "進行中";
-  return `${formatDateTime(item.started_at_operating)}～${end}`;
+  const end = item.ended_at_operating != null ? formatClock(item.ended_at_operating) : t("degradedOp.history.ongoing");
+  return `${formatDateTime(item.started_at_operating)}${t("degradedOp.history.rangeSep")}${end}`;
 }
 
-function durationLabel(item: HistoryItem): string {
-  if (item.started_at_operating == null) return "沒有正式開始";
-  if (item.ended_at_operating == null) return "進行中";
+function durationLabel(item: HistoryItem, t: TFunction): string {
+  if (item.started_at_operating == null) return t("degradedOp.history.neverStarted");
+  if (item.ended_at_operating == null) return t("degradedOp.history.ongoing");
   const minutes = Math.max(0, Math.round((item.ended_at_operating - item.started_at_operating) / 60_000));
-  if (minutes < 60) return `持續 ${minutes} 分`;
-  return `持續 ${Math.floor(minutes / 60)} 小時 ${minutes % 60} 分`;
+  if (minutes < 60) return t("degradedOp.history.durationMinutes", { minutes });
+  return t("degradedOp.history.durationHoursMinutes", {
+    hours: Math.floor(minutes / 60),
+    minutes: minutes % 60,
+  });
 }
 
 function levelText(level: number) {
-  return level === 1 ? "text-status-error" : level === 2 ? "text-status-warning" : "text-status-warning";
+  return level === 1 ? "text-status-error" : "text-status-warning";
 }
 function levelBadge(level: number) {
-  return level === 1 ? "bg-status-error-light" : level === 2 ? "bg-status-warning-light" : "bg-status-warning-light";
+  return level === 1 ? "bg-status-error-light" : "bg-status-warning-light";
 }
 
 const pad = (value: number) => String(value).padStart(2, "0");

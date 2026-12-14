@@ -395,10 +395,12 @@ describe('媒體排程設定', () => {
     getCalls = () => readOnly.calls;
     mount(readOnly, ['media.schedule.view']);
     await settle();
-    await click('建立媒體排程');
-    await click('編輯排程 唯讀排程');
-    await click('刪除排程 唯讀排程');
-    expect(denied).toEqual(['media.schedule.create', 'media.schedule.edit', 'media.schedule.delete']);
+    // 沒有權限的按鈕不顯示（BUG-083）
+    const labels = [...document.querySelectorAll('button')].map((b) => b.getAttribute('aria-label') ?? b.textContent?.trim());
+    expect(labels).not.toContain('建立媒體排程');
+    expect(labels).not.toContain('編輯排程 唯讀排程');
+    expect(labels).not.toContain('刪除排程 唯讀排程');
+    expect(denied).toEqual([]);
     expect(document.querySelector('[role="dialog"]')).toBeNull();
     expect(readOnly.calls.every((call) => call.startsWith('GET'))).toBe(true);
   });

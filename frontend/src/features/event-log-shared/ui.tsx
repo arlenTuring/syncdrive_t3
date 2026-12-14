@@ -1,5 +1,7 @@
 import { ArrowDown, ArrowUp, ArrowUpDown, Download, RefreshCw, Search } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import '../../components/ensureAuthLogsI18n';
 import { SiteDateTimeInput } from '../../components/SiteDateTimeInput';
 import { SiteSelect } from '../../components/SiteSelect';
 import { Badge as UiBadge, Button, TextInput, type BadgeTone } from '../../components/ui';
@@ -19,13 +21,15 @@ export function FilterField({ label, children, wide = false }: { label: string; 
   );
 }
 
-export function SelectFilter({ label, value, options, onChange, allLabel = '全部' }: { label: string; value: string; options: Option[]; onChange: (value: string) => void; allLabel?: string }) {
+export function SelectFilter({ label, value, options, onChange, allLabel }: { label: string; value: string; options: Option[]; onChange: (value: string) => void; allLabel?: string }) {
+  const { t } = useTranslation();
+  const resolvedAllLabel = allLabel ?? t('eventLog.shared.all');
   return (
     <FilterField label={label}>
       <SiteSelect
         aria-label={label}
         value={value}
-        options={[{ value: '', label: allLabel }, ...options]}
+        options={[{ value: '', label: resolvedAllLabel }, ...options]}
         onChange={(event) => onChange(event.target.value)}
         size="md"
         className="w-full"
@@ -50,18 +54,19 @@ export function TextFilter({ label, value, onChange, onEnter, placeholder, maxLe
 }
 
 export function RangeFilter({ value, onChange, timeZone, error, compact = false }: { value: RangeDraft; onChange: (v: RangeDraft) => void; timeZone: string; error?: string | null; compact?: boolean }) {
+  const { t } = useTranslation();
   return (
     <fieldset className={`@container min-w-0 ${compact ? 'flex-[0_1_32rem] max-w-full' : 'flex-[1_1_36rem]'}`}>
-      <legend className="mb-1.5 text-body-xs text-text-tertiary">時間區間（{timeZoneLabel(timeZone)}；含結束那一秒）</legend>
+      <legend className="mb-1.5 text-body-xs text-text-tertiary">{t('eventLog.shared.rangeLegend', { tz: timeZoneLabel(timeZone) })}</legend>
       <div className={`grid min-w-0 grid-cols-1 gap-2 ${compact ? '@[30rem]:grid-cols-[minmax(14rem,1fr)_auto_minmax(14rem,1fr)] @[30rem]:items-end' : '@[36rem]:grid-cols-[minmax(16rem,1fr)_auto_minmax(16rem,1fr)] @[36rem]:items-end'}`}>
         <label className="min-w-0">
-          <span className="mb-1 block text-body-xs text-text-quaternary">開始</span>
-          <SiteDateTimeInput type="datetime-local" step={1} aria-label="開始時間" value={value.from} onChange={(e) => onChange({ ...value, from: e.target.value })} size="md" className="w-full" />
+          <span className="mb-1 block text-body-xs text-text-quaternary">{t('eventLog.shared.start')}</span>
+          <SiteDateTimeInput type="datetime-local" step={1} aria-label={t('eventLog.shared.startTime')} value={value.from} onChange={(e) => onChange({ ...value, from: e.target.value })} size="md" className="w-full" />
         </label>
-        <span className={`hidden h-10 items-center text-text-quaternary ${compact ? '@[30rem]:flex' : '@[36rem]:flex'}`}>至</span>
+        <span className={`hidden h-10 items-center text-text-quaternary ${compact ? '@[30rem]:flex' : '@[36rem]:flex'}`}>{t('eventLog.shared.to')}</span>
         <label className="min-w-0">
-          <span className="mb-1 block text-body-xs text-text-quaternary">結束</span>
-          <SiteDateTimeInput type="datetime-local" step={1} aria-label="結束時間" value={value.to} onChange={(e) => onChange({ ...value, to: e.target.value })} size="md" className="w-full" />
+          <span className="mb-1 block text-body-xs text-text-quaternary">{t('eventLog.shared.end')}</span>
+          <SiteDateTimeInput type="datetime-local" step={1} aria-label={t('eventLog.shared.endTime')} value={value.to} onChange={(e) => onChange({ ...value, to: e.target.value })} size="md" className="w-full" />
         </label>
       </div>
       {error ? <span role="alert" className="text-body-xs text-status-error-emphasis">{error}</span> : null}
@@ -69,14 +74,15 @@ export function RangeFilter({ value, onChange, timeZone, error, compact = false 
   );
 }
 
-export function QueryActions({ onSearch, onReset, onExport, exporting, canExport, searchLabel = '搜尋' }: { onSearch: () => void; onReset: () => void; onExport?: () => void; exporting?: boolean; canExport?: boolean; searchLabel?: string }) {
+export function QueryActions({ onSearch, onReset, onExport, exporting, canExport, searchLabel }: { onSearch: () => void; onReset: () => void; onExport?: () => void; exporting?: boolean; canExport?: boolean; searchLabel?: string }) {
+  const { t } = useTranslation();
   return (
     <div className="flex items-end gap-2">
       <Button onPress={onSearch} leadingIcon={<Search />}>
-        {searchLabel}
+        {searchLabel ?? t('eventLog.shared.search')}
       </Button>
       <Button hierarchy="subordinate" variant="outlined" onPress={onReset} leadingIcon={<RefreshCw />}>
-        重置
+        {t('eventLog.shared.reset')}
       </Button>
       {onExport ? (
         <Button
@@ -84,10 +90,10 @@ export function QueryActions({ onSearch, onReset, onExport, exporting, canExport
           variant="outlined"
           onPress={onExport}
           disabled={exporting}
-          title={canExport === false ? '權限不足' : undefined}
+          title={canExport === false ? t('authAccess.insufficientPermissions') : undefined}
           leadingIcon={<Download />}
         >
-          {exporting ? '匯出中…' : '匯出 CSV'}
+          {exporting ? t('eventLog.shared.exporting') : t('eventLog.shared.exportCsv')}
         </Button>
       ) : null}
     </div>
@@ -119,6 +125,7 @@ export function DataTable<T extends { id: string }>({
   state: ReactNode;
   highlight?: (row: T) => boolean;
 }) {
+  const { t } = useTranslation();
   return (
     <div className="min-h-0 flex-1 overflow-auto rounded-2xl border border-border-quaternary">
       <table className="t3-table w-full min-w-[56rem] table-fixed text-left text-body-s">
@@ -145,7 +152,7 @@ export function DataTable<T extends { id: string }>({
               );
             })}
             <th className="w-24 px-4 py-3 font-normal">
-              <span className="sr-only">操作</span>
+              <span className="sr-only">{t('eventLog.shared.actions')}</span>
             </th>
           </tr>
         </thead>
@@ -159,7 +166,7 @@ export function DataTable<T extends { id: string }>({
               ))}
               <td className="px-4 py-3">
                 <Button hierarchy="subordinate" variant="outlined" onPress={() => onDetail(row)}>
-                  查看詳情
+                  {t('eventLog.shared.viewDetail')}
                 </Button>
               </td>
             </tr>
@@ -172,15 +179,16 @@ export function DataTable<T extends { id: string }>({
 }
 
 export function ListState({ loading, error, empty, emptyText, onRetry }: { loading: boolean; error: string; empty: boolean; emptyText: string; onRetry: () => void }) {
+  const { t } = useTranslation();
   if (error) {
     return (
       <div role="alert" className="py-14 text-center text-body-s text-status-error-emphasis">
         {error}
-        <Button variant="text" className="ml-3" onPress={onRetry}>重試</Button>
+        <Button variant="text" className="ml-3" onPress={onRetry}>{t('eventLog.shared.retry')}</Button>
       </div>
     );
   }
-  if (loading && empty) return <div className="py-14 text-center text-body-s text-text-quaternary">載入中…</div>;
+  if (loading && empty) return <div className="py-14 text-center text-body-s text-text-quaternary">{t('eventLog.shared.loading')}</div>;
   if (empty) return <div className="py-14 text-center text-body-s text-text-quaternary">{emptyText}</div>;
   return null;
 }

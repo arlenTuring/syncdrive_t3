@@ -208,6 +208,7 @@ export type ShiftScheduleTimeTemplateDraft = {
 import {
   emptyTransitionCardCodes,
   findCardCodeConfigIssues,
+  findDuplicateRouteCodes,
   normalizeCardCode,
   parseTransitionCardCodes,
   type TransitionCardCodes,
@@ -1341,6 +1342,7 @@ export function isCreateShiftScheduleStepComplete(
   }
   if (step === 4) {
     const routes = draft.routeGroups.selectedRoutes;
+    if (findDuplicateRouteCodes(routes).length > 0) return false;
     // 過渡卡代號：有設定就必須合法（舊班表沒有這一欄＝待補設定，照舊代號，不擋）
     const transitionCodes = draft.routeGroups.transitionCardCodes;
     if (

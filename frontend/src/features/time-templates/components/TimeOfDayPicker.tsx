@@ -1,6 +1,7 @@
 import { Clock } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useTranslation } from 'react-i18next';
 import {
   INTERVAL_TABLE_FIELD_HEIGHT_PX,
   SCHEDULE_TIME_ALIGN_SECONDS,
@@ -60,21 +61,22 @@ export function TimePickerPanel({
   onConfirm,
   showSeconds = true,
 }: TimePickerPanelProps) {
+  const { t } = useTranslation();
   // DatePicker 規格的 Time 面板：時、分、秒三欄（自繪捲軸）、頂端指向箭頭、底部「此刻」「確定」
   const parts: TimePart[] = [
-    { label: '時', value: hour, max: 23, onChange: onHourChange },
-    { label: '分', value: minute, max: 59, onChange: onMinuteChange },
+    { label: t('wizardsExt.timeTemplates.pickerHour'), value: hour, max: 23, onChange: onHourChange },
+    { label: t('wizardsExt.timeTemplates.pickerMinute'), value: minute, max: 59, onChange: onMinuteChange },
   ];
   if (showSeconds && onSecondChange) {
-    parts.push({ label: '秒', value: second, max: 50, step: SCHEDULE_TIME_ALIGN_SECONDS, onChange: onSecondChange });
+    parts.push({ label: t('wizardsExt.timeTemplates.pickerSecond'), value: second, max: 50, step: SCHEDULE_TIME_ALIGN_SECONDS, onChange: onSecondChange });
   }
   return (
     <div className="picker-panel" data-mode="time">
       <PickerPopupArrow className="picker-popup-arrow" />
       <PickerTimeColumns parts={parts} />
       <footer>
-        {onNow ? <Button variant="text" onPress={onNow}>此刻</Button> : <span className="picker-footer-spacer" />}
-        <Button onPress={onConfirm}>確定</Button>
+        {onNow ? <Button variant="text" onPress={onNow}>{t('common.now')}</Button> : <span className="picker-footer-spacer" />}
+        <Button onPress={onConfirm}>{t('common.confirm')}</Button>
       </footer>
     </div>
   );

@@ -8,8 +8,6 @@ import {
 } from './CreateDispatchConfirmStep';
 import { Button, Dialog } from '../../../components/ui';
 
-const APPROVE_PHRASE = '核准';
-
 type DispatchReviewMode = 'view' | 'approve';
 
 type DispatchReviewDialogProps = {
@@ -43,9 +41,7 @@ export function DispatchReviewDialog({
   const { t } = useTranslation();
   const [phrase, setPhrase] = useState('');
   const approvePhrase = t('dispatchScheduling.confirm.approvePhrase');
-  const canApprove =
-    mode === 'approve'
-    && (phrase.trim() === approvePhrase || phrase.trim() === APPROVE_PHRASE);
+  const canApprove = mode === 'approve' && phrase.trim() === approvePhrase;
   const canWithdraw = isDispatchRevocable(row.status);
   const isApprove = mode === 'approve';
   const showFooter = isApprove || canWithdraw;

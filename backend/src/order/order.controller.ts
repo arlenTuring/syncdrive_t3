@@ -150,6 +150,13 @@ export class OrderController {
     });
   }
 
+  @Get('dispatch-day')
+  @RequirePermission('operations.dispatch.view')
+  @ApiOperation({ summary: '派遣調度管理：某營運日實際派出的訂單（預設今天）' })
+  async dispatchDay(@Query('day') day?: string) {
+    return this.orderService.listDispatchDay(day);
+  }
+
   @Get('detail')
   @AllowApiKey()
   @RequirePermission('schedule.records.view')
@@ -260,6 +267,10 @@ export class OrderController {
     await this.auditService.write({
       ...auditActor(req),
       actionType: OperatorActionType.ORDER_CANCEL,
+      // 對象是訂單本身（BUG-090：原本只記車號，看不出取消的是哪張單）
+      targetType: 'ORDER',
+      targetId: String(id),
+      targetName: result.tripCode ? `${id}（${result.tripCode}）` : String(id),
       targetVehicle: result.vehicleCode,
       correlationId: String(id),
       actionDetail: { order_id: id },

@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useTranslation } from 'react-i18next';
 import type { ChildWidget } from '../types';
 import {
   getWidgetDisplayName,
@@ -27,6 +28,7 @@ export function CanvasChildListPortal({
   onSelectCanvas,
   onSelectChild,
 }: Props) {
+  const { t } = useTranslation();
   const [pos, setPos] = useState({ left: 0, top: 0 });
 
   useLayoutEffect(() => {
@@ -71,7 +73,7 @@ export function CanvasChildListPortal({
       data-canvas-child-list
       data-canvas-child-list-root
       role="listbox"
-      aria-label={`${canvasLabel} 子元件清單`}
+      aria-label={t('dashboardExt.workspace.childListAria', { label: canvasLabel, defaultValue: `${canvasLabel} 子元件清單` })}
       onMouseDown={(e) => e.stopPropagation()}
       onClick={(e) => e.stopPropagation()}
       style={{
@@ -100,7 +102,7 @@ export function CanvasChildListPortal({
             fontFamily: FONT_FAMILY_PRIMARY,
           }}
         >
-          此畫布尚無子元件
+          {t('dashboardExt.workspace.noChildWidgets', { defaultValue: '此畫布尚無子元件' })}
         </div>
       ) : (
         childWidgets.map((child) => {
@@ -111,7 +113,7 @@ export function CanvasChildListPortal({
               type="button"
               role="option"
               aria-selected={itemSelected}
-              title={getWidgetTypeLabel(child.type)}
+              title={getWidgetTypeLabel(child.type, t)}
               onClick={(e) => {
                 e.stopPropagation();
                 onSelectCanvas();
@@ -145,7 +147,7 @@ export function CanvasChildListPortal({
                   whiteSpace: 'nowrap',
                 }}
               >
-                {getWidgetDisplayName(child)}
+                {getWidgetDisplayName(child, t)}
               </div>
               <div
                 style={{
@@ -155,7 +157,7 @@ export function CanvasChildListPortal({
                   fontFamily: FONT_FAMILY_PRIMARY,
                 }}
               >
-                {getWidgetTypeLabel(child.type)}
+                {getWidgetTypeLabel(child.type, t)}
               </div>
             </button>
           );

@@ -18,6 +18,7 @@ import {
   writeZoomToolbarCollapsed,
 } from './utils/planeViewScaleLock';
 import { FONT_FAMILY_PRIMARY } from '../../styles/tokens';
+import { translateDashboardText } from './utils/translateDashboardDisplay';
 const zoomBtnStyle: CSSProperties = {
   background: 'none',
   border: 'none',
@@ -80,7 +81,7 @@ export function PlaneWorkspace({
   subcanvasDesignBounds,
   dualCanvasEdit,
 }: Props) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const fp = useFormatPainter();
   const painterActive = !!fp?.armed;
   const { modifier: modifierHeld } = useModifierHeld();
@@ -568,8 +569,8 @@ export function PlaneWorkspace({
           type="button"
           onClick={() => { setZoomToolsCollapsed(true); writeZoomToolbarCollapsed(true); }}
           style={zoomBtnStyle}
-          title="收起縮放工具"
-          aria-label="收起縮放工具"
+          title={t('dashboardExt.workspace.collapseZoom', { defaultValue: '收起縮放工具' })}
+          aria-label={t('dashboardExt.workspace.collapseZoom', { defaultValue: '收起縮放工具' })}
         >
           <ChevronsDownUp size={14} />
         </button>
@@ -582,8 +583,8 @@ export function PlaneWorkspace({
           style={{ ...zoomBtnStyle, position: isRuntimeFitWidth ? 'fixed' : 'absolute', bottom: 16, right: 16, zIndex: 201,
             width: 34, height: 28, background: 'rgba(16, 24, 40, 0.94)', border: '1px solid rgba(255,255,255,0.14)',
             borderRadius: 8, boxShadow: '0 4px 12px rgba(0,0,0,0.5)' }}
-          title="展開縮放工具"
-          aria-label="展開縮放工具"
+          title={t('dashboardExt.workspace.expandZoom', { defaultValue: '展開縮放工具' })}
+          aria-label={t('dashboardExt.workspace.expandZoom', { defaultValue: '展開縮放工具' })}
         >
           <ChevronsUpDown size={15} />
         </button>
@@ -849,7 +850,7 @@ export function PlaneWorkspace({
           position: 'absolute', top: 8, left: 12, fontSize: 11,
           fontFamily: FONT_FAMILY_PRIMARY, color: 'rgba(0, 184, 219, 0.25)', pointerEvents: 'none', zIndex: 0,
         }}>
-          {plane.name} — {plane.width} × {plane.height}
+          {!isEditMode ? translateDashboardText(plane.name, i18n.language) : plane.name} — {plane.width} × {plane.height}
         </div>
 
         {/* 編輯模式提示標籤 */}

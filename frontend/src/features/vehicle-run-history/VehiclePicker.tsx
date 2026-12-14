@@ -1,6 +1,7 @@
 import { fieldClass, cn } from '../../components/ui';
 import { ChevronDown } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import type { VehicleOption } from "./api";
 import { matchVehicle } from "./queryConditions";
 
@@ -21,6 +22,7 @@ export function VehiclePicker({
   loading: boolean;
   error: string | null;
 }) {
+  const { t } = useTranslation();
   const listId = useId();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -44,20 +46,32 @@ export function VehiclePicker({
     setOpen(false);
   };
 
+  const labelOf = (vehicle: VehicleOption): string =>
+    vehicle.display_name === vehicle.vehicle_code
+      ? vehicle.display_name
+      : t("vehicleRunHistory.picker.nameWithCode", {
+          name: vehicle.display_name,
+          code: vehicle.vehicle_code,
+        });
+
   return (
     <div className="relative" ref={boxRef}>
       <span className="mb-1 block text-text-tertiary">
-        調查載具 <span className="text-status-error-emphasis">*</span>
+        {t("vehicleRunHistory.picker.label")} <span className="text-status-error-emphasis">*</span>
       </span>
       <div className="relative">
         <input
           role="combobox"
-          aria-label="調查載具"
+          aria-label={t("vehicleRunHistory.picker.label")}
           aria-expanded={open}
           aria-controls={listId}
           aria-required="true"
           value={open ? query : selected ? labelOf(selected) : ""}
-          placeholder={loading ? "載入載具清單…" : "搜尋名稱或通訊代號"}
+          placeholder={
+            loading
+              ? t("vehicleRunHistory.picker.loadingPlaceholder")
+              : t("vehicleRunHistory.picker.searchPlaceholder")
+          }
           onFocus={() => {
             setOpen(true);
             setActive(0);
@@ -89,7 +103,11 @@ export function VehiclePicker({
       {open ? (
         <ul id={listId} role="listbox" className="absolute z-30 mt-1 max-h-64 w-full overflow-y-auto rounded-lg border border-border-quaternary bg-surface-primary py-1 shadow-xl">
           {filtered.length === 0 ? (
-            <li className="px-3 py-2 text-text-quaternary">{error ? `載具清單載入失敗：${error}` : "沒有符合的載具"}</li>
+            <li className="px-3 py-2 text-text-quaternary">
+              {error
+                ? t("vehicleRunHistory.picker.loadFailed", { error })
+                : t("vehicleRunHistory.picker.noMatch")}
+            </li>
           ) : (
             filtered.map((item, index) => (
               <li
@@ -105,8 +123,8 @@ export function VehiclePicker({
               >
                 <span className="min-w-0 flex-1 truncate text-text-primary">{item.display_name}</span>
                 {item.display_name !== item.vehicle_code ? <span className="font-mono text-body-xs text-text-quaternary">{item.vehicle_code}</span> : null}
-                {!item.is_active ? <span className="rounded bg-link-standard-hover px-1 text-caption-2 text-text-secondary">已停用</span> : null}
-                {item.history_last_real == null ? <span className="text-caption-2 text-text-quaternary">無歷史</span> : null}
+                {!item.is_active ? <span className="rounded bg-link-standard-hover px-1 text-caption-2 text-text-secondary">{t("vehicleRunHistory.picker.deactivated")}</span> : null}
+                {item.history_last_real == null ? <span className="text-caption-2 text-text-quaternary">{t("vehicleRunHistory.picker.noHistory")}</span> : null}
               </li>
             ))
           )}
@@ -114,9 +132,4 @@ export function VehiclePicker({
       ) : null}
     </div>
   );
-}
-
-/** 名稱與通訊代號相同時只寫一次 */
-function labelOf(vehicle: VehicleOption): string {
-  return vehicle.display_name === vehicle.vehicle_code ? vehicle.display_name : `${vehicle.display_name}（${vehicle.vehicle_code}）`;
 }

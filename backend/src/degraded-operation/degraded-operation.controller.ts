@@ -4,7 +4,6 @@ import {
   Controller,
   Delete,
   Get,
-  Headers,
   Param,
   Patch,
   Post,
@@ -24,7 +23,18 @@ import {
 } from './degraded-operation.dto';
 import { DegradedOperationService } from './degraded-operation.service';
 import { DegradedReplayService } from '../degraded-replay/degraded-replay.service';
-import { RequirePermission } from '../access-control/access.guard';
+import { createParamDecorator, type ExecutionContext } from '@nestjs/common';
+import { RequirePermission, type AuthenticatedRequest } from '../access-control/access.guard';
+
+/**
+ * 操作者＝登入的帳號（BUG-080：原本只看前端沒送的 x-syncdrive-operator 標頭，執行紀錄都記成 unknown）。
+ * 沒有登入資訊時（外部呼叫）才退回標頭。
+ */
+const Operator = createParamDecorator((_data: unknown, context: ExecutionContext) => {
+  const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
+  const header = request.headers['x-syncdrive-operator'];
+  return request.authUser?.account_name ?? (typeof header === 'string' && header.trim() ? header.trim() : undefined);
+});
 
 @ApiTags('Degraded Operation')
 @Controller('syncdrive-api/degraded-operation')
@@ -132,7 +142,7 @@ export class DegradedOperationController {
   @ApiOperation({ summary: '建立降級計畫（不啟用、不下發速限）' })
   create(
     @Body() body: CreateDegradedOperationPlanDto,
-    @Headers('x-syncdrive-operator') operator?: string,
+    @Operator() operator?: string,
   ) {
     return this.mutation('plan_create_failed', operator, {}, () =>
       this.service.create(body, operator),
@@ -146,7 +156,7 @@ export class DegradedOperationController {
   update(
     @Param('id') id: string,
     @Body() body: UpdateDegradedOperationPlanDto,
-    @Headers('x-syncdrive-operator') operator?: string,
+    @Operator() operator?: string,
   ) {
     return this.mutation('plan_update_failed', operator, { planId: id }, () =>
       this.service.update(id, body, operator),
@@ -159,20 +169,27 @@ export class DegradedOperationController {
   @ApiOperation({ summary: '刪除降級計畫（不解除執行狀態、不刪除歷史快照）' })
   remove(
     @Param('id') id: string,
-    @Headers('x-syncdrive-operator') operator?: string,
+    @Operator() operator?: string,
   ) {
     return this.mutation('plan_delete_failed', operator, { planId: id }, () =>
       this.service.remove(id, operator),
     );
   }
 
-  @AuditAction('DEGRADED_EXECUTE', { correlation: (_req, result) => (result as { id?: string } | undefined)?.id })
+  @AuditAction('DEGRADED_EXECUTE', {
+    correlation: (_req, result) => (result as { id?: string } | undefined)?.id,
+    // 對象編號＝這次降級執行的編號（BUG-080：原本空白）
+    target: (_req, result) => {
+      const execution = result as { id?: string; name?: string } | undefined;
+      return execution?.id ? { id: execution.id, name: execution.name } : null;
+    },
+  })
   @Post('executions')
   @RequirePermission('operations.degraded.execute')
   @ApiOperation({ summary: '建立降級執行快照；控制流程未接通時不下發指令' })
   execute(
     @Body() body: ExecuteDegradedOperationDto,
-    @Headers('x-syncdrive-operator') operator?: string,
+    @Operator() operator?: string,
   ) {
     return this.mutation(
       'execution_submit_failed',
@@ -189,7 +206,7 @@ export class DegradedOperationController {
   cancel(
     @Param('id') id: string,
     @Body() body: ExecutionVersionDto,
-    @Headers('x-syncdrive-operator') operator?: string,
+    @Operator() operator?: string,
   ) {
     return this.mutation(
       'schedule_cancel_failed',
@@ -206,7 +223,7 @@ export class DegradedOperationController {
   adjust(
     @Param('id') id: string,
     @Body() body: AdjustExecutionDto,
-    @Headers('x-syncdrive-operator') operator?: string,
+    @Operator() operator?: string,
   ) {
     return this.mutation(
       'parameters_adjust_failed',
@@ -223,7 +240,7 @@ export class DegradedOperationController {
   content(
     @Param('id') id: string,
     @Body() body: UpdateExecutionContentDto,
-    @Headers('x-syncdrive-operator') operator?: string,
+    @Operator() operator?: string,
   ) {
     return this.mutation(
       'content_update_failed',
@@ -240,7 +257,7 @@ export class DegradedOperationController {
   restore(
     @Param('id') id: string,
     @Body() body: RestoreExecutionDto,
-    @Headers('x-syncdrive-operator') operator?: string,
+    @Operator() operator?: string,
   ) {
     return this.mutation('restore_failed', operator, { executionId: id }, () =>
       this.service.restore(id, body, operator),
@@ -251,7 +268,7 @@ export class DegradedOperationController {
   @ApiOperation({ summary: '取得目前操作者的降級表單草稿' })
   draft(
     @Param('kind') kind: string,
-    @Headers('x-syncdrive-operator') operator?: string,
+    @Operator() operator?: string,
   ) {
     return this.service.getDraft(kind, operator);
   }
@@ -262,7 +279,7 @@ export class DegradedOperationController {
   saveDraft(
     @Param('kind') kind: string,
     @Body() body: SaveDraftDto,
-    @Headers('x-syncdrive-operator') operator?: string,
+    @Operator() operator?: string,
   ) {
     return this.service.saveDraft(kind, body, operator);
   }
@@ -272,7 +289,7 @@ export class DegradedOperationController {
   @ApiOperation({ summary: '記錄降級操作介面事件' })
   event(
     @Body() body: InteractionEventDto,
-    @Headers('x-syncdrive-operator') operator?: string,
+    @Operator() operator?: string,
   ) {
     return this.service.recordInteraction(body, operator);
   }

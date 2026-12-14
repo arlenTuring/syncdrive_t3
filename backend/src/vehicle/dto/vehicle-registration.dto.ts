@@ -27,8 +27,8 @@ export class VehicleIdentityAvailabilityDto {
 }
 
 export class UpdateVehicleDto {
-  @IsString() @Transform(trim) @MaxLength(80) displayName!: string;
-  @Type(() => Number) @IsNumber({ maxDecimalPlaces: 3 }) @Min(0) @Max(999999999) initialMileageKm!: number;
+  @IsString() @Transform(trim) @MaxLength(40, { message: '載具名稱最多 40 字' }) displayName!: string;
+  @Type(() => Number) @IsNumber({ maxDecimalPlaces: 3 }, { message: '里程要是數字（最多小數 3 位）' }) @Min(0, { message: '里程不可為負數' }) @Max(999999999) initialMileageKm!: number;
   @Type(() => Number) @IsInt() @Min(1) expectedVersion!: number;
 }
 

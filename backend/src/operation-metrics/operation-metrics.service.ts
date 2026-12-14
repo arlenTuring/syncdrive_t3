@@ -6,12 +6,13 @@ import { TimeTemplateService } from '../time-template/time-template.service';
 import { DispatchEngineService } from '../dispatch/dispatch-engine.service';
 import {
   noPlanSummary,
+  orderMatchesAdoption,
   summarizeDailyPlan,
   tripsInWindow,
   type ShiftCenterSummary,
 } from '../dispatch/daily-plan';
 import { OperatingClockService } from '../operating-day/operating-clock.service';
-import { localMidnight, operatingDayOf, operatingDayStart } from '../operating-day/operating-day';
+import { isOperatingDay, localMidnight, operatingDayOf, operatingDayStart } from '../operating-day/operating-day';
 import {
   buildCapacityTrend,
   DAY_MINUTES,
@@ -66,7 +67,7 @@ export class OperationMetricsService {
    */
   async getShiftCenter(options: { date?: string; start?: string } = {}): Promise<ShiftCenterSummary> {
     const operatingNow = this.clock.now();
-    const day = options.date?.match(/^\d{4}-\d{2}-\d{2}$/) ? options.date : this.clock.operatingDay();
+    const day = isOperatingDay(options.date) ? options.date : this.clock.operatingDay();
     const match = (options.start ?? '00:00').match(/^([01]\d|2[0-3]):([0-5]\d)$/);
     if (!match) throw new Error('統計起始時間格式必須為 HH:mm');
     const dayStart = operatingDayStart(day);
@@ -90,7 +91,7 @@ export class OperationMetricsService {
       const summary = summarizeDailyPlan(scoped, rows, operatingNow);
       parts.push(summary);
       for (const trip of selected) {
-        const matching = rows.filter((row) => row.tripCode === trip.code && row.planDigest === adoption.plan_digest);
+        const matching = rows.filter((row) => row.tripCode === trip.code && orderMatchesAdoption(row, adoption));
         const completedOrder = matching.find((row) => row.status === 'END');
         trips.push({
           ...trip,
@@ -142,6 +143,7 @@ export class OperationMetricsService {
       trip_code: string;
       status: string;
       plan_digest: string | null;
+      plan_version: string | null;
       closed_reason: string | null;
       completed_at: string | null;
       delay_minutes: number | null;
@@ -150,6 +152,7 @@ export class OperationMetricsService {
               COALESCE(payload->>'plan_trip_code', trip_code) AS trip_code,
               status::text AS status,
               payload->>'plan_digest' AS plan_digest,
+              payload->>'plan_version' AS plan_version,
               payload->>'closed_reason' AS closed_reason,
               COALESCE((payload->>'op_completed_at')::bigint, completed_at::bigint) AS completed_at
        FROM operation_orders
@@ -163,6 +166,7 @@ export class OperationMetricsService {
         tripCode: row.trip_code,
         status: row.status,
         planDigest: row.plan_digest,
+        planVersion: row.plan_version,
         closedReason: row.closed_reason,
         completedAt: row.completed_at != null ? Number(row.completed_at) : null,
         delayMinutes: Number(row.delay_minutes ?? 0),

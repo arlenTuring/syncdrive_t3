@@ -1,5 +1,5 @@
 import { ArrowLeft, SlidersHorizontal } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { VEHICLE_DOORS, type ControlMode } from '../constants';
 import { fetchVehicleStopDwellSeconds } from '../fetchVehicleStopDwell';
@@ -11,7 +11,8 @@ import {
   type VehicleDoorMqttPayload,
 } from '../mapDoorMqtt';
 import { DockTimeDialog } from './DockTimeDialog';
-import { DoorMonitorCard, type DoorKind, type DoorMonitorState } from './DoorMonitorCard';
+import { DoorMonitorCard, type DoorCommandFeedback, type DoorKind, type DoorMonitorState } from './DoorMonitorCard';
+import { sendDoorCommand, waitDoorCommandAck } from '../doorCommandApi';
 import { Button, IconButton } from '../../../components/ui';
 
 function bodyVisualKey(
@@ -42,41 +43,9 @@ export function DoorDetailPage({
   livePsd?: Map<string, PsdDoorMqttPayload>;
   onBack: () => void;
 }) {
-  const { t } = useTranslation();
-
-  const seedVehicleDoors = (): DoorMonitorState[] =>
-    VEHICLE_DOORS.map((door) => ({
-      id: door.id,
-      label: t(`psdControl.doors.${door.id}`),
-      mode: 'auto',
-      latency: '0.12s',
-      bodyStatus: t('psdControl.bodyVisual.closed'),
-      connection: t('psdControl.status.connected'),
-      opening: t('psdControl.status.defaultOpeningPct'),
-      autoLock: t('psdControl.status.normal'),
-      antiPinch: t('psdControl.status.normal'),
-      speed: t('psdControl.status.defaultSpeed'),
-      videoUrl: null,
-    }));
-
-  const seedPlatformDoors = (tiles: PsdDoorTile[]): DoorMonitorState[] =>
-    tiles.map((door) => ({
-      id: door.id,
-      label: door.label,
-      mode: 'auto',
-      latency: '0.12s',
-      bodyStatus: t('psdControl.bodyVisual.closed'),
-      connection: t('psdControl.status.connected'),
-      opening: t('psdControl.status.defaultOpeningMm'),
-      autoLock: t('psdControl.status.normal'),
-      antiPinch: t('psdControl.status.normal'),
-      alignment: t('psdControl.status.aligned'),
-      videoUrl: null,
-    }));
-
-  const [items, setItems] = useState<DoorMonitorState[]>(() =>
-    kind === 'vehicle' ? seedVehicleDoors() : seedPlatformDoors(doors ?? []),
-  );
+  const { t, i18n } = useTranslation();
+  const [modes, setModes] = useState<Record<string, ControlMode>>({});
+  const [latencies, setLatencies] = useState<Record<string, string>>({});
   const [arrivalSeconds, setArrivalSeconds] = useState<number | null>(null);
   const [dwellLoading, setDwellLoading] = useState(kind === 'vehicle');
   const [dockDialog, setDockDialog] = useState(false);
@@ -99,72 +68,125 @@ export function DoorDetailPage({
     };
   }, [kind, vehicleCode, title]);
 
-  useEffect(() => {
-    if (kind === 'vehicle' && liveVehicle) {
-      setItems((prev) =>
-        prev.map((door) => {
-          const leaf = leafByUiId(liveVehicle, door.id);
-          const visual = visualFromDoorMqtt(leaf?.motion, leaf?.open_percent, {
-            displayState: leaf?.display_state,
-            connection: liveVehicle.connection,
-            alarm: leaf?.alarm,
-          });
-          const pct = Number(leaf?.open_percent);
-          return {
-            ...door,
-            bodyStatus: t(`psdControl.bodyVisual.${bodyVisualKey(visual.visual)}`),
-            connection:
-              String(liveVehicle.connection ?? '').toUpperCase() === 'OFFLINE'
-                ? t('psdControl.status.disconnected')
-                : t('psdControl.status.connected'),
-            opening: Number.isFinite(pct) ? `${Math.round(pct)} %` : door.opening,
-            autoLock: leaf?.locked ? t('psdControl.status.locked') : t('psdControl.status.normal'),
-            antiPinch:
-              leaf?.anti_pinch === 'FAULT'
-                ? t('psdControl.status.abnormal')
-                : t('psdControl.status.normal'),
-            speed: `${(Number(liveVehicle.speed_mps ?? 0) * 3.6).toFixed(0)} km/h`,
-          };
-        }),
-      );
+  const items = useMemo<DoorMonitorState[]>(() => {
+    if (kind === 'vehicle') {
+      return VEHICLE_DOORS.map((door) => {
+        const base: DoorMonitorState = {
+          id: door.id,
+          label: t(`psdControl.doors.${door.id}`),
+          mode: modes[door.id] ?? 'auto',
+          latency: latencies[door.id] ?? '—',
+          bodyStatus: t('psdControl.status.noData'),
+          connection: t('psdControl.notConnected'),
+          opening: '—',
+          autoLock: '—',
+          antiPinch: '—',
+          speed: '—',
+          videoUrl: null,
+        };
+        if (!liveVehicle) return base;
+        const leaf = leafByUiId(liveVehicle, door.id);
+        const visual = visualFromDoorMqtt(leaf?.motion, leaf?.open_percent, {
+          displayState: leaf?.display_state,
+          connection: liveVehicle.connection,
+          alarm: leaf?.alarm,
+        });
+        const pct = Number(leaf?.open_percent);
+        return {
+          ...base,
+          bodyStatus: t(`psdControl.bodyVisual.${bodyVisualKey(visual.visual)}`),
+          connection:
+            String(liveVehicle.connection ?? '').toUpperCase() === 'OFFLINE'
+              ? t('psdControl.status.disconnected')
+              : t('psdControl.status.connected'),
+          opening: Number.isFinite(pct) ? `${Math.round(pct)} %` : base.opening,
+          autoLock: leaf?.locked ? t('psdControl.status.locked') : t('psdControl.status.normal'),
+          antiPinch:
+            leaf?.anti_pinch === 'FAULT'
+              ? t('psdControl.status.abnormal')
+              : t('psdControl.status.normal'),
+          speed: `${(Number(liveVehicle.speed_mps ?? 0) * 3.6).toFixed(0)} km/h`,
+        };
+      });
     }
-    if (kind === 'platform' && livePsd) {
-      setItems((prev) =>
-        prev.map((door) => {
-          const live = livePsd.get(door.id) ?? (door.mqttId ? livePsd.get(door.mqttId) : undefined);
-          if (!live) return door;
-          const visual = visualFromDoorMqtt(live.motion, live.open_percent, {
-            displayState: live.display_state,
-            connection: live.connection,
-            alignment: live.alignment,
-            alarm: live.alarm,
-          });
-          const pct = Number(live.open_percent);
-          return {
-            ...door,
-            bodyStatus: t(`psdControl.bodyVisual.${bodyVisualKey(visual.visual)}`),
-            connection:
-              String(live.connection ?? '').toUpperCase() === 'OFFLINE'
-                ? t('psdControl.status.disconnected')
-                : t('psdControl.status.connected'),
-            opening: Number.isFinite(pct) ? `${Math.round(pct)} %` : door.opening,
-            autoLock: live.locked ? t('psdControl.status.locked') : t('psdControl.status.normal'),
-            antiPinch:
-              live.anti_pinch === 'FAULT'
-                ? t('psdControl.status.abnormal')
-                : t('psdControl.status.normal'),
-            alignment:
-              live.alignment === 'MISALIGNED'
-                ? t('psdControl.status.misaligned')
-                : t('psdControl.status.aligned'),
-          };
-        }),
-      );
+    return (doors ?? []).map((door) => {
+      const label = door.customName ?? (door.id ? t('psdControl.gateWithId', { id: door.id }) : t('psdControl.tabPlatform'));
+      const base: DoorMonitorState = {
+        id: door.id,
+        mqttId: door.mqttId,
+        label,
+        mode: modes[door.id] ?? 'auto',
+        latency: latencies[door.id] ?? '—',
+        bodyStatus: t('psdControl.status.noData'),
+        connection: t('psdControl.notConnected'),
+        opening: '—',
+        autoLock: '—',
+        antiPinch: '—',
+        alignment: '—',
+        videoUrl: null,
+      };
+      const live = livePsd?.get(door.id) ?? (door.mqttId ? livePsd?.get(door.mqttId) : undefined);
+      if (!live) return base;
+      const visual = visualFromDoorMqtt(live.motion, live.open_percent, {
+        displayState: live.display_state,
+        connection: live.connection,
+        alignment: live.alignment,
+        alarm: live.alarm,
+      });
+      const pct = Number(live.open_percent);
+      return {
+        ...base,
+        bodyStatus: t(`psdControl.bodyVisual.${bodyVisualKey(visual.visual)}`),
+        connection:
+          String(live.connection ?? '').toUpperCase() === 'OFFLINE'
+            ? t('psdControl.status.disconnected')
+            : t('psdControl.status.connected'),
+        opening: Number.isFinite(pct) ? `${Math.round(pct)} %` : base.opening,
+        autoLock: live.locked ? t('psdControl.status.locked') : t('psdControl.status.normal'),
+        antiPinch:
+          live.anti_pinch === 'FAULT'
+            ? t('psdControl.status.abnormal')
+            : t('psdControl.status.normal'),
+        alignment:
+          live.alignment === 'MISALIGNED'
+            ? t('psdControl.status.misaligned')
+            : t('psdControl.status.aligned'),
+      };
+    });
+  }, [kind, doors, liveVehicle, livePsd, modes, latencies, t]);
+
+  const [feedback, setFeedback] = useState<Record<string, DoorCommandFeedback>>({});
+  const [busyDoor, setBusyDoor] = useState<string | null>(null);
+
+  const runDoorCommand = async (doorId: string, action: 'open' | 'close') => {
+    const code = vehicleCode ?? title;
+    setBusyDoor(doorId);
+    setFeedback((prev) => ({ ...prev, [doorId]: { tone: 'pending', text: t('psdControl.command.sending') } }));
+    try {
+      const commandId = await sendDoorCommand(code, action === 'open' ? 'OPEN' : 'CLOSE', doorId.toUpperCase());
+      const status = await waitDoorCommandAck(commandId);
+      let next: DoorCommandFeedback;
+      if (!status) next = { tone: 'error', text: t('psdControl.command.timeout') };
+      else if (status.ack_status === 'REJECTED') {
+        const reasonKey = `psdControl.command.reasons.${status.ack_reason ?? ''}`;
+        const reason = i18n.exists(reasonKey) ? t(reasonKey) : status.ack_reason ?? '—';
+        next = { tone: 'error', text: t('psdControl.command.rejected', { reason }) };
+      } else next = { tone: 'success', text: t('psdControl.command.accepted') };
+      setFeedback((prev) => ({ ...prev, [doorId]: next }));
+      if (status?.latency_ms != null) {
+        const latency = `${(status.latency_ms / 1000).toFixed(2)}s`;
+        setLatencies((prev) => ({ ...prev, [doorId]: latency }));
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      setFeedback((prev) => ({ ...prev, [doorId]: { tone: 'error', text: t('psdControl.command.failed', { message }) } }));
+    } finally {
+      setBusyDoor(null);
     }
-  }, [kind, liveVehicle, livePsd, t]);
+  };
 
   const setMode = (id: string, mode: ControlMode) => {
-    setItems((prev) => prev.map((door) => (door.id === id ? { ...door, mode } : door)));
+    setModes((prev) => ({ ...prev, [id]: mode }));
   };
 
   return (
@@ -198,6 +220,9 @@ export function DoorDetailPage({
             door={door}
             dwellSeconds={arrivalSeconds}
             onModeChange={(mode) => setMode(door.id, mode)}
+            onAction={kind === 'vehicle' ? (action) => void runDoorCommand(door.id, action) : undefined}
+            feedback={feedback[door.id] ?? null}
+            busy={busyDoor === door.id}
           />
         ))}
       </div>

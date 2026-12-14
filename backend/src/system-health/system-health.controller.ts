@@ -1,5 +1,6 @@
-import { AuditAction } from '../audit/audit-action.decorator';
-import { Body, Controller, Get, Put, Query } from '@nestjs/common';
+import { AuditAction, setAuditContext } from '../audit/audit-action.decorator';
+import { Body, Controller, Get, Put, Query, Req } from '@nestjs/common';
+import type { Request } from 'express';
 import { ApiBody, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { RequirePermission } from '../access-control/access.guard';
 import { MonitoringThresholdsService } from './monitoring-thresholds.service';
@@ -90,7 +91,11 @@ export class SystemHealthController {
   })
   async putThresholds(
     @Body() body: MonitoringThresholdSettings,
+    @Req() request: Request,
   ): Promise<MonitoringThresholdSettings> {
-    return this.thresholds.save(body);
+    const before = await this.thresholds.get();
+    const saved = await this.thresholds.save(body);
+    setAuditContext(request, { id: 'monitoring-thresholds', name: '系統監測門檻', before, after: saved });
+    return saved;
   }
 }

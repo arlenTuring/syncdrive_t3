@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { RefObject } from 'react'
+import { useTranslation } from 'react-i18next'
 import { metersToWorldPx, worldPxToMeters } from '../constants/map'
 import { useMapExtent } from '../context/MapExtentContext'
 import {
@@ -46,6 +47,7 @@ export function HorizontalRuler({
   scaleX,
   selectionMeterX = null,
 }: HorizontalRulerProps) {
+  const { t } = useTranslation()
   const { width: extentWidthM } = useMapExtent()
   useViewportScroll(viewportRef)
   const sx = scaleX > 0 ? scaleX : 1
@@ -102,7 +104,7 @@ export function HorizontalRuler({
         )}
       </div>
       <div className="pointer-events-none absolute bottom-0 left-2 text-caption-2 text-text-disabled">
-        x 刻度 (m)
+        {t('mapFenceExt.rulers.xScale')}
       </div>
     </div>
   )
@@ -113,6 +115,7 @@ export function VerticalRuler({
   scaleY,
   selectionMeterY = null,
 }: VerticalRulerProps) {
+  const { t } = useTranslation()
   const { height: extentHeightM } = useMapExtent()
   useViewportScroll(viewportRef)
   const sy = scaleY > 0 ? scaleY : 1
@@ -169,7 +172,7 @@ export function VerticalRuler({
         )}
       </div>
       <div className="pointer-events-none absolute bottom-1 right-0.5 origin-bottom-right rotate-[-90deg] translate-y-[-100%] text-caption-2 text-text-disabled">
-        y 刻度 (m)
+        {t('mapFenceExt.rulers.yScale')}
       </div>
     </div>
   )

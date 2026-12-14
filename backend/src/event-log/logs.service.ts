@@ -51,6 +51,13 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * 日誌唯讀：沒有修改／刪除 API；查詢不產生新的稽核（只有匯出記一次）。
  * 名稱以操作當時的快照為準；沒有快照時標示「目前名稱」或「未知」，不追溯捏造。
  */
+/** 有記改前改後的紀錄，在內容句後面列出改了哪些欄位（最多 3 個） */
+function changedSummary(fields: unknown): string {
+  if (!Array.isArray(fields) || fields.length === 0) return '';
+  const head = fields.slice(0, 3).join('、');
+  return `：改了 ${head}${fields.length > 3 ? ` 等 ${fields.length} 項` : ''}`;
+}
+
 @Injectable()
 export class LogsService {
   constructor(private readonly dataSource: DataSource, @Optional() private readonly settings?: SystemFoundationSettingsService) {}
@@ -126,7 +133,8 @@ export class LogsService {
   private columns(category: LogCategory) {
     if (category === 'system' || category === 'operations') {
       return `l.id::text AS id, l.created_at, l.source_ip, l.action_type AS type, l.operator_id, l.operator_name_snapshot,
-        l.target_type, l.target_id, l.target_name_snapshot, l.target_vehicle, l.result::text AS result`;
+        l.target_type, l.target_id, l.target_name_snapshot, l.target_vehicle, l.result::text AS result,
+        (SELECT array_agg(c->>'field') FROM jsonb_array_elements(CASE WHEN jsonb_typeof(l.action_detail->'changes') = 'array' THEN l.action_detail->'changes' ELSE '[]'::jsonb END) c) AS changed_fields`;
     }
     if (category === 'permissions') {
       return `l.id::text AS id, l.created_at, l.source_ip, l.change_type::text AS type, l.operator_id, l.operator_name_snapshot,
@@ -172,7 +180,7 @@ export class LogsService {
 
     return rows.map((row) => {
       const operator: Named = SPECIAL_OPERATOR[row.operator_id]
-        ? { id: row.operator_id, name: SPECIAL_OPERATOR[row.operator_id], nameSource: 'system' }
+        ? { id: row.operator_id, name: row.operator_name_snapshot ?? SPECIAL_OPERATOR[row.operator_id], nameSource: 'system' }
         : row.operator_name_snapshot
           ? { id: row.operator_id, name: row.operator_name_snapshot, nameSource: 'snapshot' }
           : accountName.has(row.operator_id)
@@ -198,7 +206,7 @@ export class LogsService {
       const what = target ? `${target.typeLabel ?? ''}「${target.name ?? target.id ?? '—'}」` : '';
       const content = category === 'authentication'
         ? `${who} ${typeLabel}`
-        : `${who} 對 ${what || '系統'} 進行了 ${typeLabel}${row.result !== 'SUCCESS' ? `（${RESULT_LABEL[row.result] ?? row.result}）` : ''}`;
+        : `${who} 對 ${what || '系統'} 進行了 ${typeLabel}${row.result !== 'SUCCESS' ? `（${RESULT_LABEL[row.result] ?? row.result}）` : ''}${changedSummary(row.changed_fields)}`;
       return {
         id: row.id,
         occurredAt: Number(row.created_at),
@@ -227,6 +235,7 @@ export class LogsService {
       return {
         ...item,
         detail: redact(row.action_detail),
+        changes: Array.isArray(row.action_detail?.changes) ? redact(row.action_detail.changes) : undefined,
         failureReason: row.failure_reason,
         correlationId: row.correlation_id,
         userAgent: row.user_agent,

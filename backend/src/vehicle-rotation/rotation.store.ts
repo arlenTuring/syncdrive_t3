@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
+import { OperatingClockService } from '../operating-day/operating-clock.service';
 import type { ShuntOrder } from './rotation.model';
 import type { HistoryEntry, OrderState, ShuntLeg } from './rotation.recovery';
 
@@ -76,14 +77,19 @@ const num = (value: string | null | undefined): number | null => (value == null 
  */
 @Injectable()
 export class RotationRuntimeStore {
-  constructor(@InjectDataSource() private readonly dataSource: DataSource) {}
+  constructor(
+    @InjectDataSource() private readonly dataSource: DataSource,
+    private readonly clock: OperatingClockService,
+  ) {}
 
   /** 需要監看的項目：進行中的輪替，以及中止後補救還沒做完的 */
   async openItems(): Promise<ItemRow[]> {
     return this.dataSource.query(
       `SELECT * FROM vehicle_rotation_items
-       WHERE status = 'confirmed' OR (status = 'aborted' AND recovery_state = 'running')
+       WHERE (status = 'confirmed' OR (status = 'aborted' AND recovery_state = 'running'))
+         AND (clock_run IS NULL OR clock_run = $1::text)
        ORDER BY created_at`,
+      [this.clock.testRun()],
     );
   }
 

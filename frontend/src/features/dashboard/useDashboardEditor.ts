@@ -12,6 +12,7 @@ import {
 } from '../../lib/canvasCacheReset';
 import { canAddWidgetToCanvas } from './utils/widgetPlacementRules';
 import { DASHBOARD_PLANES_TAG, fetchDashboardPlanes, saveDashboardPlane, saveDashboardPlanes } from './api/dashboardPlanesApi';
+import { systemAlert } from '../../lib/systemDialog';
 import { cloneDemoPlane } from './constants/demoPlane';
 import {
   applyWidgetFormat,
@@ -30,6 +31,9 @@ import { subscribeDatasourceInvalidation } from './utils/datasourceInvalidationB
 /** 後端版面存檔後推送的失效標籤（見 backend dashboard-plane.service.ts） */
 
 const DEMO_LAYOUT_VERSION = 114;
+
+/** 整批存檔被後端擋下（別人先存過）時發出；編輯器收到就重新讀伺服器版本 */
+export const DASHBOARD_STALE_EVENT = 'syncdrive:dashboard-planes-stale';
 
 function freshDemoPlane(): DashboardPlane {
   return { ...cloneDemoPlane(), demoLayoutVersion: DEMO_LAYOUT_VERSION } as DashboardPlane;
@@ -72,8 +76,9 @@ export function sameDashboardJson(left: unknown, right: unknown): boolean {
   if (!left || !right || typeof left !== 'object' || typeof right !== 'object') return false;
   const leftRecord = left as Record<string, unknown>;
   const rightRecord = right as Record<string, unknown>;
-  const leftKeys = Object.keys(leftRecord);
-  const rightKeys = Object.keys(rightRecord);
+  // 值是 undefined 的鍵存進 JSON 就消失，比較時一律當作沒有
+  const leftKeys = Object.keys(leftRecord).filter((key) => leftRecord[key] !== undefined);
+  const rightKeys = Object.keys(rightRecord).filter((key) => rightRecord[key] !== undefined);
   return leftKeys.length === rightKeys.length
     && leftKeys.every(key => Object.prototype.hasOwnProperty.call(rightRecord, key)
       && sameDashboardJson(leftRecord[key], rightRecord[key]));
@@ -126,6 +131,8 @@ const BACKEND_SAVE_DEBOUNCE_MS = 800;
 let backendSaveTimer: ReturnType<typeof setTimeout> | undefined;
 /** 還沒送到後端的那一份。離開頁面前要把它補送掉。 */
 let pendingPlanes: DashboardPlane[] | null = null;
+/** 這個分頁已經嘗試升級存回的版面（id@版本） */
+const upgradeAttempted = new Set<string>();
 
 /**
  * 把還沒送出的版面立刻送到後端。
@@ -143,8 +150,8 @@ export function flushDashboardPlanes(): void {
   const planes = pendingPlanes;
   if (!planes) return;
   pendingPlanes = null;
-  void saveDashboardPlanes(planes).catch(() => {
-    /* 送不出去就留在快取，下次進來會比對時間 */
+  void saveDashboardPlanes(planes).catch((err: unknown) => {
+    console.warn('[dashboard] 版面沒有存到伺服器：', err);
   });
 }
 
@@ -169,8 +176,12 @@ function savePlanes(planes: DashboardPlane[]) {
     const snapshot = pendingPlanes;
     pendingPlanes = null;
     if (!snapshot) return;
-    void saveDashboardPlanes(snapshot).catch(() => {
-      /* 送不出去就留在快取，下次進來會比對時間 */
+    void saveDashboardPlanes(snapshot).catch((err: unknown) => {
+      // 409：別人先存過，這次不覆蓋；重新讀伺服器的版本（BUG-075）
+      console.warn('[dashboard] 版面沒有存到伺服器：', err);
+      if (err instanceof Error && err.message.includes('其他人修改')) {
+        window.dispatchEvent(new CustomEvent(DASHBOARD_STALE_EVENT, { detail: err.message }));
+      }
     });
   }, BACKEND_SAVE_DEBOUNCE_MS);
 }
@@ -207,13 +218,29 @@ export function useDashboardEditor() {
          * 只在<strong>伺服器確實是空的</strong>時候推，永遠不拿本機的舊快取覆蓋
          * 伺服器上已有的內容。
          */
+        /*
+         * BUG-050：以前這裡會把瀏覽器暫存整批推上去，換資料庫或刪過的版面就從別台瀏覽器
+         * 「復活」。現在伺服器空的只放系統內建的預設版面，暫存不再回寫；要搬舊版面請用匯出／匯入。
+         */
         if (remote.length === 0) {
-          const local = loadPlanes();
-          if (local.length > 0) {
-            void saveDashboardPlanes(local).catch(() => {
-              /* 後端暫時不可用：下一次儲存仍會補上 */
-            });
+          const seed = migratePlane(freshDemoPlane());
+          setPlanes([seed]);
+          setActivePlaneId(seed.id);
+          try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify([seed]));
+          } catch {
+            /* ignore quota */
           }
+          void saveDashboardPlane(seed)
+            .then((saved) => {
+              if (cancelled) return;
+              setPlanes((current) => current.map((plane) => (
+                plane.id === saved.id ? { ...plane, serverVersion: saved.serverVersion } : plane
+              )));
+            })
+            .catch((err: unknown) => {
+              console.warn('[dashboard] 預設版面沒有存到伺服器：', err);
+            });
           return;
         }
         const migrated = remote.map(migratePlane);
@@ -225,6 +252,11 @@ export function useDashboardEditor() {
         remote.forEach((original, index) => {
           const upgraded = migrated[index];
           if (sameDashboardJson(original.elements, upgraded.elements)) return;
+          // 同一份版面這個分頁只升級存回一次：萬一升級不是一次就穩定，也不會變成存檔迴圈
+          const attemptKey = `${original.id}@${original.serverVersion ?? ''}`;
+          if (upgradeAttempted.has(attemptKey) || upgradeAttempted.size > 200) return;
+          upgradeAttempted.add(attemptKey);
+          upgradeAttempted.add(`${original.id}@${(original.serverVersion ?? 0) + 1}`);
           void saveDashboardPlane(upgraded)
             .then((saved) => {
               if (cancelled) return;
@@ -280,9 +312,16 @@ export function useDashboardEditor() {
       if (pendingPlanes) return;
       setReloadNonce((n) => n + 1);
     });
+    // 整批存被擋（別人先存過）：告訴使用者這次沒存，並換成伺服器上的版本
+    const onStale = (event: Event) => {
+      void systemAlert(String((event as CustomEvent<string>).detail ?? '圖台版面已被其他人修改，請重新整理後再改'));
+      setReloadNonce((n) => n + 1);
+    };
+    window.addEventListener(DASHBOARD_STALE_EVENT, onStale);
     return () => {
       window.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('focus', onVisible);
+      window.removeEventListener(DASHBOARD_STALE_EVENT, onStale);
       unsubscribe();
     };
   }, []);

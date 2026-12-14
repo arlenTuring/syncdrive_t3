@@ -1,4 +1,4 @@
-import { AuditAction } from '../audit/audit-action.decorator';
+import { AuditAction, rememberAuditName } from '../audit/audit-action.decorator';
 import { Controller, Delete, Get, Param, Patch, Post, Query, Body, UploadedFile, UseInterceptors, Req, Res, HttpStatus } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
@@ -82,5 +82,8 @@ export class MediaLibraryController {
   @AuditAction('MEDIA_DELETE')
   @Delete(':id')
   @RequirePermission('media.content.delete')
-  remove(@Param('id') id: string, @Query('expected_updated_at') expectedUpdatedAt?: string) { return this.service.remove(id, expectedUpdatedAt); }
+  async remove(@Param('id') id: string, @Req() request: Request, @Query('expected_updated_at') expectedUpdatedAt?: string) {
+    await rememberAuditName(request, () => this.service.get(id));
+    return this.service.remove(id, expectedUpdatedAt);
+  }
 }

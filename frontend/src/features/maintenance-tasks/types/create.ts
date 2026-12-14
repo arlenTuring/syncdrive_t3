@@ -1,8 +1,44 @@
+import i18n from '../../../i18n';
+import { enFleetMap } from '../../../i18n/locales/sections/fleetMap.en';
+import { zhFleetMap } from '../../../i18n/locales/sections/fleetMap.zh';
 import {
   isPositiveInteger,
   isPositiveIntegerBelow,
   isPositiveIntegerUpTo,
 } from '../utils/numericInput';
+
+function activeMaintExt() {
+  return i18n.language?.startsWith('en')
+    ? enFleetMap.wizardsExt.maintenanceTasks
+    : zhFleetMap.wizardsExt.maintenanceTasks;
+}
+
+function maintFormat(template: string, params?: Record<string, string | number>): string {
+  let out = template;
+  if (params) {
+    for (const [k, v] of Object.entries(params)) {
+      out = out.replaceAll(`{{${k}}}`, String(v));
+    }
+  }
+  return out;
+}
+
+function maintExtText(
+  key: Exclude<keyof typeof zhFleetMap.wizardsExt.maintenanceTasks, 'incomplete'>,
+  params?: Record<string, string | number>,
+): string {
+  const full = `wizardsExt.maintenanceTasks.${key}`;
+  if (i18n.exists(full)) return i18n.t(full, params);
+  return maintFormat(activeMaintExt()[key], params);
+}
+
+function maintIncompleteText(
+  key: keyof typeof zhFleetMap.wizardsExt.maintenanceTasks.incomplete,
+): string {
+  const full = `wizardsExt.maintenanceTasks.incomplete.${key}`;
+  if (i18n.exists(full)) return i18n.t(full);
+  return activeMaintExt().incomplete[key];
+}
 
 export type CreateMaintenanceTaskStep = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
 
@@ -50,17 +86,13 @@ function isLegacyEightStepBody(body: Record<string, unknown>): boolean {
 
 export const CREATE_MAINTENANCE_TASK_STEPS: Array<{
   step: CreateMaintenanceTaskStep;
-  label: string;
-}> = [
-  { step: 1, label: '基本資料' },
-  { step: 2, label: '充電任務' },
-  { step: 3, label: '洗車任務' },
-  { step: 4, label: '保養任務' },
-  { step: 5, label: '行檢任務' },
-  { step: 6, label: '待命任務' },
-  { step: 7, label: '機動任務' },
-  { step: 8, label: '任務檢視' },
-];
+  readonly label: string;
+}> = ([1, 2, 3, 4, 5, 6, 7, 8] as const).map((step) => ({
+  step,
+  get label() {
+    return i18n.t(`maintenanceTasks.createWizard.steps.${step}`);
+  },
+}));
 
 export type MaintenanceTaskBasicDraft = {
   name: string;
@@ -159,12 +191,12 @@ export const PRE_TRIP_STATION_UNSPECIFIED = MAINTENANCE_STATION_UNSPECIFIED;
 export const MOBILE_STATION_UNSPECIFIED = MAINTENANCE_STATION_UNSPECIFIED;
 
 export function formatMaintenanceStationCode(code: string | null | undefined): string {
-  if (!code || code === MAINTENANCE_STATION_UNSPECIFIED) return '不指定';
+  if (!code || code === MAINTENANCE_STATION_UNSPECIFIED) return maintExtText('unspecified');
   return code;
 }
 
-/** DB 儲存用；標題可重複（預設名稱），自訂班表名稱需唯一 */
-export const MAINTENANCE_TASK_UNTITLED_NAME = '未完成的整備任務';
+/** DB sentinel for untitled draft name (matched by backend) */
+export const MAINTENANCE_TASK_UNTITLED_NAME = zhFleetMap.wizardsExt.maintenanceTasks.untitledName;
 
 export function resolveMaintenanceTaskDraftName(name: string): string {
   const trimmed = name.trim();
@@ -173,7 +205,13 @@ export function resolveMaintenanceTaskDraftName(name: string): string {
 
 export function displayMaintenanceTaskDraftName(storedName: string): string {
   const trimmed = storedName.trim();
-  if (!trimmed || trimmed === MAINTENANCE_TASK_UNTITLED_NAME) return '';
+  if (
+    !trimmed
+    || trimmed === MAINTENANCE_TASK_UNTITLED_NAME
+    || trimmed === enFleetMap.wizardsExt.maintenanceTasks.untitledName
+  ) {
+    return '';
+  }
   return trimmed;
 }
 
@@ -205,19 +243,19 @@ export function isFacilityEquipmentRowReady(
 
 export function formatEquipmentWaypointLabel(waypointCode: string): string {
   const code = waypointCode.trim();
-  return code || '無途經點';
+  return code || maintExtText('noWaypoint');
 }
 
 export function formatEquipmentRowPreviewLine(
   row: MaintenanceFacilityEquipmentRow,
   suffix?: string,
 ): string {
-  const waypoint = formatEquipmentWaypointLabel(row.waypointCode);
-  const base =
-    waypoint === '無途經點'
-      ? `設施 ${row.mapCode}`
-      : `設施 ${row.mapCode}；途經點 ${waypoint}`;
-  return suffix ? `${base}；${suffix}` : base;
+  const code = row.waypointCode.trim();
+  const base = !code
+    ? maintExtText('facilityPreview', { code: row.mapCode })
+    : maintExtText('facilityWithWaypointPreview', { code: row.mapCode, waypoint: code });
+  const sep = i18n.language?.startsWith('en') ? '; ' : '；';
+  return suffix ? `${base}${sep}${suffix}` : base;
 }
 
 export function newMaintenanceCycleConditionRowId(): string {
@@ -830,6 +868,15 @@ export function buildMaintenanceTaskDraftFromStored(
   };
 }
 
+/** 開啟上限偵測時，觸發電量要低於上限（BUG-040：觸發 99％、上限 20％ 原本可以下一步） */
+export function isChargingTriggerNotBelowUpper(charging: MaintenanceTaskChargingDraft): boolean {
+  if (!charging.upperLimitDetectionEnabled) return false;
+  const trigger = Number(charging.triggerPercent);
+  const upper = Number(charging.upperLimitPercent);
+  if (charging.triggerPercent === '' || charging.upperLimitPercent === '') return false;
+  return Number.isFinite(trigger) && Number.isFinite(upper) && trigger >= upper;
+}
+
 export function isChargingStepComplete(charging: MaintenanceTaskChargingDraft): boolean {
   const normalized = normalizeChargingDraft(charging);
   if (!normalized.stepEnabled) return true;
@@ -844,6 +891,8 @@ export function isChargingStepComplete(charging: MaintenanceTaskChargingDraft): 
   ) {
     return false;
   }
+
+  if (isChargingTriggerNotBelowUpper(normalized)) return false;
 
   if (normalized.equipmentRows.length === 0) return false;
 
@@ -936,15 +985,15 @@ export function stationDurationIncompleteReason(
 ): string | null {
   const normalized = normalizeStationDurationDraft(task);
   if (!normalized.stepEnabled) return null;
-  if (normalized.equipmentRows.length === 0) return '至少要載入一個設施';
-  if (normalized.equipmentRows.some((row) => !isFacilityEquipmentRowReady(row))) return '有設施列還沒選設施';
+  if (normalized.equipmentRows.length === 0) return maintIncompleteText('needOneFacility');
+  if (normalized.equipmentRows.some((row) => !isFacilityEquipmentRowReady(row))) return maintIncompleteText('unselectedFacilityRow');
   if (normalized.equipmentRows.some((row) => row.unresolved)) {
-    return '有設施在目前地圖上找不到，請改選或刪除該列';
+    return maintIncompleteText('unresolvedFacility');
   }
   const followsTemplate = options.durationAlwaysFollowsTemplate === true
     || (options.durationMayFollowTemplate === true && normalized.durationFollowTemplate !== false);
   if (!followsTemplate && !isPositiveInteger(normalized.operationDurationMinutes)) {
-    return '請填單次作業時長（正整數分鐘）';
+    return maintIncompleteText('needDuration');
   }
   return null;
 }
@@ -980,12 +1029,64 @@ export function createMaintenanceTaskStepIncompleteReason(
   if (step === 6) return stationDurationIncompleteReason(draft.mobile, { durationMayFollowTemplate: true });
   if (step === 7) return stationDurationIncompleteReason(draft.maneuver, { durationAlwaysFollowsTemplate: true });
   if (isCreateMaintenanceTaskStepComplete(step, draft, options)) return null;
-  if (step === 1) return '請填寫名稱與版本（名稱不可重複）';
-  return '這一步還有必填欄位或設施沒有設定完成';
+  // 直接說缺哪一欄（BUG-055）
+  if (step === 1) {
+    if (!draft.basic.name.trim()) return maintIncompleteText('missingName');
+    if (!draft.basic.version.trim()) return maintIncompleteText('missingVersion');
+    if (options?.nameUniqueOk === false) return maintIncompleteText('duplicateName');
+  }
+  if (step === 2) return chargingIncompleteReason(draft.charging);
+  if (step === 3) return carWashIncompleteReason(draft.carWash);
+  if (step === 4) return maintenanceIncompleteReason(draft.maintenance);
+  return maintIncompleteText('generic');
+}
+
+function equipmentIncompleteReason(rows: Array<Parameters<typeof isFacilityEquipmentRowReady>[0]>): string | null {
+  if (rows.length === 0) return maintIncompleteText('needOneFacility');
+  if (rows.some((row) => !isFacilityEquipmentRowReady(row))) return maintIncompleteText('unselectedFacilityRow');
+  return null;
+}
+
+function chargingIncompleteReason(charging: MaintenanceTaskChargingDraft): string | null {
+  const normalized = normalizeChargingDraft(charging);
+  if (!isPositiveIntegerBelow(normalized.triggerPercent, 100)) return maintIncompleteText('needTriggerPct');
+  if (normalized.upperLimitDetectionEnabled && !isPositiveIntegerUpTo(normalized.upperLimitPercent, 100)) {
+    return maintIncompleteText('needUpperPct');
+  }
+  if (isChargingTriggerNotBelowUpper(normalized)) return maintIncompleteText('triggerNotBelowUpper');
+  const equipment = equipmentIncompleteReason(normalized.equipmentRows);
+  if (equipment) return equipment;
+  if (normalized.equipmentRows.some((row) => !isPositiveInteger(row.chargeRateKwhPerMin))) return maintIncompleteText('needChargeRate');
+  return maintIncompleteText('generic');
+}
+
+function carWashIncompleteReason(carWash: MaintenanceTaskCarWashDraft): string | null {
+  const normalized = normalizeCarWashDraft(carWash);
+  if (normalized.mileageDetectionEnabled && !isPositiveInteger(normalized.mileageTriggerKm)) return maintIncompleteText('needMileageTrigger');
+  if (normalized.timeDetectionEnabled && !isPositiveInteger(normalized.timeTriggerHours)) return maintIncompleteText('needTimeTrigger');
+  if (!isPositiveInteger(normalized.operationDurationMinutes)) return maintIncompleteText('needDuration');
+  return equipmentIncompleteReason(normalized.equipmentRows) ?? maintIncompleteText('generic');
+}
+
+function maintenanceIncompleteReason(maintenance: MaintenanceTaskMaintenanceDraft): string | null {
+  const normalized = normalizeMaintenanceDraft(maintenance);
+  const equipment = equipmentIncompleteReason(normalized.equipmentRows);
+  if (equipment) return equipment;
+  if (normalized.cycleConditions.length === 0) return maintIncompleteText('needCycleCondition');
+  if (normalized.cycleConditions.some((row) => !isValidCycleConditionRow(row))) {
+    return maintIncompleteText('incompleteCycleCondition');
+  }
+  return maintIncompleteText('generic');
 }
 
 export function formatMaintenanceCycleCondition(row: MaintenanceCycleConditionRow): string {
-  const prefix = row.unit === 'mileage' ? '當車輛行程每滿' : '當車輛時間每滿';
-  const unit = row.unit === 'mileage' ? '公里' : '小時';
-  return `${prefix} ${row.rangeMin} - ${row.rangeMax} ${unit}，觸發 ${row.eventContent}，預估 ${row.durationMinutes} 分`;
+  return maintExtText(
+    row.unit === 'mileage' ? 'cyclePreviewMileage' : 'cyclePreviewTime',
+    {
+      min: row.rangeMin,
+      max: row.rangeMax,
+      event: row.eventContent,
+      duration: row.durationMinutes,
+    },
+  );
 }

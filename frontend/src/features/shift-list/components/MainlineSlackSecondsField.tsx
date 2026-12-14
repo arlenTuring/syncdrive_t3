@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { sanitizeIntegerInput } from '../../maintenance-tasks/utils/numericInput';
 import { TriggerFieldRow } from '../../maintenance-tasks/components/TriggerFieldRow';
 
@@ -15,8 +16,9 @@ export function MainlineSlackSecondsField({
   value,
   onChange,
   prefixText,
-  suffixText = '秒；超出則不排',
+  suffixText,
 }: MainlineSlackSecondsFieldProps) {
+  const { t } = useTranslation();
   return (
     <TriggerFieldRow
       label={label}
@@ -27,7 +29,7 @@ export function MainlineSlackSecondsField({
       onEnabledChange={() => {}}
       onValueChange={onChange}
       prefixText={prefixText}
-      suffixText={suffixText}
+      suffixText={suffixText ?? t('wizardsExt.shiftWizard.slackSuffixExceedSkip')}
       sanitizeValue={sanitizeIntegerInput}
     />
   );

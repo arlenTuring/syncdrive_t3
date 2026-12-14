@@ -18,6 +18,7 @@ import {
 import type { ComponentType } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button, SegmentedControl } from '../../../components/ui';
+import { useAuth } from '../../access-control/AuthContext';
 
 type MapEditorToolbarProps = {
   mapEditorMode: 'view' | 'edit'
@@ -207,6 +208,8 @@ export function MapEditorToolbar({
   onOpenTrackGenParams,
 }: MapEditorToolbarProps) {
   const { t } = useTranslation()
+  // 沒有編輯權限不顯示檢視／編輯切換（BUG-083）
+  const canEditMap = useAuth().can('site.map.edit')
   const isEdit = mapEditorMode === 'edit'
   const rulerActive = rulerDisplayMode !== 'off' || showRulers
   const rulerLabel =
@@ -292,7 +295,7 @@ export function MapEditorToolbar({
         ) : null}
 
         {/* 檢視／編輯：切到檢視＝離開編輯（有變更會先詢問） */}
-        <SegmentedControl
+        {canEditMap || isEdit ? <SegmentedControl
           label={t('mapEditor.toolbar.modeAria')}
           className="shrink-0"
           value={isEdit ? 'edit' : 'view'}
@@ -304,7 +307,7 @@ export function MapEditorToolbar({
             { id: 'view', label: <span className="inline-flex items-center gap-1" title={isEdit ? t('mapEditor.toolbar.leaveEditTitle') : undefined}><Eye className="size-4 shrink-0" aria-hidden />{t('mapEditor.toolbar.view')}</span> },
             { id: 'edit', label: <span className="inline-flex items-center gap-1" title={isEdit ? undefined : t('mapEditor.toolbar.enterEditTitle')}><Pencil className="size-4 shrink-0" aria-hidden />{t('mapEditor.toolbar.edit')}</span> },
           ]}
-        />
+        /> : null}
       </div>
 
       {/* 第二列：編輯工具（只有編輯模式） */}

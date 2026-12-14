@@ -1,3 +1,4 @@
+import i18n from '../../../i18n';
 import { getDataSourceById } from '../../dashboard/store/useDataSourceStore';
 import { resolveBrowserApiBaseUrl } from '../../../lib/browserApiBase';
 import type { VehicleDefinition } from '../types';
@@ -111,7 +112,7 @@ async function readError(res: Response): Promise<Error> {
   } | null;
   const detail = body && typeof body.message === 'object' && !Array.isArray(body.message) ? body.message : body;
   const message = Array.isArray(detail?.message)
-    ? detail.message.join('、')
+    ? detail.message.join(i18n.t('common.listSeparator'))
     : typeof detail?.message === 'string'
       ? detail.message
       : `HTTP ${res.status}`;
@@ -131,7 +132,7 @@ export async function fetchVehicleDefinitions(
 ): Promise<VehicleDefinition[]> {
   const res = await fetch(`${backendUrl}/${ENDPOINT}`);
   if (!res.ok) {
-    throw new Error(`載具定義載入失敗（${res.status}）`);
+    throw new Error(i18n.t('mapFenceExt.vehicleEditorExt.loadDefsFailed', { status: res.status }));
   }
   const rows = (await res.json()) as VehicleDefinitionRow[];
   return Array.isArray(rows) ? rows.map(vehicleDefinitionFromRow) : [];

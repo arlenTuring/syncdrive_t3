@@ -1,5 +1,6 @@
 import { ArrowDownUp, History, Pencil, Plus, RefreshCw, Search, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useAuth } from '../access-control/AuthContext';
 import { subscribeDatasourceInvalidation } from '../dashboard/utils/datasourceInvalidationBus';
 import { Toast } from '../media-groups/dialogs';
@@ -7,7 +8,7 @@ import { clampPage } from '../media-groups/selection';
 import { Pagination } from '../media-groups/widgets';
 import { listSchedules, MEDIA_SCHEDULE_TAG, SCHEDULES_PAGE_SIZE, type MediaSchedule, type ScheduleList, type SortKey } from './api';
 import { DeleteScheduleDialog, ScheduleResultsDialog } from './dialogs';
-import { formatInZone, MODE_LABEL } from './draft';
+import { formatInZone, formatScheduleSummary, modeLabel } from './draft';
 import { ScheduleEditorDialog } from './ScheduleEditorDialog';
 import { useCoalescedQuery } from '../../lib/useCoalescedQuery';
 import { Button, IconButton, cn, fieldClass } from '../../components/ui';
@@ -19,6 +20,7 @@ type Notice = { text: string; tone: 'success' | 'error'; id: number };
  * 排序依原始欄位或下一次時點（後端），同值依 ID 穩定排序；長摘要截斷，點一下展開完整內容。
  */
 export function MediaSchedulesPage() {
+  const { t } = useTranslation();
   const auth = useAuth();
   const [draft, setDraft] = useState('');
   const [keyword, setKeyword] = useState('');
@@ -83,7 +85,7 @@ export function MediaSchedulesPage() {
       hierarchy="subordinate"
       variant="text"
       onPress={() => sortBy(by)}
-      aria-label={`依${label}排序${sort.by === by ? `（目前${sort.direction === 'asc' ? '遞增' : '遞減'}）` : ''}`}
+      aria-label={sort.by === by ? t('mediaSchedules.sortByCurrent', { label, direction: sort.direction === 'asc' ? t('mediaSchedules.sortAsc') : t('mediaSchedules.sortDesc') }) : t('mediaSchedules.sortBy', { label })}
       trailingIcon={<ArrowDownUp className={sort.by === by ? 'text-text-theme' : 'text-text-disabled'} />}
     >
       {label}
@@ -100,12 +102,12 @@ export function MediaSchedulesPage() {
             maxLength={120}
             onChange={(event) => setDraft(event.target.value)}
             onKeyDown={(event) => event.key === 'Enter' && search()}
-            placeholder="請輸入關鍵字"
-            aria-label="搜尋排程名稱"
+            placeholder={t('mediaGroups.keywordPlaceholder')}
+            aria-label={t('mediaSchedules.searchAria')}
             className={cn(fieldClass({ fullWidth: false }), 'w-64 pl-10')}
           />
         </div>
-        <IconButton label="搜尋" hierarchy="subordinate" variant="tonal" icon={<Search />} onPress={search} />
+        <IconButton label={t('mediaGroups.searchLabel')} hierarchy="subordinate" variant="tonal" icon={<Search />} onPress={search} />
         <Button
           hierarchy="subordinate"
           variant="outlined"
@@ -117,56 +119,61 @@ export function MediaSchedulesPage() {
             setSort({ by: 'created_at', direction: 'desc' });
           }}
         >
-          重置
+          {t('mediaGroups.reset')}
         </Button>
-        <Button className="ml-auto" leadingIcon={<Plus />} onPress={() => auth.require('media.schedule.create') && setEditing({})}>
-          建立媒體排程
-        </Button>
+        {auth.can('media.schedule.create') ? (
+          <Button className="ml-auto" leadingIcon={<Plus />} onPress={() => setEditing({})}>
+            {t('mediaSchedules.createSchedule')}
+          </Button>
+        ) : null}
       </div>
 
       <div className="mt-6 min-h-0 flex-1 overflow-auto">
         <table className="t3-table w-full table-fixed text-left">
           <thead className="text-text-tertiary">
             <tr className="border-b border-border-quaternary">
-              <th className="w-[22%] px-4 py-4 font-normal">{header('排程名稱', 'name')}</th>
-              <th className="px-4 py-4 font-normal">{header('播放時間', 'next_run_at')}</th>
-              <th className="w-32 px-4 py-4 font-normal">{header('播放模式', 'mode')}</th>
-              <th className="w-[20%] px-4 py-4 font-normal">{header('指派載具', 'target')}</th>
+              <th className="w-[22%] px-4 py-4 font-normal">{header(t('mediaSchedules.columns.name'), 'name')}</th>
+              <th className="px-4 py-4 font-normal">{header(t('mediaSchedules.columns.playTime'), 'next_run_at')}</th>
+              <th className="w-32 px-4 py-4 font-normal">{header(t('mediaSchedules.columns.mode'), 'mode')}</th>
+              <th className="w-[20%] px-4 py-4 font-normal">{header(t('mediaSchedules.columns.target'), 'target')}</th>
               <th className="w-36 px-4 py-4 font-normal">
-                <span className="sr-only">操作</span>
+                <span className="sr-only">{t('mediaSchedules.columns.actions')}</span>
               </th>
             </tr>
           </thead>
           <tbody>
             {data?.items.map((schedule) => {
               const open = expanded.has(schedule.id);
-              const targets = schedule.target_scope === 'all' ? '全部載具' : schedule.vehicles.map((v) => (v.active === false ? `${v.display_name}（已移除）` : v.display_name)).join('、');
+              const targets = schedule.target_scope === 'all'
+                ? t('mediaSchedules.allVehicles')
+                : schedule.vehicles.map((v) => (v.active === false ? t('mediaSchedules.vehicleRemovedSuffix', { name: v.display_name }) : v.display_name)).join(t('common.listSeparator'));
+              const summaryText = formatScheduleSummary(schedule);
               return (
                 <tr key={schedule.id} className="border-b border-border-quaternary align-top">
                   <td className="px-4 py-4">
                     <div className="truncate" title={schedule.name}>{schedule.name}</div>
-                    <div className="text-body-xs text-text-quaternary">{schedule.item_count} 個媒體</div>
+                    <div className="text-body-xs text-text-quaternary">{t('mediaSchedules.mediaCount', { count: schedule.item_count })}</div>
                   </td>
                   <td className="px-4 py-4">
-                    <button type="button" onClick={() => toggle(schedule.id)} aria-expanded={open} aria-label={`${open ? '收合' : '查看完整'}播放時間：${schedule.name}`} className={`block w-full text-left ${open ? 'break-words whitespace-normal' : 'truncate'}`} title={schedule.summary}>
-                      {schedule.summary}
+                    <button type="button" onClick={() => toggle(schedule.id)} aria-expanded={open} aria-label={open ? t('mediaSchedules.collapsePlayTimeAria', { name: schedule.name }) : t('mediaSchedules.expandPlayTimeAria', { name: schedule.name })} className={`block w-full text-left ${open ? 'break-words whitespace-normal' : 'truncate'}`} title={summaryText}>
+                      {summaryText}
                     </button>
                     <div className="mt-1 text-body-xs text-text-quaternary">
-                      {schedule.status === 'completed' ? '已完成，不會再播放' : schedule.next_run_at ? `下次：${formatInZone(schedule.next_run_at, schedule.time_zone)}` : '—'}
+                      {schedule.status === 'completed' ? t('mediaSchedules.completedNoMore') : schedule.next_run_at ? t('mediaSchedules.nextRun', { time: formatInZone(schedule.next_run_at, schedule.time_zone) }) : '—'}
                       <span className="ml-2">{schedule.time_zone}</span>
                     </div>
                   </td>
-                  <td className="px-4 py-4">{MODE_LABEL[schedule.mode] ?? `不支援的模式（${schedule.mode}）`}</td>
+                  <td className="px-4 py-4">{modeLabel(schedule.mode)}</td>
                   <td className="px-4 py-4">
-                    <button type="button" onClick={() => toggle(schedule.id)} className={`block w-full text-left ${open ? 'break-words whitespace-normal' : 'truncate'}`} title={targets} aria-label={`${open ? '收合' : '查看完整'}指派載具：${targets}`}>
+                    <button type="button" onClick={() => toggle(schedule.id)} className={`block w-full text-left ${open ? 'break-words whitespace-normal' : 'truncate'}`} title={targets} aria-label={open ? t('mediaSchedules.collapseTargetAria', { targets }) : t('mediaSchedules.expandTargetAria', { targets })}>
                       {targets}
                     </button>
                   </td>
                   <td className="px-4 py-4">
                     <div className="flex justify-end gap-1">
-                      <IconButton label={`到期處理結果 ${schedule.name}`} hierarchy="subordinate" variant="standard" icon={<History />} onPress={() => setViewing(schedule)} />
-                      <IconButton label={`編輯排程 ${schedule.name}`} hierarchy="subordinate" variant="standard" icon={<Pencil />} onPress={() => auth.require('media.schedule.edit') && setEditing({ id: schedule.id })} />
-                      <IconButton label={`刪除排程 ${schedule.name}`} hierarchy="danger" variant="standard" icon={<Trash2 />} onPress={() => auth.require('media.schedule.delete') && setDeleting(schedule)} />
+                      <IconButton label={t('mediaSchedules.resultsActionAria', { name: schedule.name })} hierarchy="subordinate" variant="standard" icon={<History />} onPress={() => setViewing(schedule)} />
+                      {auth.can('media.schedule.edit') ? <IconButton label={t('mediaSchedules.editActionAria', { name: schedule.name })} hierarchy="subordinate" variant="standard" icon={<Pencil />} onPress={() => setEditing({ id: schedule.id })} /> : null}
+                      {auth.can('media.schedule.delete') ? <IconButton label={t('mediaSchedules.deleteActionAria', { name: schedule.name })} hierarchy="danger" variant="standard" icon={<Trash2 />} onPress={() => setDeleting(schedule)} /> : null}
                     </div>
                   </td>
                 </tr>
@@ -174,8 +181,8 @@ export function MediaSchedulesPage() {
             })}
           </tbody>
         </table>
-        {query.backgroundError ? <State text={`背景更新失敗，已保留目前資料：${query.backgroundError}`} retry={reload} compact /> : null}
-        {query.initialLoading ? <State text="載入中…" /> : query.initialError ? <State text={`載入失敗：${query.initialError}`} retry={reload} /> : data && !data.items.length ? <State text={keyword ? '沒有符合的排程' : '尚無媒體排程'} /> : null}
+        {query.backgroundError ? <State text={t('mediaGroups.backgroundError', { error: query.backgroundError })} retry={reload} compact /> : null}
+        {query.initialLoading ? <State text={t('mediaGroups.loading')} /> : query.initialError ? <State text={t('mediaGroups.loadFailed', { error: query.initialError })} retry={reload} /> : data && !data.items.length ? <State text={keyword ? t('mediaSchedules.noMatch') : t('mediaSchedules.empty')} /> : null}
       </div>
       {data && data.total > SCHEDULES_PAGE_SIZE ? <Pagination page={page} total={data.total} pageSize={SCHEDULES_PAGE_SIZE} onChange={setPage} /> : null}
 
@@ -185,7 +192,7 @@ export function MediaSchedulesPage() {
           onClose={() => setEditing(null)}
           onSaved={(_, created) => {
             setEditing(null);
-            notify(created ? '媒體排程建立成功' : '媒體排程已儲存');
+            notify(created ? t('mediaSchedules.createdNotice') : t('mediaSchedules.savedNotice'));
             reload();
           }}
         />
@@ -196,7 +203,7 @@ export function MediaSchedulesPage() {
           onClose={() => setDeleting(null)}
           onDeleted={() => {
             setDeleting(null);
-            notify('媒體排程已刪除');
+            notify(t('mediaSchedules.deletedNotice'));
             reload();
           }}
         />
@@ -208,12 +215,13 @@ export function MediaSchedulesPage() {
 }
 
 function State({ text, retry, compact = false }: { text: string; retry?: () => void; compact?: boolean }) {
+  const { t } = useTranslation();
   return (
     <div className={`${compact ? 'py-2 text-status-warning' : 'py-16 text-text-quaternary'} text-center`}>
       {text}
       {retry ? (
         <Button variant="text" className="ml-3" onPress={retry}>
-          重試
+          {t('mediaGroups.retry')}
         </Button>
       ) : null}
     </div>

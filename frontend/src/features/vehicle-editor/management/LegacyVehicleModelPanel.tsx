@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { VEHICLE_DEFINITIONS_STORAGE_KEY } from '../../../lib/canvasCacheReset';
 import {
   fetchVehicleDefinitions,
@@ -66,6 +67,8 @@ function readBrowserCache(): VehicleDefinition[] {
  *    再正式執行；只新增地圖設定、不改儀表板，可重複執行，每次都留紀錄可回復。
  */
 export function LegacyVehicleModelPanel() {
+  const { t, i18n } = useTranslation();
+  const dateLocale = i18n.language.startsWith('en') ? 'en-US' : 'zh-TW';
   const [server, setServer] = useState<VehicleDefinition[] | null>(null);
   const [cache, setCache] = useState<VehicleDefinition[]>(() => readBrowserCache());
   const [message, setMessage] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
@@ -107,10 +110,10 @@ export function LegacyVehicleModelPanel() {
     } catch (error) {
       const text =
         error instanceof VehicleDefinitionConflictError
-          ? `${error.message}（未覆蓋，請重新比對）`
+          ? t('mapFenceExt.vehicleEditorExt.legacy.conflictNotOverwritten', { message: error.message })
           : error instanceof Error
             ? error.message
-            : '操作失敗';
+            : t('mapFenceExt.vehicleEditorExt.legacy.actionFailed');
       setMessage({ tone: 'error', text });
     } finally {
       setBusy(false);
@@ -127,22 +130,24 @@ export function LegacyVehicleModelPanel() {
         ) : null}
 
         <section className="space-y-3">
-          <h2 className="text-body-m-bold text-text-primary">此瀏覽器的舊模型</h2>
+          <h2 className="text-body-m-bold text-text-primary">
+            {t('mapFenceExt.vehicleEditorExt.legacy.browserCacheHeading')}
+          </h2>
           <p className="text-text-quaternary">
-            只列出這台瀏覽器快取裡的模型；其他電腦或瀏覽器裡的模型這裡看不到，請到那台瀏覽器打開此頁匯入。
+            {t('mapFenceExt.vehicleEditorExt.legacy.browserCacheHint')}
           </p>
           {server === null ? (
-            <p className="text-text-quaternary">讀取後端模型中…</p>
+            <p className="text-text-quaternary">{t('mapFenceExt.vehicleEditorExt.legacy.loadingServer')}</p>
           ) : entries.length === 0 ? (
-            <p className="text-text-quaternary">此瀏覽器沒有快取的模型。</p>
+            <p className="text-text-quaternary">{t('mapFenceExt.vehicleEditorExt.legacy.emptyCache')}</p>
           ) : (
             <table className="t3-table w-full overflow-hidden rounded-xl border border-border-quaternary">
               <thead className="bg-surface-sub-background text-caption-2 text-text-quaternary">
                 <tr>
-                  <th className="px-3 py-2 text-left">此瀏覽器</th>
-                  <th className="px-3 py-2 text-left">後端</th>
-                  <th className="px-3 py-2 text-left">狀態</th>
-                  <th className="px-3 py-2 text-right">處理</th>
+                  <th className="px-3 py-2 text-left">{t('mapFenceExt.vehicleEditorExt.legacy.colBrowser')}</th>
+                  <th className="px-3 py-2 text-left">{t('mapFenceExt.vehicleEditorExt.legacy.colServer')}</th>
+                  <th className="px-3 py-2 text-left">{t('mapFenceExt.vehicleEditorExt.legacy.colState')}</th>
+                  <th className="px-3 py-2 text-right">{t('mapFenceExt.vehicleEditorExt.legacy.colAction')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -158,52 +163,89 @@ export function LegacyVehicleModelPanel() {
                         <>
                           <Thumb vehicle={entry.server} />
                           <div className="mt-1">
-                            {entry.server.name}（第 {entry.server.serverVersion} 版）
+                            {t('mapFenceExt.vehicleEditorExt.legacy.serverNameVersion', {
+                              name: entry.server.name,
+                              version: entry.server.serverVersion,
+                            })}
                           </div>
                         </>
                       ) : (
-                        <span className="text-text-disabled">沒有</span>
+                        <span className="text-text-disabled">{t('mapFenceExt.vehicleEditorExt.legacy.noneOnServer')}</span>
                       )}
                     </td>
                     <td className="px-3 py-2">
                       {entry.state === 'same' ? (
-                        <span className="text-status-success">相同，不用處理</span>
+                        <span className="text-status-success">{t('mapFenceExt.vehicleEditorExt.legacy.stateSame')}</span>
                       ) : entry.state === 'only-local' ? (
-                        <span className="text-status-warning">只在此瀏覽器</span>
+                        <span className="text-status-warning">{t('mapFenceExt.vehicleEditorExt.legacy.stateOnlyLocal')}</span>
                       ) : (
-                        <span className="text-status-error-emphasis">同 ID 但內容不同</span>
+                        <span className="text-status-error-emphasis">{t('mapFenceExt.vehicleEditorExt.legacy.stateDifferent')}</span>
                       )}
                     </td>
                     <td className="space-x-2 px-3 py-2 text-right">
                       {entry.state === 'only-local' ? (
-                        <Button hierarchy="subordinate" variant="standard" disabled={busy} onPress={() =>
-                            void act(`已匯入「${entry.local.name}」`, () =>
-                              saveVehicleDefinition({ ...entry.local, serverVersion: undefined }, null),
+                        <Button
+                          hierarchy="subordinate"
+                          variant="standard"
+                          disabled={busy}
+                          onPress={() =>
+                            void act(
+                              t('mapFenceExt.vehicleEditorExt.legacy.importedMsg', { name: entry.local.name }),
+                              () => saveVehicleDefinition({ ...entry.local, serverVersion: undefined }, null),
                             )
-                          }>匯入</Button>
+                          }
+                        >
+                          {t('mapFenceExt.vehicleEditorExt.legacy.importBtn')}
+                        </Button>
                       ) : null}
                       {entry.state === 'different' ? (
                         <>
-                          <Button hierarchy="subordinate" variant="outlined" disabled={busy} onPress={() => {
+                          <Button
+                            hierarchy="subordinate"
+                            variant="outlined"
+                            disabled={busy}
+                            onPress={() => {
                               const copy = cloneVehicleDefinition(entry.local);
-                              void act(`已以新 ID ${copy.id} 匯入（後端原模型不變）`, () =>
-                                saveVehicleDefinition(
-                                  { ...copy, name: `${entry.local.name}（此瀏覽器版本）`, serverVersion: undefined },
-                                  null,
-                                ),
+                              void act(
+                                t('mapFenceExt.vehicleEditorExt.legacy.importedNewIdMsg', { id: copy.id }),
+                                () =>
+                                  saveVehicleDefinition(
+                                    {
+                                      ...copy,
+                                      name: t('mapFenceExt.vehicleEditorExt.legacy.browserCopyName', {
+                                        name: entry.local.name,
+                                      }),
+                                      serverVersion: undefined,
+                                    },
+                                    null,
+                                  ),
                               );
-                            }}>以新 ID 匯入</Button>
-                          <Button hierarchy="danger" variant="outlined" disabled={busy} onPress={async () => {
+                            }}
+                          >
+                            {t('mapFenceExt.vehicleEditorExt.legacy.importNewIdBtn')}
+                          </Button>
+                          <Button
+                            hierarchy="danger"
+                            variant="outlined"
+                            disabled={busy}
+                            onPress={async () => {
                               if (
                                 !(await systemConfirm(
-                                  `用此瀏覽器的版本覆蓋後端的「${entry.server?.name}」（第 ${entry.server?.serverVersion} 版）？所有地圖與儀表板都會改用這個外觀。`,
-                                { tone: 'danger' },))
+                                  t('mapFenceExt.vehicleEditorExt.legacy.confirmOverwrite', {
+                                    name: entry.server?.name,
+                                    version: entry.server?.serverVersion,
+                                  }),
+                                  { tone: 'danger' },
+                                ))
                               )
                                 return;
-                              void act('已覆蓋後端版本', () =>
+                              void act(t('mapFenceExt.vehicleEditorExt.legacy.overwrittenMsg'), () =>
                                 saveVehicleDefinition(entry.local, entry.server?.serverVersion ?? null),
                               );
-                            }}>覆蓋後端</Button>
+                            }}
+                          >
+                            {t('mapFenceExt.vehicleEditorExt.legacy.overwriteBtn')}
+                          </Button>
                         </>
                       ) : null}
                     </td>
@@ -215,39 +257,91 @@ export function LegacyVehicleModelPanel() {
         </section>
 
         <section className="space-y-3">
-          <h2 className="text-body-m-bold text-text-primary">儀表板設定遷移成地圖設定</h2>
+          <h2 className="text-body-m-bold text-text-primary">
+            {t('mapFenceExt.vehicleEditorExt.legacy.migrationHeading')}
+          </h2>
           <p className="text-text-quaternary">
-            把儀表板圖台上「載具容器」的模型、顯示尺寸與行為圖示，搬成圖資管理的地圖設定。只新增地圖設定、不改儀表板；
-            地圖已有設定就跳過；同一張地圖在不同儀表板設得不一樣會列成衝突，不替你挑。
+            {t('mapFenceExt.vehicleEditorExt.legacy.migrationHint')}
           </p>
           <div className="flex gap-2">
-            <Button hierarchy="subordinate" variant="outlined" disabled={busy} onPress={() =>
-                void act('試跑完成（沒有寫入）', async () => setReport(await runVehicleModelMigration(true)))
-              }>試跑</Button>
-            <Button hierarchy="subordinate" variant="standard" disabled={busy || !report?.dryRun} title={report?.dryRun ? undefined : '先試跑看報告'} onPress={() => void act('遷移完成', async () => setReport(await runVehicleModelMigration(false)))}>正式執行</Button>
+            <Button
+              hierarchy="subordinate"
+              variant="outlined"
+              disabled={busy}
+              onPress={() =>
+                void act(t('mapFenceExt.vehicleEditorExt.legacy.dryRunDone'), async () =>
+                  setReport(await runVehicleModelMigration(true)),
+                )
+              }
+            >
+              {t('mapFenceExt.vehicleEditorExt.legacy.dryRunBtn')}
+            </Button>
+            <Button
+              hierarchy="subordinate"
+              variant="standard"
+              disabled={busy || !report?.dryRun}
+              title={report?.dryRun ? undefined : t('mapFenceExt.vehicleEditorExt.legacy.dryRunFirstTitle')}
+              onPress={() =>
+                void act(t('mapFenceExt.vehicleEditorExt.legacy.migrationDone'), async () =>
+                  setReport(await runVehicleModelMigration(false)),
+                )
+              }
+            >
+              {t('mapFenceExt.vehicleEditorExt.legacy.executeBtn')}
+            </Button>
           </div>
           {report ? <MigrationReportView report={report} /> : null}
           {history.length > 0 ? (
             <div className="space-y-2">
-              <h3 className="text-body-xs-bold text-text-tertiary">遷移紀錄</h3>
+              <h3 className="text-body-xs-bold text-text-tertiary">
+                {t('mapFenceExt.vehicleEditorExt.legacy.historyHeading')}
+              </h3>
               {history.map((item) => (
                 <div key={item.migrationId ?? item.at} className="flex items-center justify-between rounded-lg border border-border-quaternary px-3 py-2">
                   <span>
-                    {new Date(item.at).toLocaleString('zh-TW')}・新增 {item.created.length} 張地圖設定
-                    {item.defaultSet ? `・設定預設模型 ${item.defaultSet}` : ''}
-                    {item.rolledBackAt ? `・已於 ${new Date(item.rolledBackAt).toLocaleString('zh-TW')} 回復` : ''}
+                    {new Date(item.at).toLocaleString(dateLocale)}
+                    {t('mapFenceExt.vehicleEditorExt.legacy.historyCreated', { count: item.created.length })}
+                    {item.defaultSet
+                      ? t('mapFenceExt.vehicleEditorExt.legacy.historyDefaultSet', { key: item.defaultSet })
+                      : ''}
+                    {item.rolledBackAt
+                      ? t('mapFenceExt.vehicleEditorExt.legacy.historyRolledBack', {
+                          time: new Date(item.rolledBackAt).toLocaleString(dateLocale),
+                        })
+                      : ''}
                   </span>
                   {!item.rolledBackAt && item.migrationId ? (
-                    <Button hierarchy="subordinate" variant="outlined" disabled={busy} onPress={async () => {
-                        if (!(await systemConfirm('回復這次遷移？只會刪除遷移後沒有人改過的地圖設定。', { tone: 'danger' }))) return;
-                        void act('已回復', async () => {
+                    <Button
+                      hierarchy="subordinate"
+                      variant="outlined"
+                      disabled={busy}
+                      onPress={async () => {
+                        if (
+                          !(await systemConfirm(
+                            t('mapFenceExt.vehicleEditorExt.legacy.confirmRollback'),
+                            { tone: 'danger' },
+                          ))
+                        )
+                          return;
+                        void act(t('mapFenceExt.vehicleEditorExt.legacy.rolledBackShort'), async () => {
                           const result = await rollbackVehicleModelMigration(item.migrationId!);
                           setMessage({
                             tone: 'ok',
-                            text: `已回復：刪除 ${result.removed.length} 筆${result.kept.length ? `，保留 ${result.kept.length} 筆（遷移後被改過）` : ''}`,
+                            text:
+                              t('mapFenceExt.vehicleEditorExt.legacy.rolledBackDetail', {
+                                removed: result.removed.length,
+                              })
+                              + (result.kept.length
+                                ? t('mapFenceExt.vehicleEditorExt.legacy.rolledBackKept', {
+                                    kept: result.kept.length,
+                                  })
+                                : ''),
                           });
                         });
-                      }}>回復</Button>
+                      }}
+                    >
+                      {t('mapFenceExt.vehicleEditorExt.legacy.rollbackBtn')}
+                    </Button>
                   ) : null}
                 </div>
               ))}
@@ -268,31 +362,51 @@ function Thumb({ vehicle }: { vehicle: VehicleDefinition }) {
 }
 
 function MigrationReportView({ report }: { report: VehicleModelMigrationReport }) {
+  const { t } = useTranslation();
   return (
     <div className="space-y-2 rounded-xl border border-border-quaternary bg-surface-primary p-3">
-      <p className="font-semibold">{report.dryRun ? '試跑報告（尚未寫入）' : `已執行（紀錄 ${report.migrationId ?? '—'}）`}</p>
+      <p className="font-semibold">
+        {report.dryRun
+          ? t('mapFenceExt.vehicleEditorExt.legacy.reportDryRun')
+          : t('mapFenceExt.vehicleEditorExt.legacy.reportExecuted', { id: report.migrationId ?? '—' })}
+      </p>
       <ul className="list-disc space-y-1 pl-5">
         {report.created.map((item) => (
           <li key={item.mapId}>
-            {report.dryRun ? '將新增' : '已新增'} 地圖 {item.mapId}：模型 {item.setting.definitionKey}、
-            {item.setting.displayWidthPx}×{item.setting.displayHeightPx}、行為規則 {item.setting.actionIconRules?.length ?? 0} 條
-            {item.setting.migratedFrom ? `（來源：儀表板 ${item.setting.migratedFrom.planeId} 元件 ${item.setting.migratedFrom.childId ?? item.setting.migratedFrom.elementId}）` : ''}
-            {item.note ? `；${item.note}` : ''}
+            {t('mapFenceExt.vehicleEditorExt.legacy.reportItemLine', {
+              verb: report.dryRun
+                ? t('mapFenceExt.vehicleEditorExt.legacy.willAdd')
+                : t('mapFenceExt.vehicleEditorExt.legacy.added'),
+              mapId: item.mapId,
+              model: item.setting.definitionKey,
+              w: item.setting.displayWidthPx,
+              h: item.setting.displayHeightPx,
+              rules: item.setting.actionIconRules?.length ?? 0,
+            })}
+            {item.setting.migratedFrom
+              ? t('mapFenceExt.vehicleEditorExt.legacy.reportItemSource', {
+                  planeId: item.setting.migratedFrom.planeId,
+                  elementId: item.setting.migratedFrom.childId ?? item.setting.migratedFrom.elementId,
+                })
+              : ''}
+            {item.note ? `; ${item.note}` : ''}
           </li>
         ))}
-        {report.defaultSet ? <li>系統預設模型 → {report.defaultSet}（原本沒有預設）</li> : null}
+        {report.defaultSet ? (
+          <li>{t('mapFenceExt.vehicleEditorExt.legacy.reportDefaultLine', { key: report.defaultSet })}</li>
+        ) : null}
         {report.skipped.map((item) => (
           <li key={`s-${item.mapId}`} className="text-text-tertiary">
-            跳過 {item.mapId}：{item.reason}
+            {t('mapFenceExt.vehicleEditorExt.legacy.reportSkipped', { mapId: item.mapId, reason: item.reason })}
           </li>
         ))}
         {report.conflicts.map((item) => (
           <li key={`c-${item.mapId}`} className="text-status-error-emphasis">
-            衝突 {item.mapId}：{item.reason}
+            {t('mapFenceExt.vehicleEditorExt.legacy.reportConflict', { mapId: item.mapId, reason: item.reason })}
           </li>
         ))}
         {report.created.length + report.skipped.length + report.conflicts.length === 0 ? (
-          <li className="text-text-quaternary">沒有需要遷移的儀表板設定</li>
+          <li className="text-text-quaternary">{t('mapFenceExt.vehicleEditorExt.legacy.reportNothing')}</li>
         ) : null}
       </ul>
     </div>

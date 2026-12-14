@@ -1,8 +1,14 @@
-import { Injectable, BadRequestException, Optional } from '@nestjs/common';
+import { Injectable, BadRequestException, Logger, OnApplicationBootstrap, OnModuleDestroy, Optional } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { OperatingClockService } from '../operating-day/operating-clock.service';
-import { operatingDayOf, operatingDayStart } from '../operating-day/operating-day';
+import { isOperatingDay, operatingDayOf, operatingDayStart } from '../operating-day/operating-day';
+import { QUERY_READER_ROLE, planReaderGrants, quoteIdent, readerGrantStatements, type TableColumn } from './query-reader-role';
+
+/** 通用 SQL 查詢的單次執行上限：pg_sleep 之類的查詢不能長時間佔住連線 */
+export const QUERY_STATEMENT_TIMEOUT_MS = 15_000;
+/** 每隔多久重新整理一次查詢角色的授權（新建的正式表在下一次整理後才可查） */
+const READER_REFRESH_MS = 10 * 60_000;
 
 /**
  * 儀表板查詢裡的營運時間（見 operating-day/operating-day.ts）。
@@ -14,7 +20,7 @@ import { operatingDayOf, operatingDayStart } from '../operating-day/operating-da
  * 執行前換成數值，查詢本身不需要任何資料庫函式。
  */
 export function substituteOperatingTime(query: string, operatingNow: number, dayStart: number, day: string): string {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new Error(`營運日格式不對：${day}`);
+  if (!isOperatingDay(day)) throw new Error(`營運日格式不對：${day}`);
   return query
     .replace(/\boperating_now_ms\(\s*\)/gi, `(${Math.round(operatingNow)}::bigint)`)
     .replace(/\boperating_day_start_ms\(\s*\)/gi, `(${Math.round(dayStart)}::bigint)`)
@@ -26,12 +32,75 @@ export const PROTECTED_TABLES =
   /\b(login_logs|operator_action_logs|permission_change_logs|accounts|account_sessions|account_roles|roles|role_permissions|permissions|partner_api_keys)\b/i;
 
 @Injectable()
-export class DatasourceService {
+export class DatasourceService implements OnApplicationBootstrap, OnModuleDestroy {
+  private readonly logger = new Logger(DatasourceService.name);
+  private readerTimer?: NodeJS.Timeout;
+
   constructor(
     @InjectDataSource()
     private readonly dataSource: DataSource,
     @Optional() private readonly operatingClock?: OperatingClockService,
   ) {}
+
+  private tzCache: { at: number; value: string | null } | null = null;
+
+  /** 系統時區（語系與時區設定），30 秒內沿用；不是合法 IANA 時區就不設，維持資料庫預設 */
+  private async queryTimeZone(): Promise<string | null> {
+    if (this.tzCache && Date.now() - this.tzCache.at < 30_000) return this.tzCache.value;
+    let value: string | null = null;
+    try {
+      const tz = this.operatingClock ? await this.operatingClock.timeZone() : null;
+      if (tz) {
+        new Intl.DateTimeFormat('en-US', { timeZone: tz });
+        value = tz;
+      }
+    } catch {
+      value = null;
+    }
+    this.tzCache = { at: Date.now(), value };
+    return value;
+  }
+
+  async onApplicationBootstrap(): Promise<void> {
+    await this.syncReaderRole();
+    this.readerTimer = setInterval(() => void this.syncReaderRole(), READER_REFRESH_MS);
+    this.readerTimer.unref?.();
+  }
+
+  onModuleDestroy(): void {
+    if (this.readerTimer) clearInterval(this.readerTimer);
+  }
+
+  /**
+   * 建立／更新通用查詢專用的資料庫角色：只授權 planReaderGrants 允許的表與欄位。
+   * 失敗時只記錄；查詢仍會切到該角色，角色不存在就查詢失敗（寧可查不到，也不退回全權限）。
+   */
+  async syncReaderRole(): Promise<void> {
+    const role = quoteIdent(QUERY_READER_ROLE);
+    try {
+      const columns: TableColumn[] = await this.dataSource.query(`
+        SELECT c.table_name, c.column_name
+        FROM information_schema.columns c
+        JOIN information_schema.tables t
+          ON t.table_schema = c.table_schema AND t.table_name = c.table_name
+        WHERE c.table_schema = 'public' AND t.table_type = 'BASE TABLE'
+        ORDER BY c.table_name, c.ordinal_position
+      `);
+      await this.dataSource.transaction(async (manager) => {
+        await manager.query(`
+          DO $$ BEGIN
+            IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '${QUERY_READER_ROLE}') THEN
+              CREATE ROLE ${role} NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT;
+            END IF;
+          END $$`);
+        for (const sql of readerGrantStatements(planReaderGrants(columns))) await manager.query(sql);
+      });
+      // 非超級使用者要成為該角色的成員才能 SET ROLE；超級使用者這步可有可無
+      await this.dataSource.query(`GRANT ${role} TO CURRENT_USER`).catch(() => undefined);
+    } catch (err) {
+      this.logger.error(`通用查詢角色授權失敗：${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
 
   private withOperatingTime(query: string): string {
     if (!/operating_(now_ms|day_start_ms|day)\s*\(/i.test(query)) return query;
@@ -67,7 +136,8 @@ export class DatasourceService {
 
   /** 執行查詢（僅允許 SELECT） */
   async runQuery(query: string, limit = 200): Promise<{ rows: any[]; rowCount: number; columns: string[] }> {
-    const normalized = query.trim().toUpperCase();
+    // 開頭的註解（-- 或 /* */）先略過再看第一個字：內建查詢開頭會寫說明（BUG-093）
+    const normalized = query.replace(/^(?:\s+|--[^\n]*(?:\n|$)|\/\*[\s\S]*?\*\/)*/, '').toUpperCase();
 
     // 只允許 SELECT（含 WITH … SELECT CTE）
     if (!normalized.startsWith('SELECT') && !normalized.startsWith('WITH')) {
@@ -105,7 +175,22 @@ export class DatasourceService {
       await runner.connect();
       await runner.query('BEGIN TRANSACTION READ ONLY');
       try {
-        rows = await runner.query(safeQuery);
+        // 切到只授權白名單表與欄位的角色；備份表、帳號、密碼／密文欄位由資料庫拒絕
+        await runner.query(`SET LOCAL ROLE ${quoteIdent(QUERY_READER_ROLE)}`);
+        await runner.query(`SET LOCAL statement_timeout = ${QUERY_STATEMENT_TIMEOUT_MS}`);
+        // 時間文字（to_char、::timestamptz）照系統時區，不是資料庫的 UTC（BUG-006）
+        const timeZone = await this.queryTimeZone();
+        if (timeZone) await runner.query(`SELECT set_config('TimeZone', $1, true)`, [timeZone]);
+        rows = await runner.query(safeQuery).catch((err: unknown) => {
+          const msg = err instanceof Error ? err.message : String(err);
+          if (/permission denied/i.test(msg)) {
+            throw new BadRequestException('此查詢涉及受保護的資料表或欄位（帳號、權限、稽核日誌、金鑰、備份表或密碼欄位），請改用對應的管理頁面');
+          }
+          if (/statement timeout/i.test(msg)) {
+            throw new BadRequestException(`查詢超過 ${QUERY_STATEMENT_TIMEOUT_MS / 1000} 秒，已中止`);
+          }
+          throw err;
+        });
       } finally {
         await runner.query('ROLLBACK');
       }

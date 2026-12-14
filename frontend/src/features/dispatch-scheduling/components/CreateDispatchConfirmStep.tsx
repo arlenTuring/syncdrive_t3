@@ -30,8 +30,6 @@ export type DispatchConflict = {
   endLabel: string;
 };
 
-const CONFIRM_PHRASE = '確認';
-
 function clockLabel(minutes: number): string {
   return formatMinutesToTime(minutes).slice(0, 5);
 }
@@ -238,7 +236,7 @@ export function CreateDispatchConfirmStep({
               <div className="-mt-0.5">
                 <p className="text-body-s text-text-primary">{stop.name}</p>
                 {stop.taskLabels.length > 0 ? (
-                  <p className="mt-0.5 text-body-xs text-text-quaternary">{stop.taskLabels.join('、')}</p>
+                  <p className="mt-0.5 text-body-xs text-text-quaternary">{stop.taskLabels.join(t('common.listSeparator'))}</p>
                 ) : null}
               </div>
             </div>
@@ -290,5 +288,3 @@ export function CreateDispatchConfirmTitle({ title }: { title?: string }) {
     </span>
   );
 }
-
-export { CONFIRM_PHRASE };

@@ -1,15 +1,17 @@
 import { FileAudio, FileImage, FileText, FileVideo } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { Checkbox as UiCheckbox, Pagination as UiPagination } from '../../components/ui';
-import type { MediaType } from '../media-content/api';
+import { ensureMediaVideoLocales, type MediaType } from '../media-content/api';
 
-const TYPE_LABEL: Record<MediaType, string> = { audio: '音檔', text: '文字', image: '圖片', video: '影片' };
+ensureMediaVideoLocales();
 
 export function TypeBadge({ type }: { type: MediaType | null }) {
+  const { t } = useTranslation();
   const Icon = type === 'audio' ? FileAudio : type === 'image' ? FileImage : type === 'video' ? FileVideo : FileText;
   return (
     <span className="inline-flex items-center gap-1.5 rounded-lg bg-link-standard-hover px-3 py-1 text-body-s text-text-primary">
       <Icon className="size-4" aria-hidden />
-      {type ? TYPE_LABEL[type] : '未設定'}
+      {type ? t(`mediaContent.types.${type}`) : t('mediaContent.types.unset')}
     </span>
   );
 }

@@ -47,9 +47,9 @@ export class VehicleRotationController {
   @AuditAction('VEHICLE_ROTATION_GENERATE')
   @Post('report/generate')
   @RequirePermission('operations.dispatch.edit')
-  @ApiOperation({ summary: '立刻產出或重排報告', description: '不帶 day 時是目前營運日。已確認的項目不會變動。' })
+  @ApiOperation({ summary: '立刻產出或重排報告', description: '不帶 day 時是目前營運日；只接受今天或明天，其他日期回 400。已確認的項目不會變動。' })
   async generate(@Body() body: { day?: string }) {
-    await this.service.generate(body?.day);
+    await this.service.generateRequested(body?.day);
     return { ok: true };
   }
 

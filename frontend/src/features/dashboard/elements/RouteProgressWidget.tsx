@@ -11,6 +11,7 @@ import {
   Navigation2,
 } from 'lucide-react';
 import { useMemo, type CSSProperties, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { WidgetEditPreviewOutline } from '../components/EditPreviewChrome';
 import {
   useIsEditMode,
@@ -31,6 +32,7 @@ import { resolveVehicleIconBgColor } from '../vehicle-operation-actions';
 import { RouteTrackView } from '../route-progress/RouteTrackView';
 import { RouteVehicleMarker } from '../route-progress/RouteVehicleMarker';
 import { resolveStationLabelAppearance } from '../route-progress/stationLabelAppearance';
+import { translateDashboardText } from '../utils/translateDashboardDisplay';
 
 /** 班次卡設計稿基準（正線／整備共用，與 demoPlane 子範本一致） */
 const CARD_DESIGN_W = 176;
@@ -242,10 +244,11 @@ function DispatchCardView({
   const footerFs = Math.max(8, Math.round(9 * scale));
   const iconSm = Math.max(12, Math.round(14 * scale));
   const iconMd = Math.max(14, Math.round(16 * scale));
-  const stationLabel = widget.cardStationLabel ?? '站點';
+  const { t } = useTranslation();
+  const stationLabel = widget.cardStationLabel ?? t('dashboard.routeProgress.placeholderStation');
   const metricLabel = widget.cardMetricLabel ?? 'ETA';
-  const departLabel = widget.cardDepartLabel ?? '開始';
-  const endLabel = widget.cardEndLabel ?? '結束';
+  const departLabel = widget.cardDepartLabel ?? t('dashboard.routeProgress.placeholderStart');
+  const endLabel = widget.cardEndLabel ?? t('dashboard.routeProgress.placeholderEnd');
 
   const tripPrimary = tripCode || '—';
   const vehicleSub = vehicleCode && vehicleCode !== tripPrimary ? vehicleCode : '';
@@ -604,13 +607,15 @@ function MaintenanceCardView({
   const iconSm = Math.max(12, Math.round(14 * scale));
   const iconMd = Math.max(14, Math.round(16 * scale));
 
+  const { t, i18n } = useTranslation();
   const titlePrimary = vehicleCode || '—';
   const titleSub = tripCode && tripCode !== titlePrimary ? tripCode : '';
-  const stationLabel = widget.cardStationLabel ?? '站點';
-  const departLabel = widget.cardDepartLabel ?? '開始';
-  const endLabel = widget.cardEndLabel ?? '結束';
+  const stationLabel = widget.cardStationLabel ?? t('dashboard.routeProgress.placeholderStation');
+  const departLabel = widget.cardDepartLabel ?? t('dashboard.routeProgress.placeholderStart');
+  const endLabel = widget.cardEndLabel ?? t('dashboard.routeProgress.placeholderEnd');
   const metricAlertValues = widget.cardMetricAlertValues ?? [];
   const etaValueColor = metricAlertValues.includes(etaLabel) ? (statusTx ?? '#FF6467') : '#f8fafc';
+  const displayEtaLabel = translateDashboardText(etaLabel, i18n.language);
 
   const cardStyle: CSSProperties = {
     border: borderStyle,
@@ -707,7 +712,7 @@ function MaintenanceCardView({
           />
           <div>
             <div className="text-text-quaternary" style={{ fontSize: labelFs }}>
-              {etaLabel}
+              {displayEtaLabel}
             </div>
             <div className="font-bold leading-tight" style={{ fontSize: valueFs, color: etaValueColor }}>
               {etaRem || '—'}
@@ -755,7 +760,9 @@ function MaintenanceCardView({
 }
 
 export function RouteProgressWidgetView({ widget }: { widget: RouteProgressWidget }) {
+  const { t, i18n } = useTranslation();
   const isEditMode = useIsEditMode();
+  const tr = (s: string) => (!isEditMode ? translateDashboardText(s, i18n.language) : s);
   const hasBinding = widgetHasDataBinding(widget);
   const variables = useVariables();
   const isShiftCardTrack =
@@ -964,23 +971,39 @@ export function RouteProgressWidgetView({ widget }: { widget: RouteProgressWidge
     </WidgetEditPreviewOutline>
   );
 
+  const displayWidget: RouteProgressWidget = !isEditMode
+    ? {
+        ...widget,
+        cardStationLabel: tr(widget.cardStationLabel ?? t('dashboard.routeProgress.placeholderStation')),
+        cardMetricLabel: tr(widget.cardMetricLabel ?? 'ETA'),
+        cardDepartLabel: tr(widget.cardDepartLabel ?? t('dashboard.routeProgress.placeholderStart')),
+        cardEndLabel: tr(widget.cardEndLabel ?? t('dashboard.routeProgress.placeholderEnd')),
+      }
+    : widget;
+  const displayStations: RouteStation[] = !isEditMode
+    ? renderStations.map((s) => ({ ...s, name: tr(s.name) }))
+    : renderStations;
+  const displayVariables: VariableMap = !isEditMode && variables.direction_label !== undefined
+    ? { ...variables, direction_label: tr(String(variables.direction_label)) }
+    : variables;
+
   if (isDetailCard) {
     return previewWrap(
       <DispatchCardView
-        widget={widget}
-        sortedStations={renderStations}
+        widget={displayWidget}
+        sortedStations={displayStations}
         minVal={renderMinVal}
         range={renderRange}
         progressPercent={renderProgress}
         borderStyle={borderStyle}
         alertFromVar={alertFromVar}
-        variables={variables}
-        status={renderStatus}
+        variables={displayVariables}
+        status={tr(renderStatus)}
         statusBg={statusBg}
         statusTx={statusTx}
-        nextSt={renderNextSt}
-        etaRem={renderEtaRem}
-        etaDelay={etaDelay || (isEditPreview ? '+2' : '')}
+        nextSt={tr(renderNextSt)}
+        etaRem={tr(renderEtaRem)}
+        etaDelay={etaDelay ? tr(etaDelay) : (isEditPreview ? '+2' : '')}
         depart={renderDepart}
         endT={renderEndT}
         vehicleCode={renderVehicleCode}
@@ -992,26 +1015,27 @@ export function RouteProgressWidgetView({ widget }: { widget: RouteProgressWidge
   }
 
   if (isServiceCard) {
+    const rawMaintType = maintTypeLabel ?? (isEditPreview ? t('dashboard.tabListChrome.mockPeriodicMaint') : undefined);
     return previewWrap(
       <MaintenanceCardView
-        widget={widget}
-        sortedStations={renderStations}
+        widget={displayWidget}
+        sortedStations={displayStations}
         minVal={renderMinVal}
         range={renderRange}
         progressPercent={renderProgress}
         borderStyle={borderStyle}
         alertFromVar={alertFromVar}
-        status={renderStatus}
+        status={tr(renderStatus)}
         statusBg={statusBg}
         statusTx={statusTx}
-        nextSt={renderNextSt}
-        etaRem={renderEtaRem}
+        nextSt={tr(renderNextSt)}
+        etaRem={tr(renderEtaRem)}
         etaLabel={etaLabel}
         depart={renderDepart}
         endT={renderEndT}
         vehicleCode={renderVehicleCode}
         tripCode={renderTripCode}
-        maintTypeLabel={maintTypeLabel ?? (isEditPreview ? '定期保養' : undefined)}
+        maintTypeLabel={rawMaintType !== undefined ? tr(rawMaintType) : undefined}
         maintTypeBg={maintTypeBg}
         maintTypeColor={maintTypeColor}
         vehicleIconBg={vehicleIconBg}
@@ -1024,16 +1048,20 @@ export function RouteProgressWidgetView({ widget }: { widget: RouteProgressWidge
     <div
       className="relative flex h-full w-full flex-col justify-center"
       data-progress-state={progressState}
-      title={progressState === 'stale' ? '車端回報暫停，顯示最後有效位置' : undefined}
+      title={
+        progressState === 'stale'
+          ? t('dashboardExt.widgetChrome.telemetryPausedTitle', { defaultValue: '車端回報暫停，顯示最後有效位置' })
+          : undefined
+      }
     >
       {progressState === 'stale' ? (
         <span className="pointer-events-none absolute right-0 top-0 z-30 rounded bg-surface-primary px-1 text-caption-2 text-status-warning">
-          資料暫停
+          {t('dashboardExt.widgetChrome.dataPaused', { defaultValue: '資料暫停' })}
         </span>
       ) : null}
       <RouteTrackView
-        widget={widget}
-        stations={renderStations}
+        widget={displayWidget}
+        stations={displayStations}
         progressPercent={renderProgress}
         vehicleIconBg={vehicleIconBg}
         actionIconUrl={actionIconUrl}

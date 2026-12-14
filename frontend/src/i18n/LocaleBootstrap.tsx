@@ -1,11 +1,19 @@
 import { useEffect, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { fetchSystemFoundationSettings } from '../features/system-foundation/api/systemFoundationSettingsApi'
+import { useAuth } from '../features/access-control/AuthContext'
 import {
   isAppLocale,
   readUserLocaleOverride,
   type AppLocale,
 } from './localePreference'
+
+/** 系統基礎設定的時區（登入後載入；還沒載入時用台北） */
+let systemTimeZone = 'Asia/Taipei'
+
+export function getSystemTimeZone(): string {
+  return systemTimeZone
+}
 
 /**
  * 載入系統預設語系；若使用者有本機覆寫則不覆蓋。
@@ -13,12 +21,16 @@ import {
  */
 export function LocaleBootstrap({ children }: { children: ReactNode }) {
   const { i18n } = useTranslation()
+  // 設定要登入才讀得到：登入頁那一次讀不到，登入後要再讀，不然時區一直是預設的台北（BUG-093）
+  const signedIn = Boolean(useAuth().user)
 
   useEffect(() => {
+    if (!signedIn) return
     let cancelled = false
     void fetchSystemFoundationSettings()
       .then((settings) => {
         if (cancelled) return
+        if (settings.locale.timeZone) systemTimeZone = settings.locale.timeZone
         if (readUserLocaleOverride()) return
         const system = settings.locale.uiLocale
         if (isAppLocale(system) && i18n.language !== system) {
@@ -31,7 +43,7 @@ export function LocaleBootstrap({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true
     }
-  }, [i18n])
+  }, [i18n, signedIn])
 
   return children
 }

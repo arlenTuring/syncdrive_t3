@@ -1,13 +1,5 @@
-import {
-  DASHBOARD_PLANES_STORAGE_KEY,
-  VEHICLE_DEFINITIONS_STORAGE_KEY,
-} from './canvasCacheReset';
-import {
-  fetchDashboardPlanes,
-  saveDashboardPlanes,
-} from '../features/dashboard/api/dashboardPlanesApi';
+import { VEHICLE_DEFINITIONS_STORAGE_KEY } from './canvasCacheReset';
 import { fetchVehicleDefinitions } from '../features/vehicle-editor/api/vehicleDefinitionsApi';
-import type { DashboardPlane } from '../features/dashboard/types';
 import { migrateVehicleDefinition } from '../features/vehicle-editor/utils/migrateVehicleDefinition';
 import { stashLegacyVehicleCache } from '../features/vehicle-editor/storage/vehicleDefinitionStorage';
 
@@ -36,17 +28,6 @@ import { stashLegacyVehicleCache } from '../features/vehicle-editor/storage/vehi
  * 之後由各編輯器自己的載入流程以伺服器為準。
  */
 
-function readCache<T>(key: string): T[] {
-  try {
-    const raw = window.localStorage.getItem(key);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw) as unknown;
-    return Array.isArray(parsed) ? (parsed as T[]) : [];
-  } catch {
-    return [];
-  }
-}
-
 /** 整個瀏覽器分頁只跑一次，避免重複掛載時重送 */
 let started = false;
 
@@ -55,15 +36,11 @@ export function migrateLocalCacheToServer(): void {
   started = true;
 
   void (async () => {
-    try {
-      const remotePlanes = await fetchDashboardPlanes();
-      if (remotePlanes.length === 0) {
-        const local = readCache<DashboardPlane>(DASHBOARD_PLANES_STORAGE_KEY);
-        if (local.length > 0) await saveDashboardPlanes(local);
-      }
-    } catch {
-      /* 後端不可用：下次啟動或下次存檔再補 */
-    }
+    /*
+     * 圖台版面：不再把本機快取推上伺服器（BUG-050）。後端改連空資料庫、或版面已在
+     * 伺服器刪除時，舊瀏覽器的快取會讓已刪資料復活。伺服器空的時候由圖台編輯器放入
+     * 系統內建的預設版面；要搬舊版面請用匯出／匯入。
+     */
 
     /*
      * 車輛模型：只把後端那份寫回快取，<strong>不再自動把本機快取推上去</strong>。

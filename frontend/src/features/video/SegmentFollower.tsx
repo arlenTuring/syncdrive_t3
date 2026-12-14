@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { mediaUrl, type Manifest } from './api';
+import { useTranslation } from 'react-i18next';
+import { mediaUrl, translateVideoBackendText, type Manifest } from './api';
 import { nextAvailable, segmentAt, syncAction, timelineAt } from './sync';
 import { Button } from '../../components/ui';
 
@@ -30,9 +31,10 @@ export function SegmentFollower({
   /** cover＝鋪滿裁切（歷史影像格子）；contain＝完整顯示（事件回放） */
   fit?: 'contain' | 'cover';
 }) {
+  const { t } = useTranslation();
   const videoRef = useRef<HTMLVideoElement>(null);
   const [loadedId, setLoadedId] = useState<string | null>(null);
-  const [error, setError] = useState('');
+  const [hasError, setHasError] = useState(false);
   const segment = segmentAt(manifest, cursor);
   const onDriftRef = useRef(onDrift);
   useEffect(() => {
@@ -55,10 +57,10 @@ export function SegmentFollower({
     const start = segment.start;
     const onMeta = () => {
       if (cursor !== null) video.currentTime = Math.max(0, (cursor - start) / 1000);
-      setError('');
+      setHasError(false);
       setLoadedId(segment.id);
     };
-    const onError = () => setError('片段無法播放（可能已到期或瀏覽器不支援此編碼）');
+    const onError = () => setHasError(true);
     video.addEventListener('loadedmetadata', onMeta, { once: true });
     video.addEventListener('error', onError, { once: true });
     return () => {
@@ -101,14 +103,24 @@ export function SegmentFollower({
       <video ref={videoRef} crossOrigin="use-credentials" playsInline muted={muted} className={`h-full w-full ${fit === 'cover' ? 'object-cover' : 'object-contain'} ${segment ? '' : 'invisible'}`} />
       {!segment ? (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 px-4 text-center text-body-s text-text-tertiary">
-          <span>{!manifest ? '載入中…' : gap?.kind === 'expired' ? '此時段的錄影已到期刪除' : gap?.kind === 'recording' ? '錄製中，片段完成後可回放' : gap?.kind === 'failed' ? '此時段錄影損壞' : '此時段沒有錄影'}</span>
-          {gap?.reason && gap.kind === 'gap' ? <span className="text-body-xs text-text-quaternary">{gap.reason}</span> : null}
+          <span>
+            {!manifest
+              ? t('video.history.loading')
+              : gap?.kind === 'expired'
+                ? t('video.history.segmentExpired')
+                : gap?.kind === 'recording'
+                  ? t('video.history.segmentRecording')
+                  : gap?.kind === 'failed'
+                    ? t('video.history.segmentFailed')
+                    : t('video.history.noFootageInSlot')}
+          </span>
+          {gap?.reason && gap.kind === 'gap' ? <span className="text-body-xs text-text-quaternary">{translateVideoBackendText(gap.reason)}</span> : null}
           {next && onJump ? (
-            <Button hierarchy="subordinate" variant="outlined" onPress={() => onJump(next)}>跳至下一段</Button>
+            <Button hierarchy="subordinate" variant="outlined" onPress={() => onJump(next)}>{t('video.history.jumpToNextSegment')}</Button>
           ) : null}
         </div>
       ) : null}
-      {error ? <div className="absolute inset-x-0 bottom-0 bg-status-error-light px-3 py-1 text-body-xs text-status-error-emphasis">{error}</div> : null}
+      {hasError ? <div className="absolute inset-x-0 bottom-0 bg-status-error-light px-3 py-1 text-body-xs text-status-error-emphasis">{t('video.history.segmentPlayError')}</div> : null}
     </div>
   );
 }

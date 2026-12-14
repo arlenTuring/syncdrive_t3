@@ -45,4 +45,6 @@ export class SaveRoleDto {
 
 export class UpdateAccountRolesDto {
   @IsArray() @ArrayMinSize(1) @ArrayMaxSize(3) @IsUUID('4', { each: true }) role_ids: string[];
+  /** 開對話框時看到的角色；期間有別人改過就回 409，不覆蓋（BUG-075） */
+  @IsOptional() @IsArray() @IsUUID('4', { each: true }) expected_role_ids?: string[];
 }

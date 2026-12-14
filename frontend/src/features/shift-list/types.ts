@@ -16,6 +16,8 @@ export type OperationShiftListItem = {
   publish_check_label?: string;
   created_at: string;
   updated_at: string;
+  /** 版本比對用（BUG-075） */
+  revision?: string;
 };
 
 export type PublishCheckStateKey = 'unchecked' | 'blocked' | 'ready';

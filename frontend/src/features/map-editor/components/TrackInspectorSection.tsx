@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import type { FacilityObject } from '../types/facility'
 import {
   DEFAULT_ORDINARY_TRACK_FILL_COLOR,
@@ -26,6 +27,7 @@ export function TrackInspectorSection({
   onFieldFocus,
   onFieldBlur,
 }: Props) {
+  const { t } = useTranslation()
   if (facility.type !== 'Track') return null
   const params = facility.parameters ?? {}
   const rules = parseTrackColorRules(params.colorRules)
@@ -46,7 +48,7 @@ export function TrackInspectorSection({
       />
 
       <FillColorRulesSection
-        title="軌道填色規則"
+        title={t('mapFenceExt.trackInspector.fillRulesTitle')}
         entityId={facility.id}
         readOnly={readOnly}
         defaultFill={defaultFill}
@@ -63,10 +65,10 @@ export function TrackInspectorSection({
 
       <section className="space-y-2 rounded-lg border border-border-quaternary bg-surface-primary p-3">
         <h3 className="text-caption-2 uppercase text-text-theme">
-          軌道透明度
+          {t('mapFenceExt.trackInspector.opacityTitle')}
         </h3>
         <label className="flex items-center gap-2 text-body-xs text-text-secondary">
-          <span className="w-16 shrink-0">填色</span>
+          <span className="w-16 shrink-0">{t('mapFenceExt.trackInspector.fillLabel')}</span>
           <input
             type="range"
             min={0}
@@ -82,15 +84,14 @@ export function TrackInspectorSection({
               onPatchParameters({ [TRACK_FILL_OPACITY_KEY]: pct >= 100 ? undefined : pct / 100 })
             }}
             className="min-w-0 flex-1 accent-link-theme-filled disabled:opacity-50"
-            aria-label="軌道填色不透明度"
+            aria-label={t('mapFenceExt.trackInspector.opacityAria')}
           />
           <span className="w-10 shrink-0 text-right font-mono text-text-tertiary">
             {Math.round(getTrackFillOpacity(facility) * 100)}%
           </span>
         </label>
         <p className="text-caption-2 text-text-quaternary">
-          0% 為完全透明，只留框線與名稱；用來讓兩塊軌道重疊時底下那塊仍看得到（例如疊在一起的
-          斜接軌道），不影響車輛定位與現場座標。
+          {t('mapFenceExt.trackInspector.opacityHint')}
         </p>
       </section>
 

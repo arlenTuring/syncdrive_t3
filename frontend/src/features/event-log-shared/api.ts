@@ -1,3 +1,4 @@
+import { i18n } from '../../components/ensureAuthLogsI18n';
 import { resolveBrowserApiBaseUrl } from '../../lib/browserApiBase';
 import { ApiError } from '../media-groups/api';
 
@@ -26,8 +27,16 @@ export async function putJson<T>(path: string, body: unknown): Promise<T> {
 async function parse<T>(response: Response): Promise<T> {
   const body = await response.json().catch(() => ({}));
   if (!response.ok) {
-    const message = Array.isArray(body.message) ? body.message.join('、') : typeof body.message === 'string' ? body.message : body.message?.message;
-    throw new ApiError(response.status === 403 ? '權限不足' : response.status === 401 ? '請先登入' : message || `HTTP ${response.status}`, response.status);
+    const sep = i18n.t('common.listSeparator');
+    const message = Array.isArray(body.message) ? body.message.join(sep) : typeof body.message === 'string' ? body.message : body.message?.message;
+    throw new ApiError(
+      response.status === 403
+        ? i18n.t('authAccess.insufficientPermissions')
+        : response.status === 401
+          ? i18n.t('authAccess.pleaseLoginFirst')
+          : message || `HTTP ${response.status}`,
+      response.status,
+    );
   }
   return body as T;
 }

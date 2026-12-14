@@ -3,6 +3,7 @@ import {
   dailyPlanCounts,
   describeSwitch,
   noPlanSummary,
+  orderMatchesAdoption,
   summarizeDailyPlan,
   tripsInWindow,
   type DailyPlanAdoption,
@@ -17,11 +18,12 @@ function plannedItem(tripCode: string, kind: 'passenger' | 'movement' | 'mainten
   return { tripCode, kind, departAt: T0 + startMin * MIN, arriveAt: T0 + (startMin + durMin) * MIN };
 }
 
-function adopt(planned: ReturnType<typeof plannedItem>[], previous: DailyPlanAdoption | null = null, digest = 'v1', shiftId = 'S1') {
+function adopt(planned: ReturnType<typeof plannedItem>[], previous: DailyPlanAdoption | null = null, digest = 'v1', shiftId = 'S1', version = `ver-${digest}`) {
   return buildAdoption({
     operatingDay: DAY,
     shift: { id: shiftId, name: `班表${shiftId}`, version: null, updatedAt: 1 },
     planDigest: digest,
+    planVersion: version,
     loadDigest: null,
     planned,
     scheduleTrips: planned.map((item) => ({ trip_code: item.tripCode, task_type: item.kind === 'passenger' ? 'passenger' : 'idle' })),
@@ -62,7 +64,7 @@ describe('每日計畫', () => {
     const adoption = buildAdoption({
       operatingDay: DAY,
       shift: { id: 'S1', name: '班表', version: '3', updatedAt: 1 },
-      planDigest: 'v1', loadDigest: null, planned: [],
+      planDigest: 'v1', planVersion: 'ver-v1', loadDigest: null, planned: [],
       scheduleTrips: [{ trip_code: 'UNASSIGNED-1', task_type: 'passenger', start: T0, end: T0 + 20 * MIN }],
       skipped: 1, via: 'manual', by: null, now: 1, previous: null,
     });
@@ -166,5 +168,44 @@ describe('dailyPlanCounts', () => {
       { trip_code: 'TS0115', task_type: 'passenger' },
     ];
     expect(dailyPlanCounts(planned, schedule)).toEqual({ passenger: 2, movement: 1, maintenance: 0 });
+  });
+  describe('車輛輪替後的訂單（BUG-091）', () => {
+    const planned = [
+      plannedItem('NT01', 'passenger', 0),
+      plannedItem('TS01', 'passenger', 30),
+      plannedItem('ST01', 'passenger', 60),
+    ];
+    it('輪替改了展開摘要，但計畫版本相同的訂單仍算進這份計畫', () => {
+      const adoption = adopt(planned, null, 'v1', 'S1', 'ver-A');
+      const orders = [
+        order('NT01', 'END'),
+        // 20:39 輪替生效後發的單：摘要變了、版本沒變
+        order('TS01', 'END', { planDigest: 'rotated', planVersion: 'ver-A' }),
+        // 班表真的改過（版本不同）仍算其他版本
+        order('ST01', 'END', { planDigest: 'rotated', planVersion: 'ver-B' }),
+      ];
+      const summary = summarizeDailyPlan(adoption, orders, T0 + 24 * 60 * MIN);
+      expect(summary.completed_shifts).toBe(2);
+      expect(summary.other_version_orders).toBe(1);
+    });
+
+    it('舊訂單或舊採用紀錄沒有版本：照舊比展開摘要', () => {
+      expect(orderMatchesAdoption({ planDigest: 'v1' }, { plan_digest: 'v1', plan_version: 'ver-A' })).toBe(true);
+      expect(orderMatchesAdoption({ planDigest: 'x', planVersion: 'ver-A' }, { plan_digest: 'v1' })).toBe(false);
+      expect(orderMatchesAdoption({ planDigest: 'v1', planVersion: 'ver-A' }, { plan_digest: 'v1' })).toBe(true);
+    });
+
+    it('同一版本因輪替重新採用：不算切換，採用時間與歷史不變', () => {
+      const first = adopt(planned, null, 'v1', 'S1', 'ver-A');
+      const again = buildAdoption({
+        operatingDay: DAY,
+        shift: { id: 'S1', name: '班表S1', version: null, updatedAt: 1 },
+        planDigest: 'rotated', planVersion: 'ver-A', loadDigest: null, planned,
+        scheduleTrips: [], skipped: 0, via: 'deploy', by: null, now: 9_999, previous: first,
+      });
+      expect(again.adopted_at).toBe(first.adopted_at);
+      expect(again.history).toEqual([]);
+      expect(describeSwitch(first, again).changed).toBe(false);
+    });
   });
 });

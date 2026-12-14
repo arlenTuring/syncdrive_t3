@@ -69,11 +69,12 @@ export class MaintenanceTaskController {
   @ApiOperation({ summary: '更新整備任務草稿' })
   async updateDraft(
     @Param('id') id: string,
-    @Body() body: { name?: string; body?: Record<string, unknown> },
+    @Body() body: { name?: string; body?: Record<string, unknown>; expected_revision?: unknown },
   ) {
     return this.maintenanceTaskService.updateDraft(id, {
       name: body?.name ?? '',
       body: body?.body ?? {},
+      expectedRevision: body?.expected_revision,
     });
   }
 

@@ -1,7 +1,8 @@
 import { AlertTriangle } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import type { BindingIssue } from '../template/bindingHealth';
 
-const REASON_LABEL: Record<string, string> = {
+const REASON_DEFAULT_LABEL: Record<string, string> = {
   missing_data_source: '缺少資料來源',
   missing_mqtt_source: '缺少 MQTT 來源',
   sql_without_source: '未綁定資料來源',
@@ -18,11 +19,12 @@ export function BindingWarningIcon({
   size?: number;
   style?: React.CSSProperties;
 }) {
+  const { t } = useTranslation();
   if (!issue) return null;
 
   const title = [
     issue.refLabel,
-    ...issue.reasons.map(r => REASON_LABEL[r] ?? r),
+    ...issue.reasons.map(r => t(`dashboardExt.bindingIssues.${r}`, { defaultValue: REASON_DEFAULT_LABEL[r] ?? r })),
     issue.detail,
   ].filter(Boolean).join('\n');
 

@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import "../../../components/ensureAuthLogsI18n";
 import type { ShellView } from "../types";
 import {
   isEventsView,
@@ -31,6 +32,7 @@ import type { ModuleDashboardPage } from "../utils/moduleDashboardPages";
 import {
   moduleDashboardViewId,
   parseModuleDashboardViewId,
+  translateBuiltinModulePageLabel,
 } from "../utils/moduleDashboardPages";
 import { ShellClock } from "./ShellClock";
 import { useModuleAddModePreference } from "../utils/moduleAddModePreference";
@@ -138,7 +140,7 @@ export function ScheduleModuleSidebar({
   onRemoveModuleDashboard,
   permissions = [],
 }: ScheduleModuleSidebarProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [collapsed, setCollapsed] = useState(readCollapsedPreference);
   const [moduleAddMode] = useModuleAddModePreference();
   // 子頁的新增、改名、移除都只在「模組編輯頁面模式」（儀表介面管理的開關）開啟時可用
@@ -396,6 +398,10 @@ export function ScheduleModuleSidebar({
                     const viewId = moduleDashboardViewId(page.id);
                     const active = activeView === viewId;
                     const isRenaming = editingPageId === page.id;
+                    const displayLabel = translateBuiltinModulePageLabel(
+                      page.label,
+                      i18n.language,
+                    );
                     return (
                       <div
                         key={page.id}
@@ -443,21 +449,21 @@ export function ScheduleModuleSidebar({
                             title={
                               canEditPages
                                 ? t("shell.renamePageHint", {
-                                    name: page.label,
+                                    name: displayLabel,
                                   })
-                                : page.label
+                                : displayLabel
                             }
                           >
-                            <span className="t3-nav__label">{page.label}</span>
+                            <span className="t3-nav__label">{displayLabel}</span>
                           </button>
                         )}
                         {canEditPages && !isRenaming ? (
                           <>
                             <IconButton size="small" hierarchy="subordinate" variant="standard" className="shrink-0 opacity-0 focus-visible:opacity-100 group-hover/item:opacity-100" onPress={() => startRename(page)} title={t("shell.renamePage")} label={t("shell.renamePageAria", {
-                name: page.label,
+                name: displayLabel,
                })} icon={<Pencil />} />
                             <IconButton size="small" hierarchy="danger" variant="standard" className="mr-1 shrink-0 opacity-0 focus-visible:opacity-100 group-hover/item:opacity-100" onPress={() => onRemoveModuleDashboard?.(page.id)} title={t("shell.removePage")} label={t("shell.removePageAria", {
-                name: page.label,
+                name: displayLabel,
                })} icon={<Trash2 />} />
                           </>
                         ) : null}

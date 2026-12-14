@@ -268,6 +268,25 @@ describe('VehicleEtaService.getByVehicle', () => {
     expect(result.vehicles[0].next_stops).toHaveLength(1);
   });
 
+  it('金鑰只授權 PMS01：不指定時只回 PMS01，指名查 PMS05 回 403（BUG-085）', async () => {
+    const service = makeService({
+      snapshot: { 'PMS01': movingVehicle(), 'PMS05': movingVehicle() },
+    });
+    const result = await service.getByVehicle({ nextStops: 1, scope: ['PMS01'] });
+    expect(result.vehicles.map((v) => v.vehicle_code)).toEqual(['PMS01']);
+    await expect(service.getByVehicle({ nextStops: 1, scope: ['PMS01'], vehicleCodes: ['PMS05'] })).rejects.toThrow('PMS05');
+  });
+
+  it('依站查詢也只列授權的車（BUG-085）', async () => {
+    const service = makeService({
+      snapshot: { 'PMS01': movingVehicle(), 'PMS05': movingVehicle() },
+    });
+    const result = await service.getByStation({ limitPerStation: 5, scope: ['PMS05'] });
+    const codes = result.stations.flatMap((station) => station.etas.map((eta) => eta.vehicle_code));
+    expect(codes.length).toBeGreaterThan(0);
+    expect(new Set(codes)).toEqual(new Set(['PMS05']));
+  });
+
   it('vehicle_code 指定時只回那幾台', async () => {
     const service = makeService({
       snapshot: { 'PMS01': movingVehicle(), 'PMS05': movingVehicle() },

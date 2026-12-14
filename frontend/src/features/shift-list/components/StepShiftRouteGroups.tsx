@@ -1,6 +1,7 @@
 import { SiteSelect } from '../../../components/SiteSelect';
 import { useTranslation } from 'react-i18next';
 import { TransitionCardCodesBar } from './TransitionCardCodesBar';
+import { findDuplicateRouteCodes } from '../utils/cardCode';
 import type { MaintenanceSectionCodeBySection, MaintenanceSectionCodeKey } from '../utils/maintenanceSectionCode';
 import i18n from '../../../i18n';
 import {
@@ -106,6 +107,7 @@ const DWELL_STATIC_CLASS =
 
 /** 秒數輸入框：「秒」放在框內右邊 */
 function SecondsInput({ value, onChange, placeholder, ariaLabel }: { value: string; onChange: (value: string) => void; placeholder?: string; ariaLabel: string }) {
+  const { t } = useTranslation();
   return (
     <span className="relative block">
       <input
@@ -117,7 +119,7 @@ function SecondsInput({ value, onChange, placeholder, ariaLabel }: { value: stri
         className={DWELL_INPUT_CLASS}
         aria-label={ariaLabel}
       />
-      <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-body-s text-text-tertiary">秒</span>
+      <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-body-s text-text-tertiary">{t('shiftList.routeGroups.secondsUnit')}</span>
     </span>
   );
 }
@@ -284,7 +286,7 @@ function StationDwellEditor({
                   <SecondsInput
                     value={dwell.dwellSeconds == null ? '' : String(dwell.dwellSeconds)}
                     onChange={(raw) => onUpdateDwellSeconds(dwell.stationId, raw.replace(/\D/g, ''))}
-                    placeholder="請輸入"
+                    placeholder={t('wizardsExt.shiftWizard.inputPlaceholder')}
                     ariaLabel={t('shiftList.routeGroups.dwellSecondsAria', { name: dwell.stationName })}
                   />
                 ) : null}
@@ -341,11 +343,12 @@ function RouteDragHandle({
   onPointerDown: () => void;
   onKeyMove: (direction: 'up' | 'down') => void;
 }) {
+  const { t } = useTranslation();
   return (
     <button
       type="button"
-      aria-label={`拖拉排序 ${routeName}（可用上下鍵移動）`}
-      title="按住拖拉調整順序"
+      aria-label={t('wizardsExt.shiftWizard.routeGroupsExt.dragSortAria', { name: routeName })}
+      title={t('wizardsExt.shiftWizard.routeGroupsExt.dragSortTitle')}
       onPointerDown={onPointerDown}
       onKeyDown={(event) => {
         if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
@@ -376,6 +379,7 @@ function GlobalSecondsField({
   ariaLabel: string;
   disabled?: boolean;
 }) {
+  const { t } = useTranslation();
   return (
     <label className="block">
       <span className="mb-2 flex items-center px-1 text-body-s text-text-secondary">{label}</span>
@@ -386,13 +390,13 @@ function GlobalSecondsField({
           value={String(value)}
           onChange={(e) => onChange(e.target.value.replace(/\D/g, ''))}
           disabled={disabled}
-          title={disabled ? '先新增路線後再設定' : undefined}
+          title={disabled ? t('wizardsExt.shiftWizard.routeGroupsExt.addRouteFirstTitle') : undefined}
           className={`${FIELD_CLASS} w-full pr-10 disabled:cursor-not-allowed disabled:opacity-50`}
           aria-label={ariaLabel}
         />
-        <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-body-s text-text-tertiary">秒</span>
+        <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-body-s text-text-tertiary">{t('shiftList.routeGroups.secondsUnit')}</span>
       </span>
-      {mixed ? <span className="mt-1.5 block px-1 text-body-xs text-status-warning">目前各路線不同，修改後全部統一</span> : null}
+      {mixed ? <span className="mt-1.5 block px-1 text-body-xs text-status-warning">{t('wizardsExt.shiftWizard.routeGroupsExt.mixedWarning')}</span> : null}
     </label>
   );
 }
@@ -450,7 +454,7 @@ function RecoveryAndServiceDirectionBar({
       mixed={dwellSlack.mixed}
       onChange={dwellSlack.onChange}
       disabled={dwellSlack.disabled}
-      ariaLabel="靠站緩衝（全部路線）"
+      ariaLabel={t('wizardsExt.shiftWizard.routeGroupsExt.dwellSlackAllAria')}
     />
   );
   if (manual) {
@@ -527,7 +531,7 @@ function RecoveryAndServiceDirectionBar({
         mixed={switchBuffer.mixed}
         onChange={switchBuffer.onChange}
         disabled={switchBuffer.disabled}
-        ariaLabel="換線緩衝（全部路線）"
+        ariaLabel={t('wizardsExt.shiftWizard.routeGroupsExt.switchBufferAllAria')}
       />
 
       <div className="min-w-0">
@@ -1759,15 +1763,15 @@ export function StepShiftRouteGroups({
                 </label>
                 <span className="text-body-s text-text-tertiary">{route.groupName}</span>
                 <label className="inline-flex items-center gap-2 text-body-s text-text-tertiary">
-                  <span className="shrink-0">班次卡標籤</span>
+                  <span className="shrink-0">{t('wizardsExt.shiftWizard.stepMaint.cardLabel')}</span>
                   <input
                     type="text"
                     value={route.cardLabel ?? ''}
                     maxLength={12}
-                    placeholder="例：環線 A"
+                    placeholder={t('wizardsExt.shiftWizard.routeGroupsExt.cardLabelPlaceholder')}
                     onChange={(e) => updateCardLabel(instanceId, e.target.value)}
                     className={cn(fieldClass({ size: 'md', fullWidth: false }), 'w-32')}
-                    aria-label={`${route.routeName} 班次卡標籤`}
+                    aria-label={t('wizardsExt.shiftWizard.routeGroupsExt.routeCardLabelAria', { name: route.routeName })}
                   />
                 </label>
                 {!isManual ? (
@@ -1875,14 +1879,21 @@ export function StepShiftRouteGroups({
           </div>
         {!loading && !error && routeSyncNotice ? (
           <div className="rounded-md border border-status-warning-light bg-status-warning-light px-3 py-2 text-body-xs text-status-warning">
-            地圖或路線已變動，下列項目已自動重置，請重新指定後再檢查路線組合：
+            {t('wizardsExt.shiftWizard.routeGroupsExt.syncResetIntro')}
             <span className="ml-1 font-medium">
-              {routeSyncNotice.routes > 0 ? `${routeSyncNotice.routes} 條路線改對到不同路徑（代號已清空）` : null}
-              {routeSyncNotice.routes > 0 && routeSyncNotice.links > 0 ? '、' : null}
-              {routeSyncNotice.links > 0 ? `${routeSyncNotice.links} 條關聯已接不起來並移除` : null}
-              {routeSyncNotice.anchors
-                ? `${routeSyncNotice.routes > 0 || routeSyncNotice.links > 0 ? '、' : ''}起算／結算與上次驗算結果已清除`
-                : null}
+              {[
+                routeSyncNotice.routes > 0
+                  ? t('wizardsExt.shiftWizard.routeGroupsExt.syncResetRoutes', { count: routeSyncNotice.routes })
+                  : null,
+                routeSyncNotice.links > 0
+                  ? t('wizardsExt.shiftWizard.routeGroupsExt.syncResetLinks', { count: routeSyncNotice.links })
+                  : null,
+                routeSyncNotice.anchors
+                  ? t('wizardsExt.shiftWizard.routeGroupsExt.syncResetAnchors')
+                  : null,
+              ]
+                .filter(Boolean)
+                .join(t('common.listSeparator'))}
             </span>
           </div>
         ) : null}
@@ -1940,6 +1951,11 @@ export function StepShiftRouteGroups({
             sectionEnabled={maintenanceSectionEnabled}
             routeCodes={draft.selectedRoutes.map((route) => route.routeCode)}
           />
+          {findDuplicateRouteCodes(draft.selectedRoutes).map((message) => (
+            <p key={message} role="alert" className="text-body-xs text-status-error-emphasis" data-duplicate-route-code>
+              {message}
+            </p>
+          ))}
 
           <div className="space-y-4 border-t border-border-quaternary pt-6">
             {primaryRoutes.map((route) => renderConfiguredCard(route))}

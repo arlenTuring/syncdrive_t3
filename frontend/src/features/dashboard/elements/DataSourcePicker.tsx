@@ -114,7 +114,7 @@ export function DataSourcePicker({ dataSourceId: boundSourceId, sqlQuery, onChan
             <label className="text-text-quaternary text-body-xs flex items-center gap-1">
               <Table size={10} /> {t('dashboard.dataSourcePicker.selectTable')}
             </label>
-            <IconButton size="small" hierarchy="subordinate" variant="standard" onPress={() => loadTables(dataSourceId)} type="submit" label="重新整理" icon={<RefreshCw />} />
+            <IconButton size="small" hierarchy="subordinate" variant="standard" onPress={() => loadTables(dataSourceId)} type="submit" label={t('common.refresh')} icon={<RefreshCw />} />
           </div>
 
           {/* 資料表下拉 */}

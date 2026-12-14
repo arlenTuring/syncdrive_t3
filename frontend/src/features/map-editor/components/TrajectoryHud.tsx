@@ -1,4 +1,5 @@
 import { memo, useMemo } from 'react'
+import { useTranslation } from 'react-i18next'
 import type { ParsedTrajectory } from '../types/trajectoryFile'
 import { formatTrajectoryPointTime } from '../utils/trajectoryFormat'
 
@@ -11,13 +12,14 @@ export const TrajectoryHud = memo(function TrajectoryHud({
   trajectory,
   replayHeadIndex,
 }: TrajectoryHudProps) {
+  const { t } = useTranslation()
   const { point, index, total } = useMemo(() => {
     const pts = trajectory.points
     const n = pts.length
     if (n === 0) {
       return { point: null as (typeof pts)[0] | null, index: -1, total: 0 }
     }
-    let i =
+    const i =
       replayHeadIndex !== null &&
       replayHeadIndex >= 0 &&
       replayHeadIndex < n
@@ -36,19 +38,19 @@ export const TrajectoryHud = memo(function TrajectoryHud({
       aria-live="polite"
     >
       <div className="text-caption-2 uppercase text-text-theme">
-        目前軌跡點
+        {t('mapFenceExt.trajectoryHud.title')}
       </div>
       <div className="mt-1 text-text-tertiary">
-        序號 <span className="text-text-primary">{index + 1}</span> / {total}
+        {t('mapFenceExt.trajectoryHud.seq')} <span className="text-text-primary">{index + 1}</span> / {total}
       </div>
       <div className="mt-0.5 text-text-tertiary">
-        位置 (m){' '}
+        {t('mapFenceExt.trajectoryHud.positionM')}{' '}
         <span className="text-text-primary">
           x={x.toFixed(2)}, y={y.toFixed(2)}
         </span>
       </div>
       <div className="mt-0.5 text-text-tertiary">
-        時間 <span className="text-text-primary">{formatTrajectoryPointTime(point.tMs)}</span>
+        {t('mapFenceExt.trajectoryHud.time')} <span className="text-text-primary">{formatTrajectoryPointTime(point.tMs)}</span>
       </div>
       <div className="mt-0.5 text-text-quaternary">tMs={point.tMs}</div>
     </div>

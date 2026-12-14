@@ -11,6 +11,7 @@ import {
 import { IsArray, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
 import type { Request } from 'express';
 import { SetMetadata } from '@nestjs/common';
+import { AuditAction, setAuditContext } from '../audit/audit-action.decorator';
 import { EXTERNAL_API_METADATA_KEY, EXTERNAL_API_TAG_PREFIX } from '../common/external-api.decorator';
 import {
   DEFAULT_TTL_MINUTES,
@@ -132,6 +133,7 @@ export class PartnerAccessController {
 
   @Post('token')
   @SetMetadata(EXTERNAL_API_METADATA_KEY, true)
+  @AuditAction('PARTNER_TOKEN_ISSUE')
   @ApiOperation({
     summary: '申請 API 金鑰與 MQTT 客戶端憑證',
     description:
@@ -148,12 +150,33 @@ export class PartnerAccessController {
   })
   @ApiUnauthorizedResponse({ description: '帳號或密碼不正確' })
   async issue(@Body() body: IssueTokenDto, @Req() request: Request) {
-    return this.service.issue({
+    // 留痕：誰（廠商帳號）、要了哪些車、多久；密碼與金鑰本身不記
+    const username = typeof body?.username === 'string' ? body.username.slice(0, 64) : '';
+    const requested = {
+      vehicle_codes: Array.isArray(body?.vehicle_codes) ? body.vehicle_codes.slice(0, 30) : '全部',
+      ttl_minutes: body?.ttl_minutes ?? DEFAULT_TTL_MINUTES,
+    };
+    setAuditContext(request, {
+      operatorId: 'external-api',
+      operatorName: username ? `協力廠商 ${username}` : '協力廠商',
+      id: username || null,
+      name: username || null,
+      detail: requested,
+    });
+    const issued = await this.service.issue({
       username: body.username,
       password: body.password,
       ttlMinutes: body.ttl_minutes,
       vehicleCodes: body.vehicle_codes,
       sourceIp: request.ip,
     });
+    setAuditContext(request, {
+      detail: {
+        ...requested,
+        expires_at: new Date(issued.expires_at).toISOString(),
+        mqtt_client_certificates: issued.mqtt?.clients?.length ?? 0,
+      },
+    });
+    return issued;
   }
 }

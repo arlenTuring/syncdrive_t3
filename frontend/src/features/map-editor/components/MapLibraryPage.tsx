@@ -56,6 +56,7 @@ import {
 } from '../api/mapLibraryApi'
 import { systemAlert, systemConfirm } from '../../../lib/systemDialog'
 import { Button, IconButton, Pagination } from '../../../components/ui';
+import { useAuth } from '../../access-control/AuthContext'
 
 type MapLibraryPageProps = {
   onOpenMap: (libraryId: string, options?: { startEditing?: boolean }) => void
@@ -113,6 +114,12 @@ function compareMapLibraryEntries(
 
 export function MapLibraryPage({ onOpenMap, onBackToHome }: MapLibraryPageProps) {
   const { t } = useTranslation()
+  // 沒有權限的動作不顯示（BUG-083）
+  const { can } = useAuth()
+  const canEditMap = can('site.map.edit')
+  const canImportMap = can('site.map.import')
+  const canExportMap = can('site.map.export')
+  const canPublishMap = can('site.map.publish')
   const pasteAreaId = useId()
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [entries, setEntries] = useState<MapLibraryEntry[]>([])
@@ -603,7 +610,7 @@ export function MapLibraryPage({ onOpenMap, onBackToHome }: MapLibraryPageProps)
             }}
           />
           {/* 匯入：檔案、貼上、從伺服器載入收在同一顆按鈕 */}
-          <div className="relative">
+          {canImportMap ? <div className="relative">
             <Button variant="outlined" leadingIcon={<CloudDownload />} ref={importMenuButtonRef} onPress={() => setImportMenuOpen((v) => !v)} aria-haspopup="menu" aria-expanded={importMenuOpen}>{t('mapLibrary.importFile')}</Button>
             <AnchoredPopover
               open={importMenuOpen}
@@ -650,8 +657,8 @@ export function MapLibraryPage({ onOpenMap, onBackToHome }: MapLibraryPageProps)
                   {t('mapLibrary.loadFromServer')}
                 </button>
             </AnchoredPopover>
-          </div>
-          <Button leadingIcon={<Plus />} onPress={() => setNewMapDialogOpen(true)}>{t('mapLibrary.newBlank')}</Button>
+          </div> : null}
+          {canEditMap ? <Button leadingIcon={<Plus />} onPress={() => setNewMapDialogOpen(true)}>{t('mapLibrary.newBlank')}</Button> : null}
         </div>
       </div>
 
@@ -846,9 +853,9 @@ export function MapLibraryPage({ onOpenMap, onBackToHome }: MapLibraryPageProps)
                     className={menuItemClass}
                                   >
                                     <FolderOpen className="size-4 text-text-tertiary" aria-hidden />
-                                    {t('mapLibrary.openTitle')}
+                                    {canEditMap ? t('mapLibrary.openTitle') : t('mapLibrary.open')}
                                   </button>
-                                  {!isActive && (
+                                  {!isActive && canPublishMap && (
                                     <button
                                       type="button"
                                       onClick={() => {
@@ -863,7 +870,7 @@ export function MapLibraryPage({ onOpenMap, onBackToHome }: MapLibraryPageProps)
                                       {t('mapLibrary.setActive')}
                                     </button>
                                   )}
-                                  <button
+                                  {canEditMap ? <button
                                     type="button"
                                     onClick={() => {
                                       setOpenMenuId(null)
@@ -874,8 +881,8 @@ export function MapLibraryPage({ onOpenMap, onBackToHome }: MapLibraryPageProps)
                                   >
                                     <Pencil className="size-4 text-text-tertiary" aria-hidden />
                                     {t('mapLibrary.renameTitle')}
-                                  </button>
-                                  <button
+                                  </button> : null}
+                                  {canEditMap ? <button
                                     type="button"
                                     onClick={() => {
                                       setOpenMenuId(null)
@@ -886,8 +893,8 @@ export function MapLibraryPage({ onOpenMap, onBackToHome }: MapLibraryPageProps)
                                   >
                                     <Copy className="size-4 text-text-tertiary" aria-hidden />
                                     {t('mapLibrary.duplicateTitle')}
-                                  </button>
-                                  <button
+                                  </button> : null}
+                                  {canExportMap ? <button
                                     type="button"
                                     onClick={() => {
                                       setOpenMenuId(null)
@@ -898,8 +905,8 @@ export function MapLibraryPage({ onOpenMap, onBackToHome }: MapLibraryPageProps)
                                   >
                                     <Download className="size-4 text-text-tertiary" aria-hidden />
                                     {t('mapLibrary.exportTitle')}
-                                  </button>
-                                  <button
+                                  </button> : null}
+                                  {canEditMap ? <button
                                     type="button"
                                     onClick={() => {
                                       setOpenMenuId(null)
@@ -910,7 +917,7 @@ export function MapLibraryPage({ onOpenMap, onBackToHome }: MapLibraryPageProps)
                                   >
                                     <Trash2 className="size-4 text-text-tertiary" aria-hidden />
                                     {t('common.delete')}
-                                  </button>
+                                  </button> : null}
                               </AnchoredPopover>
                             </div>
                           </td>

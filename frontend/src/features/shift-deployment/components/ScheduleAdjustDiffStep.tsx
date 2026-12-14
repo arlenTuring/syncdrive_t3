@@ -121,8 +121,8 @@ export function ScheduleAdjustDiffStep({
   };
 
   const rows = useMemo(
-    () => diffSchedulePlans(currentPlan, nextPlan),
-    [currentPlan, nextPlan],
+    () => diffSchedulePlans(currentPlan, nextPlan, t),
+    [currentPlan, nextPlan, t],
   );
 
   const taskOptions = useMemo(() => {

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import type { CanvasElementProps, DashboardPlane } from '../types';
-import { MAINLINE_SHIFTS_SQL, MAINTENANCE_SHIFTS_SQL } from '../constants/demoSql';
+import { EVENT_CENTER_LIST_SQL, MAINLINE_SHIFTS_SQL, MAINTENANCE_SHIFTS_SQL } from '../constants/demoSql';
 import { auditSystemQueries, classifySql, systemQueryOrKeep, upgradeSystemQueries } from './systemQueries';
 import { migratePlane } from './migrateDashboardPlane';
 
@@ -74,5 +74,29 @@ describe('系統內建查詢升級：只換系統原文，不碰使用者改過�
     assert.equal(migrated.elements[0].genericGroup!.sources![0].sqlQuery, MAINTENANCE_SHIFTS_SQL);
     assert.equal(MAINLINE_SHIFTS_SQL.includes('operation_shifts'), false, '正線／過渡名冊不從班表補列');
     assert.equal(MAINTENANCE_SHIFTS_SQL.includes('operation_shifts'), false, '整備名冊不從班表補列');
+  });
+  it('事件輪播子元件包著的舊清單查詢跟外框一起升級，取第幾列的外殼不動（BUG-072）', () => {
+    const json = JSON.stringify(backup);
+    const childSql: string = [...json.matchAll(/"sqlQuery":"((?:[^"\\]|\\.)*)"/g)]
+      .map((m) => JSON.parse(`"${m[1]}"`) as string)
+      .find((sql) => /\)\s*AS\s+__rows/.test(sql) && sql.includes('security_event_logs'))!;
+    assert.ok(childSql, '備份裡要有事件輪播子元件的逐列查詢');
+    const plane = planeWithGroupSources([]);
+    plane.elements = [{ ...plane.elements[0], genericGroup: undefined, sqlQuery: childSql }];
+    const { plane: next, changes } = upgradeSystemQueries(plane);
+    const upgraded = next.elements[0].sqlQuery!;
+    assert.ok(upgraded.includes(EVENT_CENTER_LIST_SQL), '包著的換成目前版本');
+    assert.equal(upgraded.split('FROM (')[0], childSql.split('FROM (')[0], '取哪一欄不變');
+    assert.match(upgraded, /\) AS __rows\s+LIMIT 1 OFFSET/);
+    assert.equal(changes.length, 1);
+    assert.equal(upgradeSystemQueries(next).changes.length, 0, '第二次不再變');
+    const custom = childSql.replace(/FROM \(\n[\s\S]*\n\) AS __rows/, 'FROM (\nSELECT 1 AS severity\n) AS __rows');
+    plane.elements = [{ ...plane.elements[0], sqlQuery: custom }];
+    assert.equal(upgradeSystemQueries(plane).plane.elements[0].sqlQuery, custom, '包著使用者自己寫的不動');
+  });
+
+  it('事件中心清單：未確認的嚴重、警告排最前面', () => {
+    assert.match(EVENT_CENTER_LIST_SQL, /WHEN severity::text = 'CRITICAL' THEN 0/);
+    assert.match(EVENT_CENTER_LIST_SQL, /ORDER BY[\s\S]*created_at DESC\s+LIMIT 12/);
   });
 });

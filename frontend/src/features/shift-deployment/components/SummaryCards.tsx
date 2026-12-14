@@ -17,7 +17,7 @@ import type {
 } from '../types';
 import { RingProgress } from './RingProgress';
 import { Button } from '../../../components/ui';
-import { DeployTag } from './DeployTag';
+import { DeployTag, levelText, statusText } from './DeployTag';
 import { useAuth } from '../../access-control/AuthContext';
 
 /** 設計稿 .card：淡藍底、圓角 12、內距 12／16、標題與內容間距 8；四張卡同高 230 */
@@ -57,14 +57,15 @@ export function SummaryCards({
       <section className={CARD}>
         <CardHead title={t('shiftDeployment.summary.currentMode')} />
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2.5 overflow-hidden rounded-xl bg-emerald-400/20 p-2.5 text-center text-text-primary ring-1 ring-inset ring-status-success-light">
-          <div className="w-full truncate text-headline-1">{mode.modeLabel}</div>
-          <div className="w-full truncate text-body-s-bold">{mode.modeLevel}</div>
+          <div className="w-full truncate text-headline-1">{statusText(mode.modeLabel, t)}</div>
+          <div className="w-full truncate text-body-s-bold">{levelText(mode.modeLevel, t)}</div>
         </div>
       </section>
 
       <section className={CARD}>
         <CardHead title={t('shiftDeployment.summary.dataStats')}>
-          <span className={CHIP}>{t('shiftDeployment.summary.ontimeRate', { pct: stats.ontimePct })}</span>
+          {/* 還沒有完成的班次時沒有準點率可言，寫「—」不寫 0%（BUG-060） */}
+          <span className={CHIP}>{stats.completedCount > 0 ? t('shiftDeployment.summary.ontimeRate', { pct: stats.ontimePct }) : t('shiftDeployment.summary.ontimeRateNone')}</span>
         </CardHead>
         <div className="flex min-h-0 flex-1 items-center">
           <div className="flex flex-1 flex-col items-center gap-2 px-3">
@@ -101,10 +102,9 @@ export function SummaryCards({
             <>
               <div className="flex min-h-0 flex-1 items-center gap-2.5">
                 <ScheduleMain tone="success">
-                  {/* 設計稿：「當前班表」Body S＋狀態說明 Body XS */}
                   <div className="flex items-center gap-1 whitespace-nowrap text-text-tertiary">
-                    <span className="text-body-s">{metaHead(schedule.scheduleMeta)}</span>
-                    <span className="text-body-xs">{metaTail(schedule.scheduleMeta)}</span>
+                    <span className="text-body-s">{statusText(metaHead(schedule.scheduleMeta), t)}</span>
+                    <span className="text-body-xs">{metaTail(schedule.scheduleMeta).split(' ').map((word) => statusText(word, t)).join(' ')}</span>
                   </div>
                   <div className="truncate text-headline-4 text-text-primary">{schedule.scheduleName}</div>
                   <div className="flex items-center gap-1 text-body-s text-text-tertiary">
@@ -113,7 +113,7 @@ export function SummaryCards({
                     <span className="text-body-s-bold text-text-primary">{schedule.reviewerName}</span>
                   </div>
                 </ScheduleMain>
-                <DeployTag tone="ok" dot>{schedule.statusLabel}</DeployTag>
+                <DeployTag tone="ok" dot>{statusText(schedule.statusLabel, t)}</DeployTag>
               </div>
               {schedule.request ? (
                 <div className="flex shrink-0 items-center gap-2.5">
@@ -121,7 +121,7 @@ export function SummaryCards({
                     <div className="text-body-s text-text-tertiary">{t('shiftDeployment.summary.changeRequest')}</div>
                     <div className="truncate text-body-m-bold text-text-secondary">{schedule.request.name}</div>
                   </ScheduleMain>
-                  <DeployTag tone="review" dot>{schedule.request.statusLabel}</DeployTag>
+                  <DeployTag tone="review" dot>{statusText(schedule.request.statusLabel, t)}</DeployTag>
                 </div>
               ) : null}
             </>
@@ -147,7 +147,7 @@ export function SummaryCards({
               <AlertTriangle className="size-6 shrink-0 text-status-error-emphasis" />
               <div className="flex min-w-0 flex-1 flex-col">
                 <div className="truncate text-body-m-bold text-text-primary">{event.title}</div>
-                <div className="truncate text-body-s text-text-tertiary">{event.level}</div>
+                <div className="truncate text-body-s text-text-tertiary">{levelText(event.level, t)}</div>
               </div>
               <div className="flex shrink-0 flex-col items-end text-right text-body-xs text-text-tertiary">
                 <div>{event.date}</div>

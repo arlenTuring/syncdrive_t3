@@ -1,4 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import '../../ensureAuthLogsI18n';
 import { AnchoredPopover } from '../../../lib/AnchoredPopover';
 import { Button } from '../button/Button';
 import { cn } from '../cn';
@@ -31,7 +33,6 @@ export type PickerMode =
 
 export type PickerRange = [Date | null, Date | null];
 
-const WEEK_NAMES = ['日', '一', '二', '三', '四', '五', '六'];
 const pad2 = (n: number) => String(n).padStart(2, '0');
 const sameDay = (a: Date | null, b: Date | null) =>
   Boolean(a && b) && a!.getFullYear() === b!.getFullYear() && a!.getMonth() === b!.getMonth() && a!.getDate() === b!.getDate();
@@ -166,6 +167,16 @@ function Header({
 type Tone = 'active' | 'middle' | undefined;
 
 function DayGrid({ year, month, toneOf, onPick }: { year: number; month: number; toneOf: (d: Date) => Tone; onPick: (d: Date) => void }) {
+  const { t } = useTranslation();
+  const weekNames = [
+    t('datePicker.weekdays.sun'),
+    t('datePicker.weekdays.mon'),
+    t('datePicker.weekdays.tue'),
+    t('datePicker.weekdays.wed'),
+    t('datePicker.weekdays.thu'),
+    t('datePicker.weekdays.fri'),
+    t('datePicker.weekdays.sat'),
+  ];
   const today = new Date();
   const first = new Date(year, month, 1);
   const start = new Date(year, month, 1 - first.getDay());
@@ -173,7 +184,7 @@ function DayGrid({ year, month, toneOf, onPick }: { year: number; month: number;
   const cells = Array.from({ length: weeks * 7 }, (_, i) => new Date(start.getFullYear(), start.getMonth(), start.getDate() + i));
   return (
     <div className="grid days" role="grid">
-      {WEEK_NAMES.map((w) => <span key={w} className="week-name" role="columnheader">{w}</span>)}
+      {weekNames.map((w, idx) => <span key={idx} className="week-name" role="columnheader">{w}</span>)}
       {cells.map((d) => (
         <button
           key={dayKey(d)}
@@ -223,6 +234,7 @@ export type DatePickerPanelProps = {
 };
 
 export function DatePickerPanel({ mode, value, onChange, onNow, showSeconds = true, secondStep = 1, arrow = false, className }: DatePickerPanelProps) {
+  const { t } = useTranslation();
   const isRange = mode === 'dateRange' || mode === 'monthRange' || mode === 'yearRange';
   const single = !isRange && !Array.isArray(value) ? (value as Date | null) : null;
   const range: PickerRange = isRange && Array.isArray(value) ? value : [null, null];
@@ -233,6 +245,13 @@ export function DatePickerPanel({ mode, value, onChange, onNow, showSeconds = tr
   const [draft, setDraft] = useState<Date>(single ?? new Date(new Date().setHours(0, 0, 0, 0)));
   const [pending, setPending] = useState<Date | null>(null);
   const [hover, setHover] = useState<Date | null>(null);
+
+  const monthLabel = (m: number) => t(`datePicker.months.m${m + 1}`);
+  const yearLabel = (y: number) => t('datePicker.yearHeading', { year: y });
+  const yearMonthLabel = (y: number, m: number) => t('datePicker.yearMonthHeading', { year: y, month: monthLabel(m) });
+  const bigYearLabel: [string, string] = [t('datePicker.prevYear'), t('datePicker.nextYear')];
+  const smallMonthLabel: [string, string] = [t('datePicker.prevMonth'), t('datePicker.nextMonth')];
+  const bigDecadeLabel: [string, string] = [t('datePicker.prevDecade'), t('datePicker.nextDecade')];
 
   const shiftMonth = (n: number) => {
     const d = new Date(viewYear, viewMonth + n, 1);
@@ -264,8 +283,8 @@ export function DatePickerPanel({ mode, value, onChange, onNow, showSeconds = tr
 
   const monthTitle = (y: number, m: number) => (
     <>
-      <button type="button" className="picker-heading-button" onClick={() => setView('years')}>{y}年</button>
-      <button type="button" className="picker-heading-button" onClick={() => setView('months')}>{m + 1}月</button>
+      <button type="button" className="picker-heading-button" onClick={() => setView('years')}>{yearLabel(y)}</button>
+      <button type="button" className="picker-heading-button" onClick={() => setView('months')}>{monthLabel(m)}</button>
     </>
   );
 
@@ -276,10 +295,10 @@ export function DatePickerPanel({ mode, value, onChange, onNow, showSeconds = tr
       set(n);
     };
     const parts: TimePart[] = [
-      { label: '時', value: d.getHours(), max: 23, onChange: (h) => with_(h, d.getMinutes(), d.getSeconds()) },
-      { label: '分', value: d.getMinutes(), max: 59, onChange: (mi) => with_(d.getHours(), mi, d.getSeconds()) },
+      { label: t('datePicker.hour'), value: d.getHours(), max: 23, onChange: (h) => with_(h, d.getMinutes(), d.getSeconds()) },
+      { label: t('datePicker.minute'), value: d.getMinutes(), max: 59, onChange: (mi) => with_(d.getHours(), mi, d.getSeconds()) },
     ];
-    if (showSeconds) parts.push({ label: '秒', value: d.getSeconds() - (d.getSeconds() % secondStep), max: 60 - secondStep, step: secondStep, onChange: (s) => with_(d.getHours(), d.getMinutes(), s) });
+    if (showSeconds) parts.push({ label: t('datePicker.second'), value: d.getSeconds() - (d.getSeconds() % secondStep), max: 60 - secondStep, step: secondStep, onChange: (s) => with_(d.getHours(), d.getMinutes(), s) });
     return parts;
   };
 
@@ -307,15 +326,15 @@ export function DatePickerPanel({ mode, value, onChange, onNow, showSeconds = tr
     if (view === 'months') {
       body = (
         <div className="calendar">
-          <Header onPrevBig={() => setViewYear(viewYear - 1)} onNextBig={() => setViewYear(viewYear + 1)} titles={[<span key="y" className="picker-heading-button">{viewYear}年</span>]} bigLabel={['前一年', '後一年']} />
-          <UnitGrid items={Array.from({ length: 12 }, (_, m) => ({ key: String(m), label: `${m + 1}月`, tone: viewMonth === m ? 'active' : undefined, onPick: () => { setViewMonth(m); setView('days'); } }))} />
+          <Header onPrevBig={() => setViewYear(viewYear - 1)} onNextBig={() => setViewYear(viewYear + 1)} titles={[<span key="y" className="picker-heading-button">{yearLabel(viewYear)}</span>]} bigLabel={bigYearLabel} />
+          <UnitGrid items={Array.from({ length: 12 }, (_, m) => ({ key: String(m), label: monthLabel(m), tone: viewMonth === m ? 'active' : undefined, onPick: () => { setViewMonth(m); setView('days'); } }))} />
         </div>
       );
     } else if (view === 'years') {
       const decade = Math.floor(viewYear / 10) * 10;
       body = (
         <div className="calendar">
-          <Header onPrevBig={() => setViewYear(viewYear - 10)} onNextBig={() => setViewYear(viewYear + 10)} titles={[<span key="d" className="picker-heading-button">{decade}–{decade + 9}</span>]} bigLabel={['前十年', '後十年']} />
+          <Header onPrevBig={() => setViewYear(viewYear - 10)} onNextBig={() => setViewYear(viewYear + 10)} titles={[<span key="d" className="picker-heading-button">{decade}–{decade + 9}</span>]} bigLabel={bigDecadeLabel} />
           {yearsGrid(decade, (y) => (y === viewYear ? 'active' : undefined), (y) => { setViewYear(y); setView('months'); })}
         </div>
       );
@@ -323,7 +342,7 @@ export function DatePickerPanel({ mode, value, onChange, onNow, showSeconds = tr
       const calendar = (
         <div className="calendar">
           {mode === 'dateTime' ? null : (
-            <Header onPrevBig={() => setViewYear(viewYear - 1)} onPrev={() => shiftMonth(-1)} onNext={() => shiftMonth(1)} onNextBig={() => setViewYear(viewYear + 1)} titles={[monthTitle(viewYear, viewMonth)]} bigLabel={['前一年', '後一年']} smallLabel={['前一月', '後一月']} />
+            <Header onPrevBig={() => setViewYear(viewYear - 1)} onPrev={() => shiftMonth(-1)} onNext={() => shiftMonth(1)} onNextBig={() => setViewYear(viewYear + 1)} titles={[monthTitle(viewYear, viewMonth)]} bigLabel={bigYearLabel} smallLabel={smallMonthLabel} />
           )}
           <DayGrid
             year={viewYear}
@@ -343,7 +362,7 @@ export function DatePickerPanel({ mode, value, onChange, onNow, showSeconds = tr
       body = mode === 'dateTime' ? (
         <>
           <div className="picker-datetime-header">
-            <Header onPrevBig={() => setViewYear(viewYear - 1)} onPrev={() => shiftMonth(-1)} onNext={() => shiftMonth(1)} onNextBig={() => setViewYear(viewYear + 1)} titles={[monthTitle(viewYear, viewMonth)]} bigLabel={['前一年', '後一年']} smallLabel={['前一月', '後一月']} />
+            <Header onPrevBig={() => setViewYear(viewYear - 1)} onPrev={() => shiftMonth(-1)} onNext={() => shiftMonth(1)} onNextBig={() => setViewYear(viewYear + 1)} titles={[monthTitle(viewYear, viewMonth)]} bigLabel={bigYearLabel} smallLabel={smallMonthLabel} />
             <div className="picker-time-heading" />
           </div>
           <div className="panes">
@@ -354,17 +373,17 @@ export function DatePickerPanel({ mode, value, onChange, onNow, showSeconds = tr
       ) : calendar;
     }
     footer = mode === 'dateTime' ? (
-      <footer><Button onPress={() => onChange(draft)}>確定</Button></footer>
+      <footer><Button onPress={() => onChange(draft)}>{t('datePicker.confirm')}</Button></footer>
     ) : view === 'days' ? (
-      <footer><Button variant="text" onPress={() => { const t = new Date(); onChange(mode === 'week' ? startOfWeek(t) : new Date(t.getFullYear(), t.getMonth(), t.getDate())); }}>今天</Button></footer>
+      <footer><Button variant="text" onPress={() => { const nowDate = new Date(); onChange(mode === 'week' ? startOfWeek(nowDate) : new Date(nowDate.getFullYear(), nowDate.getMonth(), nowDate.getDate())); }}>{t('datePicker.today')}</Button></footer>
     ) : null;
   } else if (mode === 'month' || mode === 'quarter') {
     body = (
       <div className="calendar">
-        <Header onPrevBig={() => setViewYear(viewYear - 1)} onNextBig={() => setViewYear(viewYear + 1)} titles={[<span key="y" className="picker-heading-button">{viewYear}年</span>]} bigLabel={['前一年', '後一年']} />
+        <Header onPrevBig={() => setViewYear(viewYear - 1)} onNextBig={() => setViewYear(viewYear + 1)} titles={[<span key="y" className="picker-heading-button">{yearLabel(viewYear)}</span>]} bigLabel={bigYearLabel} />
         {mode === 'month' ? (
           <UnitGrid items={Array.from({ length: 12 }, (_, m) => ({
-            key: String(m), label: `${m + 1}月`,
+            key: String(m), label: monthLabel(m),
             tone: single && single.getFullYear() === viewYear && single.getMonth() === m ? 'active' : undefined,
             onPick: () => onChange(new Date(viewYear, m, 1)),
           }))} />
@@ -381,7 +400,7 @@ export function DatePickerPanel({ mode, value, onChange, onNow, showSeconds = tr
     const decade = Math.floor(viewYear / 10) * 10;
     body = (
       <div className="calendar">
-        <Header onPrevBig={() => setViewYear(viewYear - 10)} onNextBig={() => setViewYear(viewYear + 10)} titles={[<span key="d" className="picker-heading-button">{decade}–{decade + 9}</span>]} bigLabel={['前十年', '後十年']} />
+        <Header onPrevBig={() => setViewYear(viewYear - 10)} onNextBig={() => setViewYear(viewYear + 10)} titles={[<span key="d" className="picker-heading-button">{decade}–{decade + 9}</span>]} bigLabel={bigDecadeLabel} />
         {yearsGrid(decade, (y) => (single?.getFullYear() === y ? 'active' : undefined), (y) => onChange(new Date(y, 0, 1)))}
       </div>
     );
@@ -389,8 +408,8 @@ export function DatePickerPanel({ mode, value, onChange, onNow, showSeconds = tr
     body = <PickerTimeColumns parts={timeParts(draft, setDraft)} />;
     footer = (
       <footer>
-        <Button variant="text" onPress={() => setDraft(onNow ? onNow() : new Date())}>此刻</Button>
-        <Button onPress={() => onChange(draft)}>確定</Button>
+        <Button variant="text" onPress={() => setDraft(onNow ? onNow() : new Date())}>{t('datePicker.now')}</Button>
+        <Button onPress={() => onChange(draft)}>{t('datePicker.confirm')}</Button>
       </footer>
     );
   } else if (mode === 'dateRange') {
@@ -398,8 +417,8 @@ export function DatePickerPanel({ mode, value, onChange, onNow, showSeconds = tr
     body = (
       <>
         <Header onPrevBig={() => setViewYear(viewYear - 1)} onPrev={() => shiftMonth(-1)} onNext={() => shiftMonth(1)} onNextBig={() => setViewYear(viewYear + 1)}
-          titles={[<span key="l" className="picker-heading-button">{viewYear}年 {viewMonth + 1}月</span>, <span key="r" className="picker-heading-button">{right.getFullYear()}年 {right.getMonth() + 1}月</span>]}
-          bigLabel={['前一年', '後一年']} smallLabel={['前一月', '後一月']} />
+          titles={[<span key="l" className="picker-heading-button">{yearMonthLabel(viewYear, viewMonth)}</span>, <span key="r" className="picker-heading-button">{yearMonthLabel(right.getFullYear(), right.getMonth())}</span>]}
+          bigLabel={bigYearLabel} smallLabel={smallMonthLabel} />
         <div className="panes" onMouseLeave={() => setHover(null)}>
           {[[viewYear, viewMonth], [right.getFullYear(), right.getMonth()]].map(([y, m]) => (
             <div key={`${y}-${m}`} className="calendar" onMouseOver={(e) => {
@@ -416,11 +435,11 @@ export function DatePickerPanel({ mode, value, onChange, onNow, showSeconds = tr
     body = (
       <>
         <Header onPrevBig={() => setViewYear(viewYear - 1)} onNextBig={() => setViewYear(viewYear + 1)}
-          titles={[<span key="l" className="picker-heading-button">{viewYear}年</span>, <span key="r" className="picker-heading-button">{viewYear + 1}年</span>]} bigLabel={['前一年', '後一年']} />
+          titles={[<span key="l" className="picker-heading-button">{yearLabel(viewYear)}</span>, <span key="r" className="picker-heading-button">{yearLabel(viewYear + 1)}</span>]} bigLabel={bigYearLabel} />
         <div className="panes">
           {[viewYear, viewYear + 1].map((y) => (
             <div key={y} className="calendar">
-              <UnitGrid items={Array.from({ length: 12 }, (_, m) => ({ key: `${y}-${m}`, label: `${m + 1}月`, tone: rangeTone(new Date(y, m, 1), monthUnit), onPick: () => pickRange(new Date(y, m, 1)) }))} />
+              <UnitGrid items={Array.from({ length: 12 }, (_, m) => ({ key: `${y}-${m}`, label: monthLabel(m), tone: rangeTone(new Date(y, m, 1), monthUnit), onPick: () => pickRange(new Date(y, m, 1)) }))} />
             </div>
           ))}
         </div>
@@ -431,7 +450,7 @@ export function DatePickerPanel({ mode, value, onChange, onNow, showSeconds = tr
     body = (
       <>
         <Header onPrevBig={() => setViewYear(viewYear - 10)} onNextBig={() => setViewYear(viewYear + 10)}
-          titles={[<span key="l" className="picker-heading-button">{decade}–{decade + 9}</span>, <span key="r" className="picker-heading-button">{decade + 10}–{decade + 19}</span>]} bigLabel={['前十年', '後十年']} />
+          titles={[<span key="l" className="picker-heading-button">{decade}–{decade + 9}</span>, <span key="r" className="picker-heading-button">{decade + 10}–{decade + 19}</span>]} bigLabel={bigDecadeLabel} />
         <div className="panes">
           {[decade, decade + 10].map((dec) => (
             <div key={dec} className="calendar">
@@ -472,9 +491,11 @@ export type DatePickerProps = {
 };
 
 export function DatePicker({
-  mode = 'date', value, onChange, label, ariaLabel, required = false, help, placeholder = '請選擇',
+  mode = 'date', value, onChange, label, ariaLabel, required = false, help, placeholder,
   disabled = false, fieldStyle = 'tonal-theme', showSeconds = true, fluid = true, className,
 }: DatePickerProps) {
+  const { t } = useTranslation();
+  const resolvedPlaceholder = placeholder ?? t('datePicker.placeholder');
   const [open, setOpen] = useState(false);
   const anchor = useRef<HTMLButtonElement>(null);
   const labelId = useId();
@@ -503,11 +524,11 @@ export function DatePicker({
         aria-label={label == null ? ariaLabel : undefined}
         onClick={() => setOpen((v) => !v)}
       >
-        <span className={cn('field-value min-w-0 truncate', !text && 'placeholder')}>{text || placeholder}</span>
+        <span className={cn('field-value min-w-0 truncate', !text && 'placeholder')}>{text || resolvedPlaceholder}</span>
         {mode === 'time' ? <PickerTimeIcon className="picker-suffix" /> : <PickerDateIcon className="picker-suffix" />}
       </button>
       {help != null ? <p className="picker-help text-body-xs">{help}</p> : null}
-      <AnchoredPopover open={open} anchorRef={anchor} onClose={() => setOpen(false)} role="dialog" ariaLabel={typeof label === 'string' ? label : ariaLabel ?? '選擇日期'} align="start" offset={12} autoFocus={false}>
+      <AnchoredPopover open={open} anchorRef={anchor} onClose={() => setOpen(false)} role="dialog" ariaLabel={typeof label === 'string' ? label : ariaLabel ?? t('datePicker.selectDate')} align="start" offset={12} autoFocus={false}>
         <DatePickerPanel
           mode={mode}
           value={value}

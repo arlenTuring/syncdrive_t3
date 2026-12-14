@@ -1,7 +1,11 @@
 import { useState, useEffect } from 'react';
 import type { ClockWidget } from '../types';
 import { clockStatusLabel, useOperatingClock } from '../utils/operatingClock';
+import { useTranslation } from 'react-i18next';
 import { FONT_FAMILY_PRIMARY } from '../../../styles/tokens';
+import { wallClock } from '../../../lib/systemTime';
+import { translateDashboardText } from '../utils/translateDashboardDisplay';
+import { useIsEditMode } from '../utils/widgetEditPreview';
 
 function formatDate(date: Date, fmt: string): string {
   const y = date.getFullYear();
@@ -19,12 +23,14 @@ function formatDate(date: Date, fmt: string): string {
  */
 export function ClockWidgetView({ widget }: { widget: ClockWidget }) {
   const clock = useOperatingClock();
-  const [now, setNow] = useState(() => new Date(clock.operatingNow()));
+  const isEditMode = useIsEditMode();
+  const { t, i18n } = useTranslation();
+  const [now, setNow] = useState(() => wallClock(clock.operatingNow()));
 
   useEffect(() => {
-    setNow(new Date(clock.operatingNow()));
+    setNow(wallClock(clock.operatingNow()));
     const step = clock.advancing ? 200 : 1000;
-    const timer = setInterval(() => setNow(new Date(clock.operatingNow())), step);
+    const timer = setInterval(() => setNow(wallClock(clock.operatingNow())), step);
     return () => clearInterval(timer);
   }, [clock]);
 
@@ -34,11 +40,15 @@ export function ClockWidgetView({ widget }: { widget: ClockWidget }) {
 
   let timeStr: string;
   if (widget.format === '12h') {
-    const period = h >= 12 ? 'PM' : 'AM';
     const h12 = h % 12 || 12;
-    timeStr = widget.showSeconds
-      ? `${String(h12).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')} ${period}`
-      : `${String(h12).padStart(2,'0')}:${String(m).padStart(2,'0')} ${period}`;
+    const clockText = widget.showSeconds
+      ? `${String(h12).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`
+      : `${String(h12).padStart(2,'0')}:${String(m).padStart(2,'0')}`;
+    const period = h >= 12 ? t('common.pm') : t('common.am');
+    // 中文介面寫「上午／下午」放在前面，英文才用 AM／PM（BUG-032）
+    timeStr = i18n.language.startsWith('en')
+      ? `${clockText} ${period}`
+      : `${period} ${clockText}`;
   } else {
     timeStr = widget.showSeconds
       ? `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`
@@ -47,6 +57,9 @@ export function ClockWidgetView({ widget }: { widget: ClockWidget }) {
 
   const dateStr = formatDate(now, widget.dateFormat);
   const status = clockStatusLabel(clock);
+  const statusText = status
+    ? (!isEditMode ? translateDashboardText(status.text, i18n.language) : status.text)
+    : '';
 
   return (
     <div style={{
@@ -76,7 +89,7 @@ export function ClockWidgetView({ widget }: { widget: ClockWidget }) {
         }}>
           {dateStr}
           {status ? (
-            <span style={{ marginLeft: '0.6em', color: '#FF8904' }} data-clock-status={status.tone}>{status.text}</span>
+            <span style={{ marginLeft: '0.6em', color: '#FF8904' }} data-clock-status={status.tone}>{statusText}</span>
           ) : null}
         </div>
       )}

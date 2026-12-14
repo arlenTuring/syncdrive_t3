@@ -1,5 +1,7 @@
 import { ChevronDown, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import '../../ensureAuthLogsI18n';
 import { cn } from '../cn';
 import type { FieldStyle } from '../variants';
 
@@ -35,10 +37,12 @@ export type DropdownProps<T extends string = string> = Common<T> & (
 );
 
 export function Dropdown<T extends string = string>(props: DropdownProps<T>) {
+  const { t } = useTranslation();
   const {
-    options, label, ariaLabel, required = false, help, placeholder = '請選擇', disabled = false,
+    options, label, ariaLabel, required = false, help, placeholder, disabled = false,
     fieldStyle = 'tonal-theme', textOnly = false, hierarchy = 'subordinate', className,
   } = props;
+  const resolvedPlaceholder = placeholder ?? t('datePicker.placeholder');
   const [open, setOpen] = useState(false);
   const [hover, setHover] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -154,14 +158,14 @@ export function Dropdown<T extends string = string>(props: DropdownProps<T>) {
               {selected.map((value) => (
                 <span key={value} className="t3-dropdown__chip">
                   <span className="t3-dropdown__chip-text">{labelOf(value)}</span>
-                  <button type="button" className="t3-dropdown__remove" aria-label="移除" disabled={disabled} onClick={() => remove(value)}>
+                  <button type="button" className="t3-dropdown__remove" aria-label={t('datePicker.ui.remove')} disabled={disabled} onClick={() => remove(value)}>
                     <X size={18} aria-hidden />
                   </button>
                 </span>
               ))}
             </span>
           ) : (
-            <span className="t3-dropdown__single">{hasValue ? labelOf(selected[0]!) : placeholder}</span>
+            <span className="t3-dropdown__single">{hasValue ? labelOf(selected[0]!) : resolvedPlaceholder}</span>
           )}
         </span>
         <ChevronDown className="t3-dropdown__arrow" size={20} aria-hidden style={{ transform: open && !textOnly ? 'rotate(180deg)' : undefined }} />

@@ -63,6 +63,7 @@ export const AUDIT_ACTIONS = {
   DISPATCH_ENABLE: op('切換即時派遣', 'DISPATCH'),
   ORDER_ACTION_UPDATE: op('回報站點動作結果', 'ORDER_ACTION'),
   SCHEDULED_ORDER_CREATE: op('建立排程訂單', 'SCHEDULED_ORDER'),
+  SCHEDULED_ORDER_CANCEL: op('取消排程訂單', 'SCHEDULED_ORDER'),
   DEGRADED_PLAN_CREATE: op('建立降級計畫', 'DEGRADED_PLAN'),
   DEGRADED_PLAN_UPDATE: op('修改降級計畫', 'DEGRADED_PLAN'),
   DEGRADED_PLAN_DELETE: op('刪除降級計畫', 'DEGRADED_PLAN'),
@@ -72,6 +73,7 @@ export const AUDIT_ACTIONS = {
   DEGRADED_CONTENT: op('修改降級內容', 'DEGRADED_EXECUTION'),
   DEGRADED_RESTORE: op('解除降級運轉', 'DEGRADED_EXECUTION'),
   EVENT_ACKNOWLEDGE: op('回報事件', 'EVENT'),
+  PARTNER_TOKEN_ISSUE: op('取得 API 金鑰', 'PARTNER_ACCOUNT'),
 
   // ── 系統：設定、地圖、載具模型、媒體、儀表板、資料管理 ──
   SYSTEM_SETTINGS_UPDATE: sys('修改系統基礎設定', 'SYSTEM_SETTINGS'),
@@ -87,6 +89,9 @@ export const AUDIT_ACTIONS = {
   VEHICLE_MODEL_ROLLBACK: sys('還原載具模型遷移', 'VEHICLE_MODEL'),
   MAP_VEHICLE_SETTINGS_SAVE: sys('儲存地圖載具設定', 'MAP'),
   MAP_VEHICLE_SETTINGS_DELETE: sys('刪除地圖載具設定', 'MAP'),
+  VIRTUAL_FENCE_CREATE: sys('新增虛擬圍籬', 'VIRTUAL_FENCE'),
+  VIRTUAL_FENCE_UPDATE: sys('修改虛擬圍籬', 'VIRTUAL_FENCE'),
+  VIRTUAL_FENCE_DELETE: sys('刪除虛擬圍籬', 'VIRTUAL_FENCE'),
   MEDIA_CREATE: sys('新增媒體', 'MEDIA'),
   MEDIA_UPDATE: sys('修改媒體', 'MEDIA'),
   MEDIA_DELETE: sys('刪除媒體', 'MEDIA'),
@@ -97,7 +102,10 @@ export const AUDIT_ACTIONS = {
   MEDIA_SCHEDULE_CREATE: sys('建立媒體排程', 'MEDIA_SCHEDULE'),
   MEDIA_SCHEDULE_UPDATE: sys('修改媒體排程', 'MEDIA_SCHEDULE'),
   MEDIA_SCHEDULE_DELETE: sys('刪除媒體排程', 'MEDIA_SCHEDULE'),
+  DASHBOARD_CREATE: sys('新增儀表板版面', 'DASHBOARD'),
   DASHBOARD_UPDATE: sys('修改儀表板', 'DASHBOARD'),
+  DASHBOARD_DELETE: sys('刪除儀表板版面', 'DASHBOARD'),
+  DASHBOARD_PAGES_UPDATE: sys('修改模組與儀表板對應', 'DASHBOARD'),
   DATASOURCE_SAVE: sys('儲存資料來源', 'DATASOURCE'),
   DATASOURCE_DELETE: sys('刪除資料來源', 'DATASOURCE'),
   DATASOURCE_SEED: sys('重建示範資料', 'DATASOURCE'),
@@ -174,6 +182,7 @@ export const TARGET_TYPE_LABEL: Record<string, string> = {
   VIDEO_SOURCE: '影像來源',
   VIDEO_SETTINGS: '影像設定',
   VIDEO_RECORDING: '錄影',
+  PARTNER_ACCOUNT: '協力廠商帳號',
 };
 
 /** 稽核內容不得保存的欄位（比對小寫、去掉 _ 與 -） */

@@ -1,6 +1,13 @@
+import i18n from '../../../i18n';
 import { getDataSourceById } from '../../dashboard/store/useDataSourceStore';
 import { resolveBrowserApiBaseUrl } from '../../../lib/browserApiBase';
-import type { ExecutionStatusKey, ShiftRecordListItem, ShiftTab } from '../types';
+import {
+  executionLabelKey,
+  translateRouteLabel,
+  type ExecutionStatusKey,
+  type ShiftRecordListItem,
+  type ShiftTab,
+} from '../types';
 
 export function resolveShiftRecordsBackendUrl(): string {
   return resolveBrowserApiBaseUrl(getDataSourceById('default-internal')?.backendUrl);
@@ -95,11 +102,11 @@ export async function fetchShiftRecordList(
   try {
     const res = await fetch(`${backendUrl}/syncdrive-api/order/list?${qs}`, { signal: controller.signal });
     if (!res.ok) {
-      throw new Error(`載入班次列表失敗（${res.status}）`);
+      throw new Error(i18n.t('shiftRecordsExt.api.listFailed', { status: res.status }));
     }
     return await (res.json() as Promise<ShiftRecordListResponse>);
   } catch (error) {
-    if (timedOut) throw new Error(`載入班次列表逾時（${LIST_TIMEOUT_MS / 1000} 秒）`);
+    if (timedOut) throw new Error(i18n.t('shiftRecordsExt.api.listTimeout', { seconds: LIST_TIMEOUT_MS / 1000 }));
     throw error;
   } finally {
     clearTimeout(timeoutId);
@@ -115,7 +122,7 @@ export async function fetchShiftRecordDetail(
     `${backendUrl}/syncdrive-api/order/detail?id=${encodeURIComponent(orderId)}`,
   );
   if (!res.ok) {
-    throw new Error(`載入班次詳情失敗（${res.status}）`);
+    throw new Error(i18n.t('shiftRecordsExt.api.detailFailed', { status: res.status }));
   }
   return res.json() as Promise<ShiftRecordDetail>;
 }
@@ -125,19 +132,20 @@ export function exportShiftRecordsCsv(
   filename = 'shift-records.csv',
   timeZone = 'Asia/Taipei',
 ): void {
+  const t = i18n.t.bind(i18n);
   const headers = [
-    '班次代號',
-    '執行狀態',
-    '執行路線',
-    '執行載具',
-    `發車時間（${timeZone}）`,
-    `結束時間（${timeZone}）`,
-    '訂單編號',
+    t('shiftRecords.columns.tripCode'),
+    t('shiftRecords.columns.executionStatus'),
+    t('shiftRecords.columns.route'),
+    t('shiftRecords.columns.vehicle'),
+    t('shiftRecordsExt.api.csvDepartTime', { timeZone }),
+    t('shiftRecordsExt.api.csvEndTime', { timeZone }),
+    t('shiftRecords.detail.orderId'),
   ];
   const rows = items.map((row) => [
     row.trip_code,
-    row.execution_status_label,
-    row.route_label,
+    t(`shiftRecords.executionStatus.${executionLabelKey(row)}`),
+    translateRouteLabel(row.route_label, t, i18n.language),
     row.vehicle_code,
     row.depart_time ?? '',
     row.end_time ?? '',

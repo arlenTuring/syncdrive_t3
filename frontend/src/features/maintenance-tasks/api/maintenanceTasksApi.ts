@@ -1,3 +1,4 @@
+import i18n from '../../../i18n';
 import { getDataSourceById } from '../../dashboard/store/useDataSourceStore';
 import { resolveBrowserApiBaseUrl } from '../../../lib/browserApiBase';
 import type { MaintenanceTaskListItem, UsageStatusKey } from '../types';
@@ -27,6 +28,8 @@ export type MaintenanceTaskDetail = {
   body: Record<string, unknown>;
   created_at: string;
   updated_at: string;
+  /** 版本比對用；儲存時帶回 expected_revision（BUG-075） */
+  revision?: string;
 };
 
 function buildQuery(params: Record<string, string | number | undefined>): string {
@@ -40,10 +43,10 @@ function buildQuery(params: Record<string, string | number | undefined>): string
 
 async function readApiError(res: Response, fallback: string): Promise<string> {
   const text = await res.text().catch(() => '');
-  if (!text) return `${fallback}（${res.status}）`;
+  if (!text) return `${fallback} (${res.status})`;
   try {
     const json = JSON.parse(text) as { message?: string | string[] };
-    if (Array.isArray(json.message)) return json.message.join('、');
+    if (Array.isArray(json.message)) return json.message.join(i18n.t('common.listSeparator'));
     if (typeof json.message === 'string') return json.message;
   } catch {
     // not json
@@ -63,7 +66,7 @@ export async function fetchMaintenanceTaskList(
   });
   const res = await fetch(`${backendUrl}/syncdrive-api/maintenance-task/list?${qs}`);
   if (!res.ok) {
-    throw new Error(`載入整備任務列表失敗（${res.status}）`);
+    throw new Error(i18n.t('wizardsExt.maintenanceTasks.loadListFailed', { status: res.status }));
   }
   return res.json() as Promise<MaintenanceTaskListResponse>;
 }
@@ -76,7 +79,7 @@ export async function fetchMaintenanceTaskDetail(
     `${backendUrl}/syncdrive-api/maintenance-task/detail/${encodeURIComponent(taskId)}`,
   );
   if (!res.ok) {
-    throw new Error(`載入整備任務詳情失敗（${res.status}）`);
+    throw new Error(i18n.t('wizardsExt.maintenanceTasks.loadDetailFailed', { status: res.status }));
   }
   return res.json() as Promise<MaintenanceTaskDetail>;
 }
@@ -91,14 +94,14 @@ export async function createMaintenanceTaskDraft(
     body: JSON.stringify(payload),
   });
   if (!res.ok) {
-    throw new Error(await readApiError(res, '儲存整備任務草稿失敗'));
+    throw new Error(await readApiError(res, i18n.t('wizardsExt.maintenanceTasks.saveDraftFailed')));
   }
   return res.json() as Promise<MaintenanceTaskListItem>;
 }
 
 export async function updateMaintenanceTaskDraft(
   taskId: string,
-  payload: { name: string; body: Record<string, unknown> },
+  payload: { name: string; body: Record<string, unknown>; expected_revision?: string },
   backendUrl = resolveMaintenanceTasksBackendUrl(),
 ): Promise<MaintenanceTaskListItem> {
   const res = await fetch(
@@ -110,7 +113,7 @@ export async function updateMaintenanceTaskDraft(
     },
   );
   if (!res.ok) {
-    throw new Error(await readApiError(res, '更新整備任務草稿失敗'));
+    throw new Error(await readApiError(res, i18n.t('wizardsExt.maintenanceTasks.updateDraftFailed')));
   }
   return res.json() as Promise<MaintenanceTaskListItem>;
 }
@@ -124,7 +127,7 @@ export async function deleteMaintenanceTask(
     { method: 'DELETE' },
   );
   if (!res.ok) {
-    throw new Error(await readApiError(res, '刪除整備任務失敗'));
+    throw new Error(await readApiError(res, i18n.t('wizardsExt.maintenanceTasks.deleteFailed')));
   }
 }
 
@@ -136,7 +139,7 @@ export async function checkMaintenanceTaskNameUnique(
   const qs = buildQuery({ name, exclude_id: excludeTaskId });
   const res = await fetch(`${backendUrl}/syncdrive-api/maintenance-task/check-name?${qs}`);
   if (!res.ok) {
-    throw new Error(`檢查名稱唯一性失敗（${res.status}）`);
+    throw new Error(i18n.t('wizardsExt.maintenanceTasks.checkNameFailed', { status: res.status }));
   }
   const payload = (await res.json()) as { unique?: boolean };
   return Boolean(payload.unique);

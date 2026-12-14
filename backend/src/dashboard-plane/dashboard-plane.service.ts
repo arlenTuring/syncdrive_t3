@@ -71,6 +71,56 @@ export type ModuleDashboardPagePayload = {
   sortOrder?: number | null;
 };
 
+const PLANE_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
+const PLANE_NAME_MAX = 100;
+const PLANE_SIZE_MIN = 100;
+const PLANE_SIZE_MAX = 20_000;
+const PLANE_ELEMENTS_MAX_BYTES = 5 * 1024 * 1024;
+
+/**
+ * 版面內容檢查（BUG-043）。原本名稱 500 字、寬 -100、高 0、元件填文字、顯示模式亂填都照存，
+ * 清單出現「-100 x 0」。有送的欄位不合理就整份不存，回 400 並列出原因。
+ */
+export function dashboardPlaneErrors(item: Partial<DashboardPlanePayload> | null | undefined, label = '版面'): string[] {
+  if (!item || typeof item !== 'object' || Array.isArray(item)) return [`${label}格式不正確`];
+  const errors: string[] = [];
+  const id = typeof item.planeId === 'string' ? item.planeId.trim() : '';
+  if (!PLANE_ID.test(id)) errors.push(`${label}的 ID 只能用英數、點、底線、冒號、連字號，最多 128 字`);
+  if (typeof item.name !== 'string' || !item.name.trim()) errors.push(`${label}名稱不可空白`);
+  else if (item.name.trim().length > PLANE_NAME_MAX) errors.push(`${label}名稱最多 ${PLANE_NAME_MAX} 字`);
+  for (const [key, text] of [['width', '寬'], ['height', '高']] as const) {
+    const value = item[key];
+    if (value === undefined) continue;
+    if (typeof value !== 'number' || !Number.isFinite(value) || value < PLANE_SIZE_MIN || value > PLANE_SIZE_MAX) {
+      errors.push(`${label}${text}度要是 ${PLANE_SIZE_MIN}～${PLANE_SIZE_MAX} 的數字`);
+    }
+  }
+  if (item.viewportMode != null && !Object.values(DashboardViewportMode).includes(item.viewportMode as DashboardViewportMode)) {
+    errors.push(`${label}顯示模式只能是 ${Object.values(DashboardViewportMode).join('、')}`);
+  }
+  if (item.elements !== undefined) {
+    if (!Array.isArray(item.elements)) errors.push(`${label}元件要是清單`);
+    else if (Buffer.byteLength(JSON.stringify(item.elements)) > PLANE_ELEMENTS_MAX_BYTES) errors.push(`${label}元件資料超過 5 MB`);
+  }
+  if (item.isTemplate != null && typeof item.isTemplate !== 'boolean') errors.push(`${label}的樣板設定要是是或否`);
+  return errors;
+}
+
+function assertPlane(item: Partial<DashboardPlanePayload> | null | undefined, label?: string): void {
+  const errors = dashboardPlaneErrors(item, label);
+  if (errors.length > 0) throw new BadRequestException(errors);
+}
+
+/** 鍵排序後的 JSON；jsonb 會重排鍵，比對內容不能被鍵順序騙 */
+function stableJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(stableJson).join(',')}]`;
+  if (value && typeof value === 'object') {
+    return `{${Object.keys(value as Record<string, unknown>).sort()
+      .map((key) => `${JSON.stringify(key)}:${stableJson((value as Record<string, unknown>)[key])}`).join(',')}}`;
+  }
+  return JSON.stringify(value ?? null);
+}
+
 function toViewportMode(value?: string | null): DashboardViewportMode {
   return value === DashboardViewportMode.FIT_WIDTH
     ? DashboardViewportMode.FIT_WIDTH
@@ -104,8 +154,8 @@ export class DashboardPlaneService {
 
   /** 單份 upsert；資料升級或樣板匯入不得為了改一份版面刪掉其他版面。 */
   async savePlane(item: DashboardPlanePayload & { expectedVersion?: number | null }): Promise<DashboardPlane> {
-    const key = item.planeId?.trim();
-    if (!key) throw new NotFoundException('缺少圖台版面 ID');
+    assertPlane(item);
+    const key = item.planeId.trim();
     const now = Date.now();
     const prior = await this.planes.findOne({ where: { planeId: key } });
     // 樂觀鎖：送出時依據的版本跟資料庫不同，代表讀取之後有人存過，不覆蓋
@@ -115,9 +165,9 @@ export class DashboardPlaneService {
       );
     }
     const row = prior ?? this.planes.create({ planeId: key, createdAt: now });
-    row.name = item.name ?? key;
-    row.width = item.width ?? 1920;
-    row.height = item.height ?? 1080;
+    row.name = item.name.trim();
+    row.width = Math.round(item.width ?? 1920);
+    row.height = Math.round(item.height ?? 1080);
     row.viewportMode = toViewportMode(item.viewportMode);
     row.elements = item.elements ?? [];
     if (item.dataSettings !== undefined) row.dataSettings = normalizeDataSettings(item.dataSettings);
@@ -138,27 +188,68 @@ export class DashboardPlaneService {
    * 數量是個位數到數十，整批寫入成本可以忽略。
    */
   async replacePlanes(
-    items: DashboardPlanePayload[],
+    items: (DashboardPlanePayload & { expectedVersion?: number | null })[],
     updatedBy?: string,
+    knownIds?: string[] | null,
   ): Promise<DashboardPlane[]> {
+    if (!Array.isArray(items)) throw new BadRequestException('版面清單格式不正確');
+    // 整批覆寫送空清單等於全部刪除；儀表板至少要留一個版面（BUG-043）
+    if (items.length === 0) throw new BadRequestException('至少要保留一個版面；要刪除版面請在編輯器裡逐一刪除');
+    const errors = items.flatMap((item, index) => dashboardPlaneErrors(item, `第 ${index + 1} 個版面`));
+    const ids = items.map((item) => String(item?.planeId ?? '').trim());
+    if (new Set(ids).size !== ids.length) errors.push('版面 ID 不可重複');
+    if (errors.length > 0) throw new BadRequestException(errors);
     const now = Date.now();
-    const keys = items
-      .map((item) => item.planeId?.trim())
-      .filter((key): key is string => Boolean(key));
+    const keys = ids;
     const existing = keys.length
       ? await this.planes.find({ where: { planeId: In(keys) } })
       : [];
     const byKey = new Map(existing.map((row) => [row.planeId, row]));
+
+    /**
+     * 同時編輯保護（BUG-075、BUG-050）。新版前端會帶 knownIds（上次從伺服器讀到的版面）
+     * 與每份的 expectedVersion：
+     * - 版本不同＝讀取之後有人存過，整批不存；
+     * - 伺服器已有、但前端沒讀過的版面＝別人剛新增的，不拿這份蓋掉；
+     * - 只刪除前端讀過、這次沒送的版面，別人剛新增的不會被刪。
+     * 沒帶 knownIds 的舊呼叫端維持原本整批覆寫語意。
+     */
+    const known = Array.isArray(knownIds) ? new Set(knownIds.map((id) => String(id).trim())) : null;
+    if (known) {
+      for (const item of items) {
+        const key = item.planeId.trim();
+        const prior = byKey.get(key);
+        if (!prior) continue;
+        const stale = !known.has(key)
+          || (item.expectedVersion != null && prior.version !== item.expectedVersion);
+        if (stale) {
+          throw new ConflictException(`版面「${prior.name}」已被其他人修改，請重新整理後再改（你這次的修改沒有存）`);
+        }
+      }
+    }
 
     const saved: DashboardPlane[] = [];
     for (const item of items) {
       const key = item.planeId?.trim();
       if (!key) continue;
       const prior = byKey.get(key);
+      // 內容沒變就不升版本：整批存時沒動到的版面，不會讓另一個正在改它的人被擋
+      const nextDataSettings = item.dataSettings !== undefined ? normalizeDataSettings(item.dataSettings) : prior?.dataSettings;
+      if (prior
+        && prior.name === item.name.trim()
+        && prior.width === Math.round(item.width ?? 1920)
+        && prior.height === Math.round(item.height ?? 1080)
+        && prior.viewportMode === toViewportMode(item.viewportMode)
+        && prior.isTemplate === (item.isTemplate ?? false)
+        && stableJson(prior.elements) === stableJson(item.elements ?? [])
+        && stableJson(prior.dataSettings ?? null) === stableJson(nextDataSettings ?? null)) {
+        saved.push(prior);
+        continue;
+      }
       const row = prior ?? this.planes.create({ planeId: key, createdAt: now });
-      row.name = item.name ?? key;
-      row.width = item.width ?? 1920;
-      row.height = item.height ?? 1080;
+      row.name = item.name.trim();
+      row.width = Math.round(item.width ?? 1920);
+      row.height = Math.round(item.height ?? 1080);
       row.viewportMode = toViewportMode(item.viewportMode);
       row.elements = item.elements ?? [];
       if (item.dataSettings !== undefined) row.dataSettings = normalizeDataSettings(item.dataSettings);
@@ -173,7 +264,7 @@ export class DashboardPlaneService {
     // 這一批沒提到的，代表在編輯器裡被刪掉了
     const keep = saved.map((row) => row.planeId);
     const all = await this.planes.find();
-    const removable = all.filter((row) => !keep.includes(row.planeId));
+    const removable = all.filter((row) => !keep.includes(row.planeId) && (!known || known.has(row.planeId)));
     if (removable.length > 0) await this.planes.remove(removable);
 
     this.notifyPlanesChanged('dashboard_planes_replaced');

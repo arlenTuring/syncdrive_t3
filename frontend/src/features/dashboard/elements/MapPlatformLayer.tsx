@@ -4,6 +4,7 @@
 import { subscribeDatasourceInvalidation } from '../utils/datasourceInvalidationBus';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Map as MapIcon } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import type { MapAreaObject, MapPixelSize } from '../../map-editor/types/area';
 import type { MapPlannedRoute } from '../../map-editor/types/mapFile';
 import { DEFAULT_MAP_PIXEL_SIZE } from '../../map-editor/types/area';
@@ -45,12 +46,13 @@ export function MapPlatformLayer({
   /** 車頂軌道進度指標設定（圖台元件上存的那一份） */
   vehicleRoofIndicator?: import('../../map-editor/vehicles/vehicleRoofIndicator').VehicleRoofIndicatorConfig | null;
 }) {
+  const { t } = useTranslation();
   const viewportRef = useRef<HTMLDivElement>(null);
   const [areas, setAreas] = useState<MapAreaObject[]>([]);
   const [routes, setRoutes] = useState<MapPlannedRoute[]>([]);
   const [pixelSize, setPixelSize] = useState<MapPixelSize>(DEFAULT_MAP_PIXEL_SIZE);
   const [pixelOrigin, setPixelOrigin] = useState({ x: 0, y: 0 });
-  const [error, setError] = useState<string | null>(null);
+  const [errorKind, setErrorKind] = useState<'not_found' | 'missing_ref' | 'load_failed' | null>(null);
   const [loading, setLoading] = useState(false);
   const { liveById, areaVehicles: mqttVehicles } = useMapMqttLive(areas);
   const { paused, transportPaused, running, speedMultiplier } = useDemoSimulationPlayback();
@@ -110,7 +112,7 @@ export function MapPlatformLayer({
     if (!mapId) {
       setAreas([]);
       setRoutes([]);
-      setError(null);
+      setErrorKind(null);
       return;
     }
 
@@ -123,25 +125,23 @@ export function MapPlatformLayer({
         if (cancelled) return;
         if (!parsed) {
           setAreas([]);
-          setError(`找不到地圖：${mapId}`);
+          setErrorKind('not_found');
           return;
         }
         const trackSegments = buildTrackNetwork(parsed.areas).segments.length;
         if (trackSegments === 0) {
           setAreas([]);
-          setError(
-            '地圖缺少軌道場域範圍（refField），MQTT 車輛無法定位。請到「系統基礎模組 → 進階管理模式 → 儀表介面管理」檢查圖台資料。',
-          );
+          setErrorKind('missing_ref');
           return;
         }
         setAreas(parsed.areas);
         setRoutes(parsed.routes ?? []);
         setPixelSize(parsed.pixelSize);
         setPixelOrigin(parsed.pixelOrigin);
-        setError(null);
+        setErrorKind(null);
       })
       .catch(() => {
-        if (!cancelled) setError('無法載入地圖');
+        if (!cancelled) setErrorKind('load_failed');
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -156,24 +156,35 @@ export function MapPlatformLayer({
     return (
       <div className="flex h-full items-center justify-center text-text-quaternary">
         <MapIcon className="mr-2 size-5 animate-pulse" />
-        載入地圖…
+        {t('dashboardExt.widgetChrome.loadingMap', { defaultValue: '載入地圖…' })}
       </div>
     );
   }
 
-  if (error) {
+  if (errorKind) {
+    const errorMessage =
+      errorKind === 'not_found'
+        ? t('dashboardExt.widgetChrome.mapNotFound', { id: mapId, defaultValue: `找不到地圖：${mapId}` })
+        : errorKind === 'missing_ref'
+          ? t('dashboardExt.widgetChrome.mapMissingRefField', {
+              defaultValue: '地圖缺少軌道場域範圍（refField），MQTT 車輛無法定位。請到「系統基礎模組 → 進階管理模式 → 儀表介面管理」檢查圖台資料。',
+            })
+          : t('dashboardExt.widgetChrome.mapLoadFailed', { defaultValue: '無法載入地圖' });
     return (
       <div className="flex h-full min-h-[120px] items-center justify-center bg-surface-sub-background px-4 text-center text-body-s text-status-error-emphasis">
-        {error}
+        {errorMessage}
       </div>
     );
   }
 
   if (areas.length === 0) {
+    const idLabel = mapId || t('dashboardExt.dataBinding.notSet', { defaultValue: '未設定' });
     return (
       <div className="flex h-full min-h-[120px] flex-col items-center justify-center gap-2 bg-surface-sub-background px-4 text-center text-text-quaternary">
         <MapIcon className="size-6 opacity-40" aria-hidden />
-        <p className="text-body-xs">圖台尚無 Area 資料（mapId: {mapId || '未設定'}）</p>
+        <p className="text-body-xs">
+          {t('dashboardExt.widgetChrome.mapNoAreas', { id: idLabel, defaultValue: `圖台尚無 Area 資料（mapId: ${idLabel}）` })}
+        </p>
       </div>
     );
   }

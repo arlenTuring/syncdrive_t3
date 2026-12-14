@@ -97,7 +97,7 @@ export class OperationShiftController {
     description: 'HH:MM:SS 或秒，預設 24:00:00',
   })
   @ApiOkResponse({ type: TimetableTripsResponseDto })
-  @ApiNotFoundResponse({ description: '庫內沒有任何含排班結果的班表' })
+  @ApiNotFoundResponse({ description: '庫內沒有任何含排班結果的班表：回 {"error":"NO_TIMETABLE","detail":"…"}' })
   async getTimetableTrips(
     @Query('from') from?: string,
     @Query('to') to?: string,
@@ -127,7 +127,7 @@ export class OperationShiftController {
   })
   @ApiQuery({ name: 'station_id', required: false, description: '只取單一站' })
   @ApiOkResponse({ type: StationEtasResponseDto })
-  @ApiNotFoundResponse({ description: '庫內沒有任何含排班結果的班表' })
+  @ApiNotFoundResponse({ description: '庫內沒有任何含排班結果的班表：回 {"error":"NO_TIMETABLE","detail":"…"}' })
   async getStationEtas(
     @Query('from') from?: string,
     @Query('to') to?: string,
@@ -235,11 +235,12 @@ export class OperationShiftController {
   @ApiOperation({ summary: '更新班表草稿' })
   async updateDraft(
     @Param('id') id: string,
-    @Body() body: { name?: string; body?: Record<string, unknown> },
+    @Body() body: { name?: string; body?: Record<string, unknown>; expected_revision?: unknown },
   ) {
     return this.operationShiftService.updateDraft(id, {
       name: body?.name ?? '',
       body: body?.body ?? {},
+      expectedRevision: body?.expected_revision,
     });
   }
 

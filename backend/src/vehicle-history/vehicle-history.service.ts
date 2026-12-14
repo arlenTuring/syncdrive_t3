@@ -81,7 +81,7 @@ export type CoverageGap = {
   to_real: number;
   from_operating: number | null;
   to_operating: number | null;
-  reason: 'not_recorded' | 'write_failed' | 'backpressure' | 'backend_restart' | 'retention_cleanup';
+  reason: 'not_recorded' | 'write_failed' | 'backpressure' | 'backend_restart' | 'retention_cleanup' | 'mqtt_disconnected';
   count?: number;
   detail?: string | null;
 };
@@ -151,7 +151,11 @@ export class VehicleHistoryService {
     if (orderId.length > 120) throw new BadRequestException('班次唯一碼格式不正確');
 
     const instances = await this.orderInstances(orderId);
-    const candidates = createdAt ? instances.filter((item) => item.created_at === createdAt) : instances;
+    // ＠後面的時刻可以是訂單建立時刻，也可以是計畫開始時刻（使用者手上通常只有計畫時間，BUG-071）
+    const byCreated = createdAt ? instances.filter((item) => item.created_at === createdAt) : instances;
+    const candidates = createdAt && byCreated.length === 0
+      ? instances.filter((item) => item.planned_start === createdAt)
+      : byCreated;
     if (candidates.length === 0)
       return { mode: 'shift' as const, code, state: 'not_found' as const, state_label: '查無此班次', candidates: [] };
     if (candidates.length > 1)
@@ -277,11 +281,12 @@ export class VehicleHistoryService {
         return { from_real: Math.max(from, Number(segment.started_real)), to_real: Math.min(to, end) };
       }).filter((range) => range.to_real >= range.from_real);
     // 舊資料可能尚未有 segment metadata；資料表中實際存在的首末幀仍是可靠的錄製證據。
+    // 只用在第一個錄製區段之前：區段之間的空檔是後端停機，不能被首末幀的範圍蓋掉（BUG-078）。
     if (recordedEvidence?.first_real != null && recordedEvidence.last_real != null) {
-      segmentRanges.push({
-        from_real: Math.max(from, recordedEvidence.first_real),
-        to_real: Math.min(to, recordedEvidence.last_real),
-      });
+      const firstSegment = segments.length ? Math.min(...segments.map((segment) => Number(segment.started_real))) : Infinity;
+      const evidenceTo = Math.min(to, recordedEvidence.last_real, firstSegment);
+      const evidenceFrom = Math.max(from, recordedEvidence.first_real);
+      if (evidenceTo > evidenceFrom) segmentRanges.push({ from_real: evidenceFrom, to_real: evidenceTo });
     }
     const recorded = mergeRanges(segmentRanges);
     const gaps: CoverageGap[] = [];
@@ -602,7 +607,7 @@ export class VehicleHistoryService {
   /** 這個訂單號出現過的每一次執行（目前的訂單主檔＋歷史中的訂單紀錄，依建立時刻區分） */
   private async orderInstances(orderId: string) {
     const current = await this.dataSource.query<Array<Record<string, string | null>>>(
-      `SELECT order_id, trip_code, vehicle_code, status::text AS status, created_at, completed_at, payload
+      `SELECT order_id, trip_code, vehicle_code, status::text AS status, created_at, completed_at, planned_start, payload
          FROM operation_orders WHERE order_id = $1`,
       [orderId],
     );
@@ -620,6 +625,7 @@ export class VehicleHistoryService {
       vehicle_code: string | null;
       status: string;
       completed_at: string | null;
+      planned_start: string | null;
       operating_day: string | null;
       plan_run_id: string | null;
       payload: Record<string, unknown>;
@@ -637,6 +643,7 @@ export class VehicleHistoryService {
         vehicle_code: (payload.vehicle_code as string) ?? null,
         status: String(payload.status ?? ''),
         completed_at: payload.completed_at == null ? null : String(payload.completed_at),
+        planned_start: payload.planned_start == null ? null : String(payload.planned_start),
         operating_day: (payload.operating_day as string) ?? null,
         plan_run_id: (payload.plan_run_id as string) ?? null,
         payload,
@@ -654,6 +661,7 @@ export class VehicleHistoryService {
         vehicle_code: row.vehicle_code,
         status: String(row.status),
         completed_at: row.completed_at,
+        planned_start: row.planned_start == null ? null : String(row.planned_start),
         operating_day: (payload.operating_day as string) ?? null,
         plan_run_id: (payload.plan_run_id as string) ?? null,
         payload,

@@ -1,10 +1,11 @@
 import { Copy, HardDrive, LayoutGrid, Maximize, Minimize2, MoreHorizontal, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { AnchoredPopover } from '../../lib/AnchoredPopover';
 import { useAuth } from '../access-control/AuthContext';
 import { subscribeDatasourceInvalidation } from '../dashboard/utils/datasourceInvalidationBus';
 import { Dialog, ErrorLine, GhostButton, PrimaryButton, Toast } from '../media-groups/dialogs';
-import { videoApi, type Bootstrap, type Tab, type Tile } from './api';
+import { translateVideoBackendText, videoApi, type Bootstrap, type Tab, type Tile } from './api';
 import { openVideoResources } from './history-link';
 import { CANVAS } from './layout';
 import { LayoutEditorDialog } from './LayoutEditorDialog';
@@ -44,7 +45,9 @@ function writePref(pref: { tabId?: string; audio?: string }) {
  *   與 fullscreenchange 為準。進出只改容器樣式，不重建播放器、不寫回版面。不支援原生 API 時用同一容器「網頁滿版」。
  */
 export function VideoMonitorPage() {
+  const { t } = useTranslation();
   const auth = useAuth();
+  const displayTabName = (name: string) => (name === '監控總覽' ? t('video.monitor.defaultTabName') : name);
   const [data, setData] = useState<Bootstrap | null>(null);
   const [error, setError] = useState('');
   const [tabId, setTabId] = useState<string | undefined>(() => readPref().tabId);
@@ -97,7 +100,7 @@ export function VideoMonitorPage() {
       setFull((prev) => (native ? 'native' : prev === 'native' ? null : prev));
       if (!native) setZoomTile(null);
     };
-    const onError = () => notify('無法進入全螢幕：瀏覽器拒絕了要求', 'error');
+    const onError = () => notify(t('video.monitor.fullscreenDenied'), 'error');
     document.addEventListener('fullscreenchange', onChange);
     document.addEventListener('fullscreenerror', onError);
     return () => {
@@ -105,7 +108,7 @@ export function VideoMonitorPage() {
       document.removeEventListener('fullscreenerror', onError);
       if (ours()) void document.exitFullscreen().catch(() => undefined);
     };
-  }, [notify]);
+  }, [notify, t]);
   // 網頁滿版沒有瀏覽器的 Esc 處理：自己聽 Esc（原生全螢幕不攔截 Esc）
   useEffect(() => {
     if (full !== 'web') return undefined;
@@ -151,7 +154,7 @@ export function VideoMonitorPage() {
 
   const bind = (tile: Tile, sourceId: string | null) => {
     if (!current || !requireConfigure()) return;
-    void mutate(() => videoApi.bindTile(current.id, tile.id, { expectedVersion: tile.version, sourceId }), sourceId ? undefined : '已清除這個視窗的來源');
+    void mutate(() => videoApi.bindTile(current.id, tile.id, { expectedVersion: tile.version, sourceId }), sourceId ? undefined : t('video.monitor.clearedTileSource'));
   };
 
   const onDrop = (event: DragEvent, targetId: string) => {
@@ -159,7 +162,7 @@ export function VideoMonitorPage() {
     const from = dragging.current;
     dragging.current = null;
     if (!from || from === targetId || !requireConfigure()) return;
-    const ids = tabs.map((t) => t.id).filter((id) => id !== from);
+    const ids = tabs.map((tab) => tab.id).filter((id) => id !== from);
     ids.splice(ids.indexOf(targetId), 0, from);
     void mutate(() => videoApi.reorderTabs(ids));
   };
@@ -171,7 +174,7 @@ export function VideoMonitorPage() {
     const root = document.querySelector<HTMLElement>(`[${ROOT_ATTR}="true"]`);
     if (!root) return;
     if (document.fullscreenEnabled && typeof root.requestFullscreen === 'function') {
-      root.requestFullscreen().catch((reason: Error) => notify(`無法進入全螢幕：${reason?.message || '瀏覽器拒絕了要求'}`, 'error'));
+      root.requestFullscreen().catch((reason: Error) => notify(t('video.monitor.fullscreenFailedWithReason', { reason: reason?.message || t('video.monitor.browserDeniedRequest') }), 'error'));
     } else {
       setFull('web');
     }
@@ -192,9 +195,10 @@ export function VideoMonitorPage() {
   return (
     <div className="flex h-full min-h-0 flex-col gap-3 p-4 text-text-primary">
       <div className="flex items-center gap-3">
-        <div className="flex min-w-0 flex-1 items-end gap-2 overflow-x-auto" role="tablist" aria-label="監控分頁">
+        <div className="flex min-w-0 flex-1 items-end gap-2 overflow-x-auto" role="tablist" aria-label={t('video.monitor.tabsAria')}>
           {tabs.map((tab) => {
             const active = tab.id === current?.id;
+            const shownName = displayTabName(tab.name);
             return (
               <div
                 key={tab.id}
@@ -207,13 +211,13 @@ export function VideoMonitorPage() {
                 {renaming === tab.id ? (
                   <input
                     autoFocus
-                    defaultValue={tab.name}
+                    defaultValue={shownName}
                     maxLength={60}
-                    aria-label="分頁名稱"
+                    aria-label={t('video.monitor.tabNameAria')}
                     onBlur={(e) => {
                       setRenaming(null);
                       const name = e.target.value.trim();
-                      if (name && name !== tab.name) void mutate(() => videoApi.updateTab(tab.id, { name, expectedVersion: tab.version }));
+                      if (name && name !== tab.name && name !== shownName) void mutate(() => videoApi.updateTab(tab.id, { name, expectedVersion: tab.version }));
                     }}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
@@ -222,46 +226,46 @@ export function VideoMonitorPage() {
                     className={cn(fieldClass({ size: 'sm', fullWidth: false }), 'w-36')}
                   />
                 ) : (
-                  <button type="button" role="tab" aria-selected={active} title={`${tab.tileCount} 個視窗`} onClick={() => setTabId(tab.id)} onDoubleClick={() => requireConfigure() && setRenaming(tab.id)} className={active ? 'text-body-m-bold' : 'text-body-m'}>
-                    {tab.name}
+                  <button type="button" role="tab" aria-selected={active} title={t('video.monitor.tileCountTitle', { count: tab.tileCount })} onClick={() => setTabId(tab.id)} onDoubleClick={() => requireConfigure() && setRenaming(tab.id)} className={active ? 'text-body-m-bold' : 'text-body-m'}>
+                    {shownName}
                   </button>
                 )}
                 <TabMenu
-                  name={tab.name}
+                  name={shownName}
                   open={menu === tab.id}
                   onToggle={(open) => setMenu(open ? tab.id : null)}
                   items={[
-                    { label: '重新命名', icon: <Pencil />, run: () => requireConfigure() && setRenaming(tab.id) },
-                    { label: '複製', icon: <Copy />, run: () => requireConfigure() && void mutate(async () => setTabId((await videoApi.duplicateTab(tab.id)).id), '已複製分頁（引用相同來源，不複製來源或錄影）') },
-                    { label: '刪除', icon: <Trash2 />, run: () => requireConfigure() && setDeleting(tab), divided: true },
+                    { label: t('video.monitor.rename'), icon: <Pencil />, run: () => requireConfigure() && setRenaming(tab.id) },
+                    { label: t('video.monitor.duplicate'), icon: <Copy />, run: () => requireConfigure() && void mutate(async () => setTabId((await videoApi.duplicateTab(tab.id)).id), t('video.monitor.duplicatedTabNotice')) },
+                    { label: t('video.monitor.delete'), icon: <Trash2 />, run: () => requireConfigure() && setDeleting(tab), divided: true },
                   ]}
                 />
                 {active ? <span className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-border-theme" aria-hidden /> : null}
               </div>
             );
           })}
-          <Button hierarchy="subordinate" variant="standard" aria-label="新增分頁" leadingIcon={<Plus />} onPress={() => requireConfigure() && setEditor({ tab: null })}>新增分頁</Button>
+          <Button hierarchy="subordinate" variant="standard" aria-label={t('video.monitor.addTab')} leadingIcon={<Plus />} onPress={() => requireConfigure() && setEditor({ tab: null })}>{t('video.monitor.addTab')}</Button>
         </div>
-        <span className="shrink-0 text-body-xs text-text-quaternary" aria-live="polite">{saving ? '儲存中…' : ''}</span>
+        <span className="shrink-0 text-body-xs text-text-quaternary" aria-live="polite">{saving ? t('video.monitor.saving') : ''}</span>
         {storage?.paused ? (
-          <Button hierarchy="danger" variant="outlined" onPress={() => openVideoResources()} title="錄影儲存設定在「影像來源管理」" leadingIcon={<HardDrive />}>
-            錄影暫停：{storage.paused.reason}
+          <Button hierarchy="danger" variant="outlined" onPress={() => openVideoResources()} title={t('video.monitor.recordingSettingsInResourcesTitle')} leadingIcon={<HardDrive />}>
+            {t('video.monitor.recordingPausedBtn', { reason: translateVideoBackendText(storage.paused.reason) })}
           </Button>
         ) : null}
         {current ? (
-          <Button hierarchy="subordinate" variant="outlined" leadingIcon={<LayoutGrid />} onPress={() => requireConfigure() && setEditor({ tab: current })}>編輯版面</Button>
+          <Button hierarchy="subordinate" variant="outlined" leadingIcon={<LayoutGrid />} onPress={() => requireConfigure() && setEditor({ tab: current })}>{t('video.monitor.editLayout')}</Button>
         ) : null}
         {current ? (
-          <IconButton hierarchy="subordinate" variant="standard" label="分頁全螢幕" icon={<Maximize />} onPress={() => enterFull(current)} />
+          <IconButton hierarchy="subordinate" variant="standard" label={t('video.monitor.tabFullscreen')} icon={<Maximize />} onPress={() => enterFull(current)} />
         ) : null}
       </div>
 
-      {error ? <ErrorLine text={`載入失敗：${error}`} /> : null}
-      {!data && !error ? <p className="py-16 text-center text-text-quaternary">載入中…</p> : null}
+      {error ? <ErrorLine text={t('video.monitor.loadFailed', { error })} /> : null}
+      {!data && !error ? <p className="py-16 text-center text-text-quaternary">{t('video.monitor.loading')}</p> : null}
       {data && !current ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-3 text-text-tertiary">
-          <p>還沒有監控分頁</p>
-          <PrimaryButton onClick={() => requireConfigure() && setEditor({ tab: null })}>新增分頁</PrimaryButton>
+          <p>{t('video.monitor.noTabs')}</p>
+          <PrimaryButton onClick={() => requireConfigure() && setEditor({ tab: null })}>{t('video.monitor.addTab')}</PrimaryButton>
         </div>
       ) : null}
       {current ? (
@@ -270,16 +274,16 @@ export function VideoMonitorPage() {
           className={full ? `flex flex-col bg-surface-sub-background ${full === 'web' ? 'fixed inset-0 z-[200]' : 'h-full w-full'}` : 'flex min-h-0 flex-1 flex-col'}
         >
           {full ? (
-            <div className="flex shrink-0 items-center gap-3 px-3 py-2 text-text-primary" title={full === 'web' ? '網頁滿版：瀏覽器不支援全螢幕，瀏覽器工具列仍會顯示' : undefined}>
-              <span className="truncate text-body-l">{current.name}</span>
+            <div className="flex shrink-0 items-center gap-3 px-3 py-2 text-text-primary" title={full === 'web' ? t('video.monitor.webFullscreenTitle') : undefined}>
+              <span className="truncate text-body-l">{displayTabName(current.name)}</span>
               {zoomTile ? (
-                <Button hierarchy="subordinate" variant="outlined" onPress={() => setZoomTile(null)}>返回整頁</Button>
+                <Button hierarchy="subordinate" variant="outlined" onPress={() => setZoomTile(null)}>{t('video.monitor.backToFullPage')}</Button>
               ) : null}
-              <Button hierarchy="subordinate" variant="tonal" className="ml-auto" leadingIcon={<Minimize2 />} onPress={exitFull}>離開全螢幕</Button>
+              <Button hierarchy="subordinate" variant="tonal" className="ml-auto" leadingIcon={<Minimize2 />} onPress={exitFull}>{t('video.monitor.exitFullscreen')}</Button>
             </div>
           ) : null}
           <div ref={stageRef} className={full ? 'flex min-h-0 flex-1 items-start justify-center overflow-hidden p-1' : '-mx-1.5 -mt-1.5 min-h-0 flex-1 overflow-y-auto overflow-x-hidden'}>
-            <div className="relative mx-auto shrink-0" style={{ width: fitW, height: fitH }} aria-label={`${current.name} 監控畫面`}>
+            <div className="relative mx-auto shrink-0" style={{ width: fitW, height: fitH }} aria-label={t('video.monitor.monitorCanvasAria', { name: displayTabName(current.name) })}>
               {current.tiles.map((tile) => {
                 const zoomed = zoomTile === tile.id;
                 return (
@@ -341,13 +345,13 @@ export function VideoMonitorPage() {
             setEditor(null);
             setTabId(saved.id);
             void load();
-            notify(editor.tab ? '已儲存版面' : '已新增分頁', 'success');
+            notify(editor.tab ? t('video.monitor.savedLayoutNotice') : t('video.monitor.addedTabNotice'), 'success');
           }}
         />
       ) : null}
       {deleting ? (
-        <Dialog title="刪除監控分頁" onClose={() => setDeleting(null)} footer={<><GhostButton onClick={() => setDeleting(null)}>取消</GhostButton><PrimaryButton danger onClick={() => { const t = deleting; setDeleting(null); void mutate(() => videoApi.deleteTab(t.id, t.version), '已刪除分頁'); }}>刪除</PrimaryButton></>}>
-          <p className="text-body-s text-text-secondary">確定刪除「{deleting.name}」？只移除這個版面，不刪影像來源，也不影響任何來源的錄影。</p>
+        <Dialog title={t('video.monitor.deleteTabTitle')} onClose={() => setDeleting(null)} footer={<><GhostButton onClick={() => setDeleting(null)}>{t('video.monitor.cancel')}</GhostButton><PrimaryButton danger onClick={() => { const delTab = deleting; setDeleting(null); void mutate(() => videoApi.deleteTab(delTab.id, delTab.version), t('video.monitor.deletedTabNotice')); }}>{t('video.monitor.delete')}</PrimaryButton></>}>
+          <p className="text-body-s text-text-secondary">{t('video.monitor.deleteTabConfirm', { name: displayTabName(deleting.name) })}</p>
         </Dialog>
       ) : null}
       {notice && !current ? <Toast key={notice.id} text={notice.text} tone={notice.tone} /> : null}
@@ -371,13 +375,14 @@ function TabMenu({
   onToggle: (open: boolean) => void;
   items: Array<{ label: string; icon: ReactNode; run: () => unknown; divided?: boolean }>;
 }) {
+  const { t } = useTranslation();
   const anchorRef = useRef<HTMLButtonElement>(null);
   return (
     <>
       <button
         ref={anchorRef}
         type="button"
-        aria-label={`${name} 更多操作`}
+        aria-label={t('video.monitor.tabMoreActionsAria', { name })}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => onToggle(!open)}
@@ -385,7 +390,7 @@ function TabMenu({
       >
         <MoreHorizontal className="size-4" aria-hidden />
       </button>
-      <AnchoredPopover open={open} anchorRef={anchorRef} onClose={() => onToggle(false)} role="menu" ariaLabel={`${name} 操作`} align="start" className={cn(MENU_PANEL_CLASS, 'w-40')}>
+      <AnchoredPopover open={open} anchorRef={anchorRef} onClose={() => onToggle(false)} role="menu" ariaLabel={t('video.monitor.tabActionsMenuAria', { name })} align="start" className={cn(MENU_PANEL_CLASS, 'w-40')}>
         {items.map((item) => (
           <button
             key={item.label}

@@ -19,9 +19,9 @@ if (import.meta.env.DEV) {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <LocaleBootstrap>
-      <AuthProvider><App /></AuthProvider>
+    <AuthProvider>
+      <LocaleBootstrap><App /></LocaleBootstrap>
       <SystemDialogHost />
-    </LocaleBootstrap>
+    </AuthProvider>
   </StrictMode>,
 )

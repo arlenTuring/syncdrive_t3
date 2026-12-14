@@ -80,6 +80,20 @@ describe('VehicleHistoryService', () => {
     ]);
   });
 
+  it('frames before and after a restart do not hide the restart gap (BUG-078)', async () => {
+    const { service } = serviceWith([
+      (sql) =>
+        sql.includes('FROM vehicle_history_segments')
+          ? [
+              { started_real: '2000', last_alive_real: '4000', ended_real: '4000', status: 'closed' },
+              { started_real: '6000', last_alive_real: '9000', ended_real: '9000', status: 'closed' },
+            ]
+          : undefined,
+    ]);
+    const coverage = await service.coverage(2000, 9000, 'PMS01', { first_real: 2100, last_real: 8900 });
+    expect(coverage.gaps.map((gap) => [gap.reason, gap.from_real, gap.to_real])).toEqual([['backend_restart', 4000, 6000]]);
+  });
+
   it('says none when nothing was recorded in the range (no data made up from the current state)', async () => {
     const { service } = serviceWith([]);
     const coverage = await service.coverage(1000, 2000);

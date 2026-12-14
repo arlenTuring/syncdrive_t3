@@ -1,3 +1,5 @@
+import { assertDraftContent, draftNameErrors, maintenanceTaskBodyErrors } from '../common/draft-content-check';
+import { assertRevision, hasExpectedRevision, staleRevision } from '../common/revision';
 import {
   BadRequestException,
   Injectable,
@@ -31,6 +33,8 @@ export type ListMaintenanceTasksQuery = {
 export type SaveMaintenanceTaskDraftInput = {
   name: string;
   body?: Record<string, unknown>;
+  /** 當初讀到的 revision；期間有別人存過就回 409（BUG-075） */
+  expectedRevision?: unknown;
 };
 
 @Injectable()
@@ -143,6 +147,7 @@ export class MaintenanceTaskService {
   }
 
   async getTaskDetail(id: string): Promise<{
+    revision: string;
     task_id: string;
     name: string;
     usage_status: string;
@@ -152,6 +157,7 @@ export class MaintenanceTaskService {
   }> {
     const row = await this.getTaskById(id);
     return {
+      revision: String(row.updatedAt ?? ''),
       task_id: row.id,
       name: row.name,
       usage_status: row.usageStatus,
@@ -184,8 +190,9 @@ export class MaintenanceTaskService {
     input: SaveMaintenanceTaskDraftInput,
   ): Promise<MaintenanceTaskListItem> {
     const name = this.resolveDraftName(input.name);
+    assertDraftContent([...draftNameErrors(input.name), ...maintenanceTaskBodyErrors(input.body)]);
     if (!(await this.isTaskNameUnique(name))) {
-      throw new BadRequestException('此班表名稱已存在，請重新輸入');
+      throw new BadRequestException('此整備任務名稱已存在，請重新輸入');
     }
 
     const now = String(Date.now());
@@ -207,15 +214,27 @@ export class MaintenanceTaskService {
     input: SaveMaintenanceTaskDraftInput,
   ): Promise<MaintenanceTaskListItem> {
     const name = this.resolveDraftName(input.name);
+    assertDraftContent([...draftNameErrors(input.name), ...maintenanceTaskBodyErrors(input.body)]);
     if (!(await this.isTaskNameUnique(name, id))) {
-      throw new BadRequestException('此班表名稱已存在，請重新輸入');
+      throw new BadRequestException('此整備任務名稱已存在，請重新輸入');
     }
 
     const row = await this.getTaskById(id);
+    assertRevision(row.updatedAt, input.expectedRevision, '這份整備任務');
+    const previous = row.updatedAt;
     row.name = name;
     row.body = await this.withResolvedFacilities(input.body ?? {}, 'write');
-    row.updatedAt = String(Date.now());
+    row.updatedAt = String(Math.max(Date.now(), Number(previous ?? 0) + 1));
 
+    if (hasExpectedRevision(input.expectedRevision)) {
+      // 比對與寫入同一句 SQL，兩人幾乎同時存時也只有一個成功
+      const result = await this.repo.update(
+        { id, updatedAt: previous },
+        { name: row.name, body: row.body as never, updatedAt: row.updatedAt },
+      );
+      if (!result.affected) throw staleRevision('這份整備任務');
+      return toMaintenanceTaskListItem(row);
+    }
     const saved = await this.repo.save(row);
     return toMaintenanceTaskListItem(saved);
   }

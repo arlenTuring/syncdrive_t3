@@ -29,7 +29,7 @@ export class AccessController {
 
   @Patch('accounts/:id/roles') @RequirePermission('access.accounts.manage')
   updateAccountRoles(@Param('id') id: string, @Body() body: UpdateAccountRolesDto, @Req() req: AuthenticatedRequest) {
-    return this.access.updateAccountRoles(id, body.role_ids, req.authUser!, this.client(req));
+    return this.access.updateAccountRoles(id, body.role_ids, req.authUser!, this.client(req), body.expected_role_ids);
   }
 
   @Get('roles/options') @RequirePermission('access.accounts.manage')

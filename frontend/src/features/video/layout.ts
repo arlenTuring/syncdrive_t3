@@ -1,4 +1,8 @@
+import i18n from '../../i18n';
+import { ensureMediaVideoLocales } from '../media-content/api';
 import type { SourceOption } from './api';
+
+ensureMediaVideoLocales();
 
 /**
  * 監控版面的純函式（編輯對話框與測試共用）。
@@ -17,13 +21,15 @@ export const SNAP = 200;
 export type Rect = { x: number; y: number; w: number; h: number };
 export type DraftTile = Rect & { key: string; tileId: string | null; sourceId: string | null };
 
-export const ASPECT_PRESETS: Array<{ value: number; label: string }> = [
-  { value: 16 / 9, label: '16:9（寬螢幕）' },
-  { value: 21 / 9, label: '21:9（超寬）' },
-  { value: 4 / 3, label: '4:3' },
-  { value: 1, label: '1:1' },
-  { value: 9 / 16, label: '9:16（直式）' },
-];
+export function aspectPresets(): Array<{ value: number; label: string }> {
+  return [
+    { value: 16 / 9, label: i18n.t('video.aspectPresets.widescreen') },
+    { value: 21 / 9, label: i18n.t('video.aspectPresets.ultrawide') },
+    { value: 4 / 3, label: i18n.t('video.aspectPresets.standard') },
+    { value: 1, label: i18n.t('video.aspectPresets.square') },
+    { value: 9 / 16, label: i18n.t('video.aspectPresets.portrait') },
+  ];
+}
 
 export const overlaps = (a: Rect, b: Rect) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 const area = (r: Rect) => r.w * r.h;
@@ -134,7 +140,7 @@ export function groupSources(options: SourceOption[], query: string) {
     const sorted = [...o.tags].sort((a, b) => tagKey(a).localeCompare(tagKey(b), 'zh-Hant'));
     const label = sorted[0] ?? '';
     const key = label ? tagKey(label) : '￿';
-    const group = groups.get(key) ?? { label: label || '未分類', items: [] };
+    const group = groups.get(key) ?? { label: label || i18n.t('video.uncategorized'), items: [] };
     group.items.push(o);
     groups.set(key, group);
   }

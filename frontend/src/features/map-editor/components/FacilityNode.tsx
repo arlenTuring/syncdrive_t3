@@ -3412,8 +3412,14 @@ export const FacilityNode = memo(function FacilityNode({
             }}
             title={
               readOnly
-                ? `設施停靠點 ${displayDockingPoint.xM.toFixed(2)}, ${displayDockingPoint.yM.toFixed(2)} m`
-                : `拖曳設施停靠點（${displayDockingPoint.xM.toFixed(2)}, ${displayDockingPoint.yM.toFixed(2)} m）`
+                ? t('mapFenceExt.facilityDocking.nodeTitleReadOnly', {
+                    x: displayDockingPoint.xM.toFixed(2),
+                    y: displayDockingPoint.yM.toFixed(2),
+                  })
+                : t('mapFenceExt.facilityDocking.nodeTitleDrag', {
+                    x: displayDockingPoint.xM.toFixed(2),
+                    y: displayDockingPoint.yM.toFixed(2),
+                  })
             }
             onPointerEnter={() => {
               if (!readOnly) setDockingPointHovered(true)

@@ -1,3 +1,5 @@
+import i18n from '../../i18n';
+
 /**
  * 虛擬圍籬（Virtual Fence）— 場域管理模組下的事件警示用圍籬。
  * 與場域地圖編輯器的「電子圍籬」（Geofence 設施）完全獨立，不可混用。
@@ -13,10 +15,10 @@ export type FenceBehaviorKind = 'speed_limit' | 'publish_event';
 
 export const FENCE_BEHAVIOR_OPTIONS: Array<{
   id: FenceBehaviorKind;
-  label: string;
+  readonly label: string;
 }> = [
-  { id: 'speed_limit', label: '速度限制' },
-  { id: 'publish_event', label: '發布事件' },
+  { id: 'speed_limit', get label() { return i18n.t('virtualFence.behavior.speed_limit'); } },
+  { id: 'publish_event', get label() { return i18n.t('virtualFence.behavior.publish_event'); } },
 ];
 
 export type FenceCoverageSegment = {
@@ -44,6 +46,8 @@ export type VirtualFence = {
   leaveBehaviors: FenceBehaviorKind[];
   speedLimitKmh: number | null;
   updatedAt: number;
+  /** 後端版本（BUG-075）；舊版本機資料沒有 */
+  revision?: string;
 };
 
 /** @deprecated 使用 VirtualFence；保留別名以相容面板 props */
@@ -73,14 +77,14 @@ export type FenceDraft = {
 
 export const FENCE_ENABLE_STATUS = {
   enabled: {
-    label: '啟用',
+    get label() { return i18n.t('virtualFence.statusEnabled'); },
     style: {
       container: 'bg-link-tonal',
       dot: 'bg-link-theme-filled',
     },
   },
   disabled: {
-    label: '未啟用',
+    get label() { return i18n.t('virtualFence.statusDisabled'); },
     style: {
       container: 'bg-transparent border border-border-tertiary',
       dot: 'bg-[#99A1AF]',

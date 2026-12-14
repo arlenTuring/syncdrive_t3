@@ -71,4 +71,24 @@ export class CommandService implements OnModuleInit {
 
     return commandLog;
   }
+
+  /** 指令目前的回覆狀態：畫面送出門控後輪詢，顯示車端接受、拒絕或逾時 */
+  async commandStatus(commandId: string) {
+    const row = await this.commandLogRepository.findOne({ where: { commandId } });
+    if (!row) throw new NotFoundException(`找不到指令 ${commandId}`);
+    const sentAt = Number(row.sentAt);
+    const ackedAt = row.ackedAt == null ? null : Number(row.ackedAt);
+    return {
+      command_id: row.commandId,
+      vehicle_code: row.vehicleCode,
+      action: row.action,
+      params: row.params,
+      sent_at: sentAt,
+      acked: row.isAcked,
+      acked_at: ackedAt,
+      ack_status: row.ackStatus ?? (row.isAcked ? 'ACCEPTED' : null),
+      ack_reason: row.ackReason ?? null,
+      latency_ms: ackedAt != null && Number.isFinite(sentAt) ? Math.max(0, ackedAt - sentAt) : null,
+    };
+  }
 }

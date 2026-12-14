@@ -12,7 +12,7 @@ import { Button, IconButton, Pagination, cn, fieldClass } from '../../components
 const PAGE_SIZE = 10;
 
 export function VehicleRealtimePage() {
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [draft, setDraft] = useState('');
   const [keyword, setKeyword] = useState('');
   const [page, setPage] = useState(1);
@@ -40,50 +40,55 @@ export function VehicleRealtimePage() {
     <div className="flex h-full min-h-0 flex-col px-6 py-5 text-text-primary">
       <div className="flex shrink-0 flex-wrap items-center gap-3">
         <div className={cn(fieldClass({ fullWidth: false }), 'flex w-[280px] items-center text-text-tertiary')}>
-          <Search className="mr-2 size-4" /><input value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') search(); }} placeholder="請輸入載具名稱" className={cn(fieldClass({ size: 'md', fullWidth: false }), 'min-w-0 flex-1')} />
+          <Search className="mr-2 size-4" /><input value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') search(); }} placeholder={t('vehicleRealtime.searchPlaceholder')} className={cn(fieldClass({ size: 'md', fullWidth: false }), 'min-w-0 flex-1')} />
         </div>
-        <IconButton label="搜尋" hierarchy="subordinate" variant="tonal" icon={<Search />} onPress={search} />
-        <Button hierarchy="subordinate" variant="outlined" leadingIcon={<RefreshCw />} onPress={reset}>重置</Button>
+        <IconButton label={t('common.search')} hierarchy="subordinate" variant="tonal" icon={<Search />} onPress={search} />
+        <Button hierarchy="subordinate" variant="outlined" leadingIcon={<RefreshCw />} onPress={reset}>{t('vehicleRealtime.reset')}</Button>
       </div>
 
-      {error ? <div className="mt-5 flex items-center justify-between rounded-lg border border-border-danger-light bg-status-error-light px-4 py-3 text-body-s text-status-error-emphasis"><span>{error}</span><Button hierarchy="danger" variant="outlined" onPress={() => retry()}>重試</Button></div> : null}
+      {error ? <div className="mt-5 flex items-center justify-between rounded-lg border border-border-danger-light bg-status-error-light px-4 py-3 text-body-s text-status-error-emphasis"><span>{error}</span><Button hierarchy="danger" variant="outlined" onPress={() => retry()}>{t('common.retry')}</Button></div> : null}
 
       <div className="mt-6 min-h-0 flex-1 overflow-auto">
         <table className="t3-table w-full min-w-[1050px] table-fixed text-left text-body-s">
           <thead className="sticky top-0 z-10 bg-surface-primary text-text-quaternary">
             <tr className="border-b border-border-quaternary">
-              <Sortable label="載具名稱" active={sortBy === 'name'} direction={sortDirection} onClick={() => sort('name')} />
-              <Sortable label="行駛速度" active={sortBy === 'speed'} direction={sortDirection} onClick={() => sort('speed')} />
-              <Sortable label="電池電量" active={sortBy === 'battery'} direction={sortDirection} onClick={() => sort('battery')} />
-              <th className="px-4 py-4 font-normal">駕駛狀態</th>
-              <Sortable label="連線狀態" active={sortBy === 'connection'} direction={sortDirection} onClick={() => sort('connection')} />
-              <Sortable label="檔位" active={sortBy === 'gear'} direction={sortDirection} onClick={() => sort('gear')} />
-              <th className="px-4 py-4 font-normal">運動狀態</th>
-              <th className="w-20 px-4 py-4 text-center font-normal">定位</th>
+              <Sortable label={t('vehicleRealtime.columns.name')} active={sortBy === 'name'} direction={sortDirection} onClick={() => sort('name')} />
+              <Sortable label={t('vehicleRealtime.columns.speed')} active={sortBy === 'speed'} direction={sortDirection} onClick={() => sort('speed')} />
+              <Sortable label={t('vehicleRealtime.columns.battery')} active={sortBy === 'battery'} direction={sortDirection} onClick={() => sort('battery')} />
+              <Sortable label={t('vehicleRealtime.columns.connection')} active={sortBy === 'connection'} direction={sortDirection} onClick={() => sort('connection')} />
+              <Sortable label={t('vehicleRealtime.columns.gear')} active={sortBy === 'gear'} direction={sortDirection} onClick={() => sort('gear')} />
+              <th className="px-4 py-4 font-normal">{t('vehicleRealtime.columns.motion')}</th>
+              <th className="w-20 px-4 py-4 text-center font-normal">{t('vehicleRealtime.columns.locate')}</th>
             </tr>
           </thead>
           <tbody>
             {response?.items.map((item) => {
               const connection = resolveConnectionStatus(item, now, response.offlineAfterMs);
               const phase = vehiclePhaseLabel(item.operation?.payload.vehicle_phase, i18n.language);
+              /*
+               * 離線的車不顯示即時速度、檔位、運動狀態（BUG-051：模擬器停了，清單仍寫「行駛中」）；
+               * 電量是最後一次回報的值，標成最後回報、用次要顏色。
+               */
+              const offline = connection !== 'ONLINE';
               return <tr key={item.id} className="border-b border-border-quaternary hover:bg-link-standard">
                 <td className="px-4 py-4 font-medium text-text-primary">{item.displayName}</td>
-                <td className="px-4 py-4">{item.speedKph == null ? '—' : `${item.speedKph.toFixed(1)} km/h`}</td>
-                <td className="px-4 py-4"><span className="inline-flex items-center gap-2"><Battery className={`size-4 ${item.batteryLevel != null && item.batteryLevel < 20 ? 'text-status-warning' : 'text-status-success'}`} />{item.batteryLevel == null ? '—' : `${Math.round(item.batteryLevel)}%`}</span></td>
-                <td className="px-4 py-4 text-text-tertiary">未知</td>
+                <td className="px-4 py-4">{offline || item.speedKph == null ? '—' : `${item.speedKph.toFixed(1)} km/h`}</td>
+                <td className="px-4 py-4">{offline
+                  ? <span className="text-text-tertiary" title={t('vehicleRealtime.lastReportedHint')}>{item.batteryLevel == null ? '—' : t('vehicleRealtime.batteryLastReported', { pct: Math.round(item.batteryLevel) })}</span>
+                  : <span className="inline-flex items-center gap-2"><Battery className={`size-4 ${item.batteryLevel != null && item.batteryLevel < 20 ? 'text-status-warning' : 'text-status-success'}`} />{item.batteryLevel == null ? '—' : `${Math.round(item.batteryLevel)}%`}</span>}</td>
                 <td className="px-4 py-4"><Connection status={connection} /></td>
-                <td className="px-4 py-4">{item.gear ?? '—'}</td>
-                <td className="px-4 py-4">{phase ?? (i18n.language.startsWith('en') ? (item.speedKph == null ? 'Unknown' : item.speedKph === 0 ? 'Stopped' : 'Moving') : (item.speedKph == null ? '未知' : item.speedKph === 0 ? '停止' : '移動'))}</td>
-                <td className="px-4 py-4 text-center"><IconButton label={`定位 ${item.displayName}`} hierarchy="subordinate" variant="standard" icon={<LocateFixed />} onPress={() => setSelectedCode(item.vehicleCode)} /></td>
+                <td className="px-4 py-4">{offline ? '—' : (item.gear ?? '—')}</td>
+                <td className="px-4 py-4">{offline ? t('vehicleRealtime.status.offline') : (phase ?? (item.speedKph == null ? t('vehicleRealtime.motion.unknown') : item.speedKph === 0 ? t('vehicleRealtime.motion.stopped') : t('vehicleRealtime.motion.moving')))}</td>
+                <td className="px-4 py-4 text-center"><IconButton label={t('vehicleRealtime.locateAria', { name: item.displayName })} hierarchy="subordinate" variant="standard" icon={<LocateFixed />} onPress={() => setSelectedCode(item.vehicleCode)} /></td>
               </tr>;
             })}
           </tbody>
         </table>
-        {loading && !response ? <div className="flex h-48 items-center justify-center text-text-quaternary">載入載具快照…</div> : null}
-        {!loading && !error && response?.items.length === 0 ? <div className="flex h-48 items-center justify-center text-text-quaternary">沒有符合條件的載具</div> : null}
+        {loading && !response ? <div className="flex h-48 items-center justify-center text-text-quaternary">{t('vehicleRealtime.loading')}</div> : null}
+        {!loading && !error && response?.items.length === 0 ? <div className="flex h-48 items-center justify-center text-text-quaternary">{t('vehicleRealtime.empty')}</div> : null}
       </div>
 
-      {response ? <div className="flex shrink-0 items-center justify-center gap-3 border-t border-border-quaternary pt-4 text-body-s text-text-tertiary"><Pagination page={response.pagination.page} total={response.pagination.total} pageSize={PAGE_SIZE} onChange={setPage} /><span>共 {response.pagination.total} 輛</span></div> : null}
+      {response ? <div className="flex shrink-0 items-center justify-center gap-3 border-t border-border-quaternary pt-4 text-body-s text-text-tertiary"><Pagination page={response.pagination.page} total={response.pagination.total} pageSize={PAGE_SIZE} onChange={setPage} /><span>{t('vehicleRealtime.totalCount', { count: response.pagination.total })}</span></div> : null}
 
       {selected ? <VehicleLocationDialog item={{ ...selected, connectionStatus: resolveConnectionStatus(selected, now, fleet?.offlineAfterMs ?? response?.offlineAfterMs ?? 5000) }} fleet={fleet?.items ?? response?.items ?? []} onClose={() => setSelectedCode(null)} /> : null}
     </div>
@@ -95,7 +100,8 @@ function Sortable({ label, active, direction, onClick }: { label: string; active
 }
 
 function Connection({ status }: { status: VehicleRealtimeItem['connectionStatus'] }) {
-  const text = status === 'ONLINE' ? '在線' : status === 'NO_DATA' ? '尚無資料' : '離線';
+  const { t } = useTranslation();
+  const text = status === 'ONLINE' ? t('vehicleRealtime.connection.online') : status === 'NO_DATA' ? t('vehicleRealtime.connection.noData') : t('vehicleRealtime.connection.offline');
   const classes = status === 'ONLINE' ? 'bg-status-success-light text-status-success' : status === 'NO_DATA' ? 'bg-surface-secondary text-text-tertiary' : 'bg-surface-secondary text-text-secondary';
   return <span className={`inline-flex items-center gap-2 rounded-lg px-3 py-1.5 ${classes}`}><span className={`size-1.5 rounded-full ${status === 'ONLINE' ? 'bg-status-success' : 'bg-status-inactive'}`} />{text}</span>;
 }

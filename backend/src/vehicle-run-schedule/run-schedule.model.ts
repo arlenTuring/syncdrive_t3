@@ -1,4 +1,5 @@
 import type { PlannedDispatch } from '../dispatch/dispatch.plan';
+import { closeKindOf } from '../order/order-close-reason';
 import { EXPIRED_UNSTARTED_REASON } from '../order/unstarted-expiry';
 import { operatingDayOf, operatingDayStart } from '../operating-day/operating-day';
 
@@ -185,7 +186,16 @@ export const RETIME_MS = 60_000;
 export const DEVIATION_MS = 120_000;
 
 export type PlanChange = 'added' | 'removed' | 'retimed' | 'reassigned';
-export type Deviation = 'not_started' | 'started_late' | 'overrun' | 'faulted' | 'cancelled' | 'vehicle_mismatch' | 'unplanned';
+export type Deviation =
+  | 'not_started'
+  | 'started_late'
+  | 'overrun'
+  | 'faulted'
+  | 'cancelled'
+  | 'rotated'
+  | 'expired'
+  | 'vehicle_mismatch'
+  | 'unplanned';
 export type CardFlag = PlanChange | Deviation;
 
 export const FLAG_LABELS: Record<CardFlag, string> = {
@@ -198,17 +208,23 @@ export const FLAG_LABELS: Record<CardFlag, string> = {
   overrun: '超時',
   faulted: '故障',
   cancelled: '已取消',
+  rotated: '已改派',
+  expired: '逾時結案',
   vehicle_mismatch: '派給別台車',
   unplanned: '計畫外',
 };
 
-/** 執行偏差：要通知的那一類（計畫變更只記錄） */
+/**
+ * 執行偏差：要通知的那一類（計畫變更只記錄）。
+ * 輪替換車取消的單（rotated）是系統照輪替安排收掉的，不算偏差。
+ */
 export const DEVIATIONS: ReadonlySet<CardFlag> = new Set<CardFlag>([
   'not_started',
   'started_late',
   'overrun',
   'faulted',
   'cancelled',
+  'expired',
   'vehicle_mismatch',
   'unplanned',
 ]);
@@ -237,6 +253,8 @@ export type LiveOrder = {
   endedAt: number | null;
   cancelRequested: boolean;
   closedReason: string | null;
+  /** payload.cancel_source：誰發起的取消（rotation＝輪替換車） */
+  cancelSource?: string | null;
   tripCode: string | null;
 };
 
@@ -246,7 +264,8 @@ export function cardState(order: LiveOrder | undefined): CardState {
   if (!order) return 'planned';
   // 車端始終沒開始、過期由中心端收掉（unstarted-expiry.ts）：不是故障，是這張沒跑
   if (order.closedReason === EXPIRED_UNSTARTED_REASON) return 'cancelled';
-  if (order.status === 'FAULTED') return 'faulted';
+  // 中心端取消後車端照協議回報 FAULTED：是取消，不是故障（被別張單取代的 superseded 原本就故障過）
+  if (order.status === 'FAULTED' && order.closedReason !== 'cancelled_by_center') return 'faulted';
   if (order.cancelRequested || /cancel/i.test(order.closedReason ?? '')) return 'cancelled';
   if (order.status === 'END') return 'done';
   if (order.status === 'PROCESSING') return 'running';
@@ -258,7 +277,10 @@ export function deviations(card: RunCard, order: LiveOrder | undefined, now: num
   const state = cardState(order);
   const result: Deviation[] = [];
   if (state === 'faulted') result.push('faulted');
-  if (state === 'cancelled') return [...result, 'cancelled'];
+  if (state === 'cancelled') {
+    const kind = closeKindOf(order?.closedReason, order?.cancelSource);
+    return [...result, kind === 'rotation' ? 'rotated' : kind === 'expired' ? 'expired' : 'cancelled'];
+  }
   if (order && order.vehicle !== card.vehicle) result.push('vehicle_mismatch');
   const startedAt = order?.startedAt ?? null;
   if (startedAt == null) {

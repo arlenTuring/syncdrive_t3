@@ -85,7 +85,7 @@ function CameraWell({ src }: { src?: string | null }) {
         <img src={src} alt="" className="absolute inset-0 h-full w-full object-cover" />
       ) : (
         <div className="absolute inset-0 flex items-center justify-center">
-          <p className="text-body-s tracking-[0.4px] text-text-tertiary">{t('psdControl.notConnected')}</p>
+          <p className="text-body-s tracking-[0.4px] text-text-tertiary">{t('psdControl.videoNotConnected')}</p>
         </div>
       )}
     </div>
@@ -102,16 +102,26 @@ function formatHms(totalSeconds: number | null): string | null {
   return `${pad(h)}:${pad(m)}:${pad(r)}`;
 }
 
+/** 門控回饋：送出中、車端接受、拒絕、逾時、送出失敗 */
+export type DoorCommandFeedback = { tone: 'pending' | 'success' | 'error'; text: string };
+
 export function DoorMonitorCard({
   kind,
   door,
   dwellSeconds,
   onModeChange,
+  onAction,
+  feedback,
+  busy = false,
 }: {
   kind: DoorKind;
   door: DoorMonitorState;
   dwellSeconds?: number | null;
   onModeChange: (mode: ControlMode) => void;
+  /** 有給才可以按；協議只定義車門的開門、關門 */
+  onAction?: (action: 'open' | 'close') => void;
+  feedback?: DoorCommandFeedback | null;
+  busy?: boolean;
 }) {
   const { t } = useTranslation();
   const controlTitle =
@@ -152,10 +162,41 @@ export function DoorMonitorCard({
             </span>
           </div>
           <div className="grid grid-cols-[repeat(2,5.5rem)] gap-2">
-            {actions.map((action) => (
-              <Button block hierarchy="subordinate" variant="tonal" key={action.id}>{action.label}</Button>
-            ))}
+            {actions.map((action) => {
+              // 停止、鎖定與月台門控制在協議裡沒有定義：不能按，滑過說明原因
+              const supported = kind === 'vehicle' && onAction != null && (action.id === 'open' || action.id === 'close');
+              const reason = kind === 'platform' ? t('psdControl.command.platformNotDefined') : t('psdControl.command.notDefined');
+              return (
+                <span key={action.id} title={supported ? undefined : reason}>
+                  <Button
+                    block
+                    hierarchy="subordinate"
+                    variant="tonal"
+                    disabled={!supported || busy}
+                    onPress={supported ? () => onAction?.(action.id as 'open' | 'close') : undefined}
+                  >
+                    {action.label}
+                  </Button>
+                </span>
+              );
+            })}
           </div>
+          {kind === 'platform' ? (
+            <p className="mt-2 max-w-[11.5rem] text-body-xs text-text-tertiary">{t('psdControl.command.platformNotDefined')}</p>
+          ) : feedback ? (
+            <p
+              role="status"
+              className={`mt-2 max-w-[11.5rem] text-body-xs ${
+                feedback.tone === 'success'
+                  ? 'text-status-success'
+                  : feedback.tone === 'error'
+                    ? 'text-status-error'
+                    : 'text-text-secondary'
+              }`}
+            >
+              {feedback.text}
+            </p>
+          ) : null}
         </div>
 
         <div className="min-w-0 border-t border-border-quaternary pt-3 @[30rem]:border-t-0 @[30rem]:border-l @[30rem]:pt-0 @[30rem]:pl-4">

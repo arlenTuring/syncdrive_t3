@@ -1,5 +1,6 @@
 import { SiteSelect } from '../../../components/SiteSelect';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { NumberInput } from '../../../components/NumberInput';
 import { VehicleFleetMqttProvider } from '../../dashboard/context/VehicleFleetMqttContext';
 import { MapPlatformLayer } from '../../dashboard/elements/MapPlatformLayer';
@@ -36,6 +37,7 @@ export function MapVehicleSettingsPanel({
   initialMapId: string | null;
   onChanged: () => void;
 }) {
+  const { t } = useTranslation();
   const { models } = useVehicleModelList();
   const [maps, setMaps] = useState<PublishedMapSummary[]>([]);
   const [settings, setSettings] = useState<{
@@ -105,9 +107,12 @@ export function MapVehicleSettingsPanel({
       else await putMapVehicleSetting(target, draft);
       await reload();
       onChanged();
-      setMessage({ tone: 'ok', text: '已儲存；開著的即時地圖會自動換成新設定' });
+      setMessage({ tone: 'ok', text: t('mapFenceExt.vehicleEditorExt.mapSettings.savedLiveNotice') });
     } catch (error) {
-      setMessage({ tone: 'error', text: error instanceof Error ? error.message : '儲存失敗' });
+      setMessage({
+        tone: 'error',
+        text: error instanceof Error ? error.message : t('mapFenceExt.vehicleEditorExt.mapSettings.saveFailed'),
+      });
     } finally {
       setSaving(false);
     }
@@ -121,21 +126,38 @@ export function MapVehicleSettingsPanel({
       else await deleteMapVehicleSetting(target);
       await reload();
       onChanged();
-      setMessage({ tone: 'ok', text: target === DEFAULT_TARGET ? '已清除系統預設' : '已移除，這張地圖改用系統預設' });
+      setMessage({
+        tone: 'ok',
+        text:
+          target === DEFAULT_TARGET
+            ? t('mapFenceExt.vehicleEditorExt.mapSettings.clearedDefault')
+            : t('mapFenceExt.vehicleEditorExt.mapSettings.clearedMap'),
+      });
     } catch (error) {
-      setMessage({ tone: 'error', text: error instanceof Error ? error.message : '移除失敗' });
+      setMessage({
+        tone: 'error',
+        text: error instanceof Error ? error.message : t('mapFenceExt.vehicleEditorExt.mapSettings.removeFailed'),
+      });
     } finally {
       setSaving(false);
     }
   };
 
   const rows = [
-    { id: DEFAULT_TARGET, name: '系統預設（地圖沒有自己的設定時）', setting: settings?.defaultSetting ?? null },
+    {
+      id: DEFAULT_TARGET,
+      name: t('mapFenceExt.vehicleEditorExt.mapSettings.defaultRowTitle'),
+      setting: settings?.defaultSetting ?? null,
+    },
     ...maps.map((m) => ({ id: m.mapId, name: m.displayName || m.mapId, setting: settings?.maps[m.mapId] ?? null })),
     // 有設定但已不在地圖庫的地圖也列出來，才看得到、刪得掉
     ...Object.keys(settings?.maps ?? {})
       .filter((id) => !maps.some((m) => m.mapId === id))
-      .map((id) => ({ id, name: `${id}（不在地圖庫）`, setting: settings?.maps[id] ?? null })),
+      .map((id) => ({
+        id,
+        name: t('mapFenceExt.vehicleEditorExt.mapSettings.notInLibrary', { id }),
+        setting: settings?.maps[id] ?? null,
+      })),
   ];
   const modelName = (key?: string | null) => models?.find((m) => m.id === key)?.name ?? key ?? '—';
 
@@ -157,8 +179,8 @@ export function MapVehicleSettingsPanel({
                   {row.setting
                     ? `${modelName(row.setting.definitionKey)}・${row.setting.displayWidthPx}×${row.setting.displayHeightPx}`
                     : row.id === DEFAULT_TARGET
-                      ? '未設定'
-                      : '未設定（用系統預設）'}
+                      ? t('mapFenceExt.vehicleEditorExt.mapSettings.unset')
+                      : t('mapFenceExt.vehicleEditorExt.mapSettings.unsetUseDefault')}
                 </span>
               </button>
             </li>
@@ -169,10 +191,16 @@ export function MapVehicleSettingsPanel({
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-[360px_minmax(0,1fr)]">
           <div className="space-y-3 rounded-xl border border-border-quaternary bg-surface-primary p-4 text-body-xs">
             <h3 className="text-body-m-bold text-text-primary">
-              {target === DEFAULT_TARGET ? '系統預設車輛模型' : `地圖 ${rows.find((r) => r.id === target)?.name ?? target}`}
+              {target === DEFAULT_TARGET
+                ? t('mapFenceExt.vehicleEditorExt.mapSettings.defaultHeading')
+                : t('mapFenceExt.vehicleEditorExt.mapSettings.mapHeading', {
+                    name: rows.find((r) => r.id === target)?.name ?? target,
+                  })}
             </h3>
             <label className="block space-y-1">
-              <span className="text-caption-2 text-text-quaternary">車輛模型</span>
+              <span className="text-caption-2 text-text-quaternary">
+                {t('mapFenceExt.vehicleEditorExt.mapSettings.modelLabel')}
+              </span>
               <SiteSelect
                 value={draft?.definitionKey ?? ''}
                 onChange={(e) => {
@@ -194,7 +222,7 @@ export function MapVehicleSettingsPanel({
                 }}
                 size="md" className="w-full"
               >
-                <option value="">（未設定）</option>
+                <option value="">{t('mapFenceExt.vehicleEditorExt.mapSettings.unsetOption')}</option>
                 {(models ?? []).map((m) => (
                   <option key={m.id} value={m.id}>
                     {m.name}
@@ -206,7 +234,9 @@ export function MapVehicleSettingsPanel({
               <>
                 <div className="grid grid-cols-2 gap-2">
                   <label className="space-y-1">
-                    <span className="text-caption-2 text-text-quaternary">顯示寬（px，沿軌道）</span>
+                    <span className="text-caption-2 text-text-quaternary">
+                      {t('mapFenceExt.vehicleEditorExt.mapSettings.displayWidth')}
+                    </span>
                     <NumberInput
                       min={8}
                       max={600}
@@ -216,7 +246,9 @@ export function MapVehicleSettingsPanel({
                     />
                   </label>
                   <label className="space-y-1">
-                    <span className="text-caption-2 text-text-quaternary">顯示高（px）</span>
+                    <span className="text-caption-2 text-text-quaternary">
+                      {t('mapFenceExt.vehicleEditorExt.mapSettings.displayHeight')}
+                    </span>
                     <NumberInput
                       min={8}
                       max={600}
@@ -227,8 +259,13 @@ export function MapVehicleSettingsPanel({
                   </label>
                 </div>
                 <p className="text-caption-2 text-text-quaternary">
-                  顯示尺寸是上限框：車身照模型自己的比例等比放進去，不會被拉長或壓扁。
-                  {fitted ? `實際畫出 ${fitted.width.toFixed(1)}×${fitted.height.toFixed(1)} px。` : ''}
+                  {t('mapFenceExt.vehicleEditorExt.mapSettings.sizeBoxHint')}
+                  {fitted
+                    ? t('mapFenceExt.vehicleEditorExt.mapSettings.fittedSize', {
+                        w: fitted.width.toFixed(1),
+                        h: fitted.height.toFixed(1),
+                      })
+                    : ''}
                 </p>
                 {model ? (
                   <div className="flex items-center justify-center rounded-lg bg-surface-sub-background p-3">
@@ -237,7 +274,6 @@ export function MapVehicleSettingsPanel({
                         definition={model}
                         displayWidth={draft.displayWidthPx}
                         displayHeight={draft.displayHeightPx}
-                       
                       />
                     </div>
                   </div>
@@ -249,9 +285,13 @@ export function MapVehicleSettingsPanel({
               </>
             ) : null}
             <div className="flex gap-2 pt-1">
-              <Button disabled={!draft?.definitionKey || saving} onPress={() => void save()}>儲存</Button>
+              <Button disabled={!draft?.definitionKey || saving} onPress={() => void save()}>{t('common.save')}</Button>
               {saved ? (
-                <Button hierarchy="subordinate" variant="outlined" disabled={saving} onPress={() => void clear()}>{target === DEFAULT_TARGET ? '清除預設' : '移除（改用系統預設）'}</Button>
+                <Button hierarchy="subordinate" variant="outlined" disabled={saving} onPress={() => void clear()}>
+                  {target === DEFAULT_TARGET
+                    ? t('mapFenceExt.vehicleEditorExt.mapSettings.clearDefaultBtn')
+                    : t('mapFenceExt.vehicleEditorExt.mapSettings.removeUseDefaultBtn')}
+                </Button>
               ) : null}
             </div>
             {message ? (
@@ -261,7 +301,7 @@ export function MapVehicleSettingsPanel({
           {target !== DEFAULT_TARGET ? (
             <div className="flex h-[560px] flex-col self-start rounded-xl border border-border-quaternary bg-surface-sub-background xl:sticky xl:top-0">
               <p className="border-b border-border-quaternary px-3 py-2 text-body-xs text-text-tertiary">
-                圖資預覽（即時車輛、未儲存的設定也會先套用在這裡）
+                {t('mapFenceExt.vehicleEditorExt.mapSettings.previewBanner')}
               </p>
               <div className="min-h-0 flex-1">
                 <VehicleFleetMqttProvider>

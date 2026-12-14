@@ -1,4 +1,5 @@
 import * as LucideIcons from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import type { StatCardWidget, StatCardLabelPosition } from '../types';
 import { useWidgetData } from './useWidgetData';
 import { useMqttData } from './useMqttData';
@@ -15,6 +16,7 @@ import {
   widgetHasDataBinding,
 } from '../utils/widgetEditPreview';
 import { FONT_FAMILY_PRIMARY } from '../../../styles/tokens';
+import { translateDashboardText } from '../utils/translateDashboardDisplay';
 
 const FONT_UI = FONT_FAMILY_PRIMARY;
 
@@ -43,6 +45,7 @@ function labelValueLayout(position: StatCardLabelPosition): {
 }
 
 export function StatCardWidgetView({ widget }: { widget: StatCardWidget }) {
+  const { i18n } = useTranslation();
   const isEditMode = useIsEditMode();
   const variables = useVariables();
   const hasBinding = widgetHasDataBinding(widget);
@@ -147,7 +150,12 @@ export function StatCardWidgetView({ widget }: { widget: StatCardWidget }) {
     }
   }
 
-  const label = interpolateVariables(widget.label, variables);
+  const rawLabel = interpolateVariables(widget.label, variables);
+  const label = !isEditMode ? translateDashboardText(rawLabel, i18n.language) : rawLabel;
+  const renderedDisplayValue = !isEditMode ? translateDashboardText(displayValue, i18n.language) : displayValue;
+  const renderedUnit = widget.unit
+    ? (!isEditMode ? translateDashboardText(widget.unit, i18n.language) : widget.unit)
+    : '';
   const IconComponent = widget.icon ? (LucideIcons as any)[widget.icon] : null;
   const labelPosition = widget.labelPosition ?? 'top';
   const labelUppercase = widget.labelUppercase !== false;
@@ -182,7 +190,10 @@ export function StatCardWidgetView({ widget }: { widget: StatCardWidget }) {
   let hintText: string | null = null;
   if (widget.hintField && row) {
     const h = row[widget.hintField];
-    if (h !== undefined && h !== null && String(h) !== '') hintText = String(h);
+    if (h !== undefined && h !== null && String(h) !== '') {
+      const rawHint = String(h);
+      hintText = !isEditMode ? translateDashboardText(rawHint, i18n.language) : rawHint;
+    }
   }
   const HintIcon = widget.hintIcon && !widget.hintIconImage ? (LucideIcons as any)[widget.hintIcon] : null;
   const hintIconSize = widget.hintIconSize ?? widget.labelFontSize + 2;
@@ -228,9 +239,9 @@ export function StatCardWidgetView({ widget }: { widget: StatCardWidget }) {
           ...(isEditPreview ? editPreviewTextStyle : {}),
         }}
       >
-        {displayValue}
+        {renderedDisplayValue}
       </span>
-      {widget.unit && (
+      {renderedUnit && (
         <span
           style={{
             fontSize: unitFs,
@@ -240,7 +251,7 @@ export function StatCardWidgetView({ widget }: { widget: StatCardWidget }) {
             lineHeight: 1,
           }}
         >
-          {widget.unit}
+          {renderedUnit}
         </span>
       )}
       {hintInline}

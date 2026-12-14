@@ -1,6 +1,9 @@
+import i18n from '../../i18n';
 import { resolveBrowserApiBaseUrl } from '../../lib/browserApiBase';
 import { ApiError, type GroupList, type GroupMember } from '../media-groups/api';
-import type { MediaType } from '../media-content/api';
+import { ensureMediaVideoLocales, type MediaType } from '../media-content/api';
+
+ensureMediaVideoLocales();
 
 /**
  * 媒體排程設定 API（後端 syncdrive-api/media-play-schedules）。只有預約播放與定時播放兩種模式。
@@ -42,6 +45,7 @@ export type PlaylistItem = {
   text_excerpt?: string | null;
   original_name?: string | null;
   available: boolean;
+  unavailable_reason?: string | null;
   unavailable_label: string | null;
   missing?: boolean;
 };
@@ -96,8 +100,8 @@ async function json<T>(url: string, init?: RequestInit): Promise<T> {
   });
   const body = await response.json().catch(() => ({}));
   if (!response.ok) {
-    const message = Array.isArray(body.message) ? body.message.join('、') : body.message;
-    throw new ApiError(response.status === 403 ? '權限不足' : message || `HTTP ${response.status}`, response.status);
+    const message = Array.isArray(body.message) ? body.message.join(i18n.t('common.listSeparator')) : body.message;
+    throw new ApiError(response.status === 403 ? i18n.t('mediaGroups.forbidden') : message || `HTTP ${response.status}`, response.status);
   }
   return body as T;
 }

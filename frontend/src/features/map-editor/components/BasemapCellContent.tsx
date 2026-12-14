@@ -1,4 +1,5 @@
 import { useMemo, type CSSProperties } from 'react'
+import { useTranslation } from 'react-i18next'
 import type { OpenDrivePlan } from '../opendrive'
 import {
   laneFillColor,
@@ -115,6 +116,7 @@ export function BasemapCellContent({
   xodrPlan,
   fileName = null,
 }: Props) {
+  const { t } = useTranslation()
   const contentStyle = { opacity: Math.max(0, Math.min(1, contentOpacity)) }
 
   const imageStyle = useMemo(
@@ -155,7 +157,7 @@ export function BasemapCellContent({
       <div className="relative size-full overflow-hidden" style={contentStyle}>
         <img
           src={imageUrl}
-          alt={fileName ?? '底圖'}
+          alt={fileName ?? t('mapFenceExt.basemap.altFallback')}
           className="pointer-events-none"
           style={imageStyle}
           draggable={false}

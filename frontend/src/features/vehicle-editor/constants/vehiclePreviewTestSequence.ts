@@ -1,5 +1,7 @@
+import i18n from '../../../i18n';
+
 export interface VehiclePreviewTestStep {
-  label: string;
+  readonly label: string;
   data: Record<string, unknown>;
 }
 
@@ -18,14 +20,18 @@ function doorFields(
   };
 }
 
+/** Domain data values stored in previewData — matched against VehiclePreviewTestPanel options */
+const DIR_DOWN = '下行';
+const DIR_UP = '上行';
+
 /** 線性預覽測試：班次 → 方向 → 車門 → 車燈 → 行為做動 */
 export const VEHICLE_PREVIEW_TEST_SEQUENCE: VehiclePreviewTestStep[] = [
   {
-    label: '1 · 下行班次 D0950 · 關門 · 燈滅 · 充電',
+    get label() { return i18n.t('mapFenceExt.vehicleEditorExt.previewSeq.s1'); },
     data: {
       trip_code: 'D0950',
       badge_label: 'D0950',
-      direction_label: '下行',
+      direction_label: DIR_DOWN,
       vehicle_code: 'PMS01',
       ...doorFields(0, 0, 0, 0),
       head_light_on: false,
@@ -35,11 +41,11 @@ export const VEHICLE_PREVIEW_TEST_SEQUENCE: VehiclePreviewTestStep[] = [
     },
   },
   {
-    label: '2 · 切換上行班次 U0951',
+    get label() { return i18n.t('mapFenceExt.vehicleEditorExt.previewSeq.s2'); },
     data: {
       trip_code: 'U0951',
       badge_label: 'U0951',
-      direction_label: '上行',
+      direction_label: DIR_UP,
       vehicle_code: 'PMS01',
       ...doorFields(0, 0, 0, 0),
       head_light_on: false,
@@ -49,11 +55,11 @@ export const VEHICLE_PREVIEW_TEST_SEQUENCE: VehiclePreviewTestStep[] = [
     },
   },
   {
-    label: '3 · 前後燈亮起',
+    get label() { return i18n.t('mapFenceExt.vehicleEditorExt.previewSeq.s3'); },
     data: {
       trip_code: 'U0951',
       badge_label: 'U0951',
-      direction_label: '上行',
+      direction_label: DIR_UP,
       vehicle_code: 'PMS01',
       ...doorFields(0, 0, 0, 0),
       head_light_on: true,
@@ -63,11 +69,11 @@ export const VEHICLE_PREVIEW_TEST_SEQUENCE: VehiclePreviewTestStep[] = [
     },
   },
   {
-    label: '4 · 前門半開、後門仍關',
+    get label() { return i18n.t('mapFenceExt.vehicleEditorExt.previewSeq.s4'); },
     data: {
       trip_code: 'U0951',
       badge_label: 'U0951',
-      direction_label: '上行',
+      direction_label: DIR_UP,
       vehicle_code: 'PMS01',
       ...doorFields(50, 50, 0, 0),
       head_light_on: true,
@@ -77,11 +83,11 @@ export const VEHICLE_PREVIEW_TEST_SEQUENCE: VehiclePreviewTestStep[] = [
     },
   },
   {
-    label: '5 · 四門全開 + 開門行為',
+    get label() { return i18n.t('mapFenceExt.vehicleEditorExt.previewSeq.s5'); },
     data: {
       trip_code: 'U0951',
       badge_label: 'U0951',
-      direction_label: '上行',
+      direction_label: DIR_UP,
       vehicle_code: 'PMS01',
       ...doorFields(100, 100, 100, 100),
       head_light_on: true,
@@ -91,11 +97,11 @@ export const VEHICLE_PREVIEW_TEST_SEQUENCE: VehiclePreviewTestStep[] = [
     },
   },
   {
-    label: '6 · 雙行為：開門 + 充電',
+    get label() { return i18n.t('mapFenceExt.vehicleEditorExt.previewSeq.s6'); },
     data: {
       trip_code: 'U0951',
       badge_label: 'U0951',
-      direction_label: '上行',
+      direction_label: DIR_UP,
       vehicle_code: 'PMS01',
       ...doorFields(100, 100, 100, 100),
       head_light_on: true,
@@ -105,11 +111,11 @@ export const VEHICLE_PREVIEW_TEST_SEQUENCE: VehiclePreviewTestStep[] = [
     },
   },
   {
-    label: '7 · 關門 + 調度',
+    get label() { return i18n.t('mapFenceExt.vehicleEditorExt.previewSeq.s7'); },
     data: {
       trip_code: 'U0951',
       badge_label: 'U0951',
-      direction_label: '上行',
+      direction_label: DIR_UP,
       vehicle_code: 'PMS01',
       ...doorFields(0, 0, 0, 0),
       head_light_on: true,
@@ -119,11 +125,11 @@ export const VEHICLE_PREVIEW_TEST_SEQUENCE: VehiclePreviewTestStep[] = [
     },
   },
   {
-    label: '8 · 切換下行 D0952 · 告警',
+    get label() { return i18n.t('mapFenceExt.vehicleEditorExt.previewSeq.s8'); },
     data: {
       trip_code: 'D0952',
       badge_label: 'D0952',
-      direction_label: '下行',
+      direction_label: DIR_DOWN,
       vehicle_code: 'PMS01',
       ...doorFields(0, 0, 0, 0),
       head_light_on: true,
@@ -133,11 +139,11 @@ export const VEHICLE_PREVIEW_TEST_SEQUENCE: VehiclePreviewTestStep[] = [
     },
   },
   {
-    label: '9 · 洗車 + 號誌',
+    get label() { return i18n.t('mapFenceExt.vehicleEditorExt.previewSeq.s9'); },
     data: {
       trip_code: 'D0952',
       badge_label: 'D0952',
-      direction_label: '下行',
+      direction_label: DIR_DOWN,
       vehicle_code: 'PMS01',
       ...doorFields(0, 0, 0, 0),
       head_light_on: false,
@@ -147,11 +153,11 @@ export const VEHICLE_PREVIEW_TEST_SEQUENCE: VehiclePreviewTestStep[] = [
     },
   },
   {
-    label: '10 · 臨停 · 燈滅 · 關門',
+    get label() { return i18n.t('mapFenceExt.vehicleEditorExt.previewSeq.s10'); },
     data: {
       trip_code: 'D0952',
       badge_label: 'D0952',
-      direction_label: '下行',
+      direction_label: DIR_DOWN,
       vehicle_code: 'PMS01',
       ...doorFields(0, 0, 0, 0),
       head_light_on: false,

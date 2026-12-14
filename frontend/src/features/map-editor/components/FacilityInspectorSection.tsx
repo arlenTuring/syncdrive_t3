@@ -1,4 +1,5 @@
 import { SiteSelect } from '../../../components/SiteSelect';
+import { useTranslation } from 'react-i18next'
 import type { FacilityObject } from '../types/facility'
 import { parseFacilityColorRules } from '../utils/facilityArea'
 import { FillColorRulesSection } from './FillColorRulesSection'
@@ -19,6 +20,7 @@ export function FacilityInspectorSection({
   onFieldFocus,
   onFieldBlur,
 }: Props) {
+  const { t } = useTranslation()
   if (facility.type !== 'Facility' || facility.name !== 'FacilityArea') return null
 
   const params = facility.parameters ?? {}
@@ -36,7 +38,7 @@ export function FacilityInspectorSection({
   return (
     <>
       <FillColorRulesSection
-        title="設施填色規則"
+        title={t('mapFenceExt.facilityInspector.fillRulesTitle')}
         entityId={facility.id}
         readOnly={readOnly}
         defaultFill={defaultFill}
@@ -61,14 +63,14 @@ export function FacilityInspectorSection({
 
       <section className="space-y-2.5 rounded-lg border border-border-quaternary bg-zinc-950/45 p-3">
         <h3 className="text-caption-2 uppercase text-text-quaternary">
-          設施圖示
+          {t('mapFenceExt.facilityInspector.iconSection')}
         </h3>
         <div>
           <label
             htmlFor="facility-icon-display"
             className="mb-1 block text-caption-2 text-text-quaternary"
           >
-            圖示顯示
+            {t('mapFenceExt.facilityInspector.iconDisplay')}
           </label>
           <SiteSelect
             id="facility-icon-display"
@@ -85,9 +87,9 @@ export function FacilityInspectorSection({
             onBlur={onFieldBlur}
             size="sm" className="w-full"
           >
-            <option value="none">不顯示</option>
-            <option value="builtin">內建圖示</option>
-            <option value="custom">自訂圖片 URL</option>
+            <option value="none">{t('mapFenceExt.facilityInspector.iconNone')}</option>
+            <option value="builtin">{t('mapFenceExt.facilityInspector.iconBuiltin')}</option>
+            <option value="custom">{t('mapFenceExt.facilityInspector.iconCustom')}</option>
           </SiteSelect>
         </div>
         {iconDisplay === 'custom' && (
@@ -96,7 +98,7 @@ export function FacilityInspectorSection({
               htmlFor="facility-custom-icon-url"
               className="mb-1 block text-caption-2 text-text-quaternary"
             >
-              圖片 URL
+              {t('mapFenceExt.facilityInspector.imageUrl')}
             </label>
             <input
               id="facility-custom-icon-url"
@@ -109,7 +111,7 @@ export function FacilityInspectorSection({
               }
               onFocus={onFieldFocus}
               onBlur={onFieldBlur}
-              placeholder="https://… 或 /assets/…"
+              placeholder={t('mapFenceExt.facilityInspector.imageUrlPlaceholder')}
               className="w-full rounded border border-border-tertiary bg-surface-sub-background px-2 py-1 font-mono text-body-xs text-text-primary outline-none focus:border-border-theme read-only:opacity-80"
             />
           </div>
@@ -119,7 +121,7 @@ export function FacilityInspectorSection({
             htmlFor="facility-remarks"
             className="mb-1 block text-caption-2 text-text-quaternary"
           >
-            備註（滑鼠懸停顯示，選填）
+            {t('mapFenceExt.facilityInspector.remarks')}
           </label>
           <textarea
             id="facility-remarks"

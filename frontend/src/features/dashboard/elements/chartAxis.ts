@@ -8,6 +8,7 @@ import type {
 } from '../types';
 import { isLiveTimeAxis, resolveTimeWindow } from './lineChartSeries';
 import { FONT_FAMILY_PRIMARY } from '../../../styles/tokens';
+import { wallClock } from '../../../lib/systemTime';
 
 const FONT_MONO = FONT_FAMILY_PRIMARY;
 
@@ -35,7 +36,7 @@ export function chartPlotSize(
 }
 
 /** 當日 0:00 起算的分鐘數（0–1439） */
-export function getNowMinutes(date = new Date()): number {
+export function getNowMinutes(date = wallClock(Date.now())): number {
   return date.getHours() * 60 + date.getMinutes();
 }
 
@@ -154,7 +155,7 @@ export function parseTimeValue(raw: unknown): number | null {
   if (raw === null || raw === undefined || raw === '') return null;
   if (typeof raw === 'number' && !Number.isNaN(raw)) {
     if (raw >= 0 && raw < 24 * 60) return raw;
-    const d = new Date(raw);
+    const d = wallClock(raw);
     if (!Number.isNaN(d.getTime())) return d.getHours() * 60 + d.getMinutes();
     return raw;
   }

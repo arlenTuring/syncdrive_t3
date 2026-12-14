@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { GaugeWidget as GaugeWidgetType } from '../types';
 import { useWidgetData } from './useWidgetData';
 import {
@@ -22,6 +23,7 @@ import {
   shouldShowEditPreview,
   widgetHasDataBinding,
 } from '../utils/widgetEditPreview';
+import { translateDashboardText } from '../utils/translateDashboardDisplay';
 
 interface Props {
   widget: GaugeWidgetType;
@@ -355,9 +357,17 @@ function RingGaugeView({
 }
 
 export function GaugeWidget({ widget }: Props) {
+  const { i18n } = useTranslation();
   const isEditMode = useIsEditMode();
   const hasBinding = widgetHasDataBinding(widget);
   const variables = useVariables();
+  const displayWidget = !isEditMode
+    ? {
+        ...widget,
+        title: translateDashboardText(widget.title ?? '', i18n.language),
+        unit: translateDashboardText(widget.unit ?? '', i18n.language),
+      }
+    : widget;
 
   const sqlData = useWidgetData({
     dataSourceId: widget.dataSourceId,
@@ -418,7 +428,7 @@ export function GaugeWidget({ widget }: Props) {
         active={isEditPreview}
         label={resolveWidgetPreviewLabel({ ...widget, type: 'gauge' })}
       >
-        <BandGaugeView widget={widget} value={hasValue ? rawValue : null} />
+        <BandGaugeView widget={displayWidget} value={hasValue ? rawValue : null} />
       </WidgetEditPreviewOutline>
     );
   }
@@ -433,13 +443,13 @@ export function GaugeWidget({ widget }: Props) {
   );
 
   if (widget.gaugeVariant === 'semi-arc') {
-    return wrap(<VehicleStatusGaugeView widget={widget} value={value} offline={showOffline} />);
+    return wrap(<VehicleStatusGaugeView widget={displayWidget} value={value} offline={showOffline} />);
   }
 
   if (widget.gaugeVariant === 'ring') {
     const ringPct = (value - widget.min) / (widget.max - widget.min || 1);
     const ringColor = pickColorFromStops(widget.colorStops, ringPct);
-    return wrap(<RingGaugeView widget={widget} value={value} offline={showOffline} color={ringColor} />);
+    return wrap(<RingGaugeView widget={displayWidget} value={value} offline={showOffline} color={ringColor} />);
   }
 
   const percent = (value - widget.min) / (widget.max - widget.min);
@@ -452,7 +462,7 @@ export function GaugeWidget({ widget }: Props) {
   const strokeDashoffset = circumference * (1 - percent);
 
   const currentColor = pickColorFromStops(widget.colorStops, percent);
-  const showTitle = Boolean(widget.title?.trim());
+  const showTitle = Boolean(displayWidget.title?.trim());
   const contentPad = resolveGaugeContentPaddingCss(widget.gaugeContentPadding);
   const hasCustomPad = Boolean(widget.gaugeContentPadding);
   const outerPad = hasCustomPad
@@ -476,7 +486,7 @@ export function GaugeWidget({ widget }: Props) {
     >
       {showTitle && (
         <div style={{ fontSize: 10, fontWeight: 600, color: 'rgba(255,255,255,0.5)', marginBottom: 2, flexShrink: 0 }}>
-          {widget.title}
+          {displayWidget.title}
         </div>
       )}
       <div style={{ position: 'relative', width: '100%', flex: 1, minHeight: 0, maxHeight: '100%' }}>
@@ -514,7 +524,7 @@ export function GaugeWidget({ widget }: Props) {
           <div style={{ fontSize: widget.gaugeValueFontSize ?? 24, fontWeight: 700, color: currentColor, lineHeight: 1.1 }}>
             {Number.isInteger(value) ? value.toLocaleString() : value.toFixed(1)}
           </div>
-          <div style={{ fontSize: widget.gaugeUnitFontSize ?? 12, color: 'rgba(255,255,255,0.45)' }}>{widget.unit}</div>
+          <div style={{ fontSize: widget.gaugeUnitFontSize ?? 12, color: 'rgba(255,255,255,0.45)' }}>{displayWidget.unit}</div>
         </div>
       </div>
     </div>,

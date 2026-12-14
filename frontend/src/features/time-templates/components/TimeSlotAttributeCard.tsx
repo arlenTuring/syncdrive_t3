@@ -8,7 +8,9 @@ import {
   ATTRIBUTE_CARD_HEIGHT_PX,
   ATTRIBUTE_CARD_WIDTH_PX,
   clampAttributeNameInput,
+  HEADWAY_MAX_SECONDS,
   isAttributeNameWithinLimit,
+  isHeadwayValid,
   type TimeSlotAttribute,
 } from '../types/editor';
 import { AttributeColorPalette } from './AttributeColorPalette';
@@ -101,6 +103,7 @@ function EditModeCard({
   onClosePalette: (color: string) => void;
 }) {
   const { t } = useTranslation();
+  const headwayTooLong = attribute.headwaySeconds != null && attribute.headwaySeconds > HEADWAY_MAX_SECONDS;
   const palettePos = paletteOpen && colorRef.current
     ? (() => {
         const rect = colorRef.current.getBoundingClientRect();
@@ -163,16 +166,22 @@ function EditModeCard({
           <input
             value={headwayInput}
             onChange={(e) => {
-              const raw = e.target.value.replace(/\D/g, '');
+              const raw = e.target.value.replace(/\D/g, '').slice(0, 6);
               onChange({
                 headwaySeconds: raw === '' ? null : Number(raw),
               });
             }}
             placeholder={t('timeTemplates.attributes.placeholder')}
             inputMode="numeric"
+            aria-invalid={headwayTooLong || undefined}
             className={EDIT_FIELD_CLASS}
             style={EDIT_FIELD_STYLE}
           />
+          {headwayTooLong ? (
+            <div className="text-caption-2 text-status-error-emphasis pt-0.5" role="alert">
+              {t('timeTemplates.attributes.headwayTooLong', { max: HEADWAY_MAX_SECONDS })}
+            </div>
+          ) : null}
         </div>
 
         <div className="w-[72px] shrink-0">
@@ -302,8 +311,7 @@ export function TimeSlotAttributeCard({
   const canConfirm =
     attribute.name.trim().length > 0
     && isAttributeNameWithinLimit(attribute.name.trim())
-    && attribute.headwaySeconds != null
-    && attribute.headwaySeconds > 0;
+    && isHeadwayValid(attribute.headwaySeconds);
 
   useEffect(() => {
     if (isEditing) {

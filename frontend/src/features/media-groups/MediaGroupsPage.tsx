@@ -1,9 +1,10 @@
 import { ArrowDownUp, ChevronDown, ChevronUp, GripVertical, Pencil, Plus, RefreshCw, Search, Trash2, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type DragEvent, type KeyboardEvent } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useAuth } from '../access-control/AuthContext';
 import { subscribeDatasourceInvalidation } from '../dashboard/utils/datasourceInvalidationBus';
 import { AddMediaDialog } from './AddMediaDialog';
-import { ApiError, GROUPS_PAGE_SIZE, listGroups, removeMember, reorderMembers, type GroupList, type GroupMember, type MediaGroup } from './api';
+import { ApiError, formatGroupUnavailable, formatMemberUnavailable, GROUPS_PAGE_SIZE, listGroups, removeMember, reorderMembers, type GroupList, type GroupMember, type MediaGroup } from './api';
 import { DeleteGroupDialog, GroupNameDialog, Toast } from './dialogs';
 import { clampPage, moveItem } from './selection';
 import { Pagination, TypeBadge } from './widgets';
@@ -19,6 +20,7 @@ type Notice = { text: string; tone: 'success' | 'error'; id: number };
  * 每個分組的展開狀態各自保留，資料刷新（自己的操作、其他人的修改通知）不會全部收合。
  */
 export function MediaGroupsPage() {
+  const { t } = useTranslation();
   const auth = useAuth();
   const [draft, setDraft] = useState('');
   const [keyword, setKeyword] = useState('');
@@ -87,12 +89,12 @@ export function MediaGroupsPage() {
             maxLength={120}
             onChange={(event) => setDraft(event.target.value)}
             onKeyDown={(event) => event.key === 'Enter' && search()}
-            placeholder="請輸入關鍵字"
-            aria-label="搜尋分組名稱"
+            placeholder={t('mediaGroups.keywordPlaceholder')}
+            aria-label={t('mediaGroups.searchGroupAria')}
             className={cn(fieldClass({ fullWidth: false }), 'w-64 pl-10')}
           />
         </div>
-        <IconButton label="搜尋" hierarchy="subordinate" variant="tonal" icon={<Search />} onPress={search} />
+        <IconButton label={t('mediaGroups.searchLabel')} hierarchy="subordinate" variant="tonal" icon={<Search />} onPress={search} />
         <Button
           hierarchy="subordinate"
           variant="outlined"
@@ -104,11 +106,13 @@ export function MediaGroupsPage() {
             setDirection('asc');
           }}
         >
-          重置
+          {t('mediaGroups.reset')}
         </Button>
-        <Button className="ml-auto" leadingIcon={<Plus />} onPress={() => auth.require('media.groups.create') && setNameDialog({})}>
-          建立分組
-        </Button>
+        {auth.can('media.groups.create') ? (
+          <Button className="ml-auto" leadingIcon={<Plus />} onPress={() => setNameDialog({})}>
+            {t('mediaGroups.createGroup')}
+          </Button>
+        ) : null}
       </div>
 
       <div className="mt-6 min-h-0 flex-1 overflow-auto">
@@ -120,9 +124,9 @@ export function MediaGroupsPage() {
               setDirection((value) => (value === 'asc' ? 'desc' : 'asc'));
             }}
             className="inline-flex flex-1 items-center justify-between pr-36"
-            aria-label={`依分組名稱排序（目前${direction === 'asc' ? '遞增' : '遞減'}）`}
+            aria-label={t('mediaGroups.sortByGroupName', { direction: direction === 'asc' ? t('mediaGroups.sortAsc') : t('mediaGroups.sortDesc') })}
           >
-            分組名稱
+            {t('mediaGroups.groupNameColumn')}
             <ArrowDownUp className="size-4 text-text-theme" />
           </button>
         </div>
@@ -132,8 +136,8 @@ export function MediaGroupsPage() {
             group={group}
             expanded={expanded.has(group.id)}
             onToggle={() => toggleExpanded(group.id)}
-            onEdit={() => auth.require('media.groups.edit') && setNameDialog({ groupId: group.id })}
-            onDelete={() => auth.require('media.groups.delete') && setDeleting(group.id)}
+            onEdit={auth.can('media.groups.edit') ? () => setNameDialog({ groupId: group.id }) : undefined}
+            onDelete={auth.can('media.groups.delete') ? () => setDeleting(group.id) : undefined}
             onAdd={() => auth.require('media.groups.edit') && setAdding(group)}
             canEdit={auth.can('media.groups.edit')}
             requireEdit={() => auth.require('media.groups.edit')}
@@ -142,8 +146,8 @@ export function MediaGroupsPage() {
             notify={notify}
           />
         ))}
-        {query.backgroundError ? <State text={`背景更新失敗，已保留目前資料：${query.backgroundError}`} retry={reload} compact /> : null}
-        {query.initialLoading ? <State text="載入中…" /> : query.initialError ? <State text={`載入失敗：${query.initialError}`} retry={reload} /> : data && !data.items.length ? <State text={keyword ? '沒有符合的分組' : '尚無媒體分組'} /> : null}
+        {query.backgroundError ? <State text={t('mediaGroups.backgroundError', { error: query.backgroundError })} retry={reload} compact /> : null}
+        {query.initialLoading ? <State text={t('mediaGroups.loading')} /> : query.initialError ? <State text={t('mediaGroups.loadFailed', { error: query.initialError })} retry={reload} /> : data && !data.items.length ? <State text={keyword ? t('mediaGroups.noMatch') : t('mediaGroups.empty')} /> : null}
       </div>
       {data && data.total > GROUPS_PAGE_SIZE ? <Pagination page={page} total={data.total} pageSize={GROUPS_PAGE_SIZE} onChange={setPage} /> : null}
 
@@ -156,10 +160,10 @@ export function MediaGroupsPage() {
             if (created) {
               // 新分組直接展開，讓使用者馬上加入媒體
               setExpanded((current) => new Set(current).add(group.id));
-              notify('分組建立成功');
+              notify(t('mediaGroups.createdNotice'));
             } else {
               replaceGroup(group);
-              notify('分組名稱已更新');
+              notify(t('mediaGroups.renamedNotice'));
             }
             reload();
           }}
@@ -171,7 +175,7 @@ export function MediaGroupsPage() {
           onClose={() => setDeleting(null)}
           onDeleted={() => {
             setDeleting(null);
-            notify('分組已刪除');
+            notify(t('mediaGroups.deletedNotice'));
             reload();
           }}
         />
@@ -184,7 +188,7 @@ export function MediaGroupsPage() {
             setAdding(null);
             replaceGroup(group);
             setExpanded((current) => new Set(current).add(group.id));
-            notify(`已加入 ${count} 個媒體`);
+            notify(t('mediaGroups.addedMembersNotice', { count }));
           }}
         />
       ) : null}
@@ -194,12 +198,13 @@ export function MediaGroupsPage() {
 }
 
 function State({ text, retry, compact = false }: { text: string; retry?: () => void; compact?: boolean }) {
+  const { t } = useTranslation();
   return (
     <div className={`${compact ? 'py-2 text-status-warning' : 'py-16 text-text-quaternary'} text-center`}>
       {text}
       {retry ? (
         <Button variant="text" className="ml-3" onPress={retry}>
-          重試
+          {t('mediaGroups.retry')}
         </Button>
       ) : null}
     </div>
@@ -222,8 +227,9 @@ function GroupRow({
   group: MediaGroup;
   expanded: boolean;
   onToggle: () => void;
-  onEdit: () => void;
-  onDelete: () => void;
+  /** 沒有權限時不傳、不顯示（BUG-083） */
+  onEdit?: () => void;
+  onDelete?: () => void;
   onAdd: () => void;
   canEdit: boolean;
   requireEdit: () => boolean;
@@ -231,6 +237,7 @@ function GroupRow({
   onStale: () => void;
   notify: (text: string, tone?: 'success' | 'error') => void;
 }) {
+  const { t } = useTranslation();
   const panelId = `media-group-${group.id}`;
   return (
     <div className="border-b border-border-quaternary">
@@ -242,24 +249,24 @@ function GroupRow({
           onPress={onToggle}
           aria-expanded={expanded}
           aria-controls={panelId}
-          label={`${expanded ? '收合' : '展開'} ${group.name}`}
+          label={expanded ? t('mediaGroups.collapseGroup', { name: group.name }) : t('mediaGroups.expandGroup', { name: group.name })}
           icon={expanded ? <ChevronUp /> : <ChevronDown />}
         />
         <div className="min-w-0 flex-1">
           <span className="truncate text-headline-5">{group.name}</span>
-          <span className="ml-3 text-body-s text-text-quaternary">{group.member_count} 個媒體</span>
-          {!group.playable ? <span className="ml-3 rounded bg-status-warning-light px-2 py-0.5 text-body-xs text-status-warning">{group.unavailable_label}（不可播放）</span> : null}
+          <span className="ml-3 text-body-s text-text-quaternary">{t('mediaGroups.memberCount', { count: group.member_count })}</span>
+          {!group.playable ? <span className="ml-3 rounded bg-status-warning-light px-2 py-0.5 text-body-xs text-status-warning">{t('mediaGroups.unplayableBadge', { reason: formatGroupUnavailable(group) })}</span> : null}
         </div>
-        <IconButton label={`編輯分組 ${group.name}`} hierarchy="subordinate" variant="standard" icon={<Pencil />} onPress={onEdit} />
-        <IconButton label={`刪除分組 ${group.name}`} hierarchy="danger" variant="standard" icon={<Trash2 />} onPress={onDelete} />
+        {onEdit ? <IconButton label={t('mediaGroups.editGroupAria', { name: group.name })} hierarchy="subordinate" variant="standard" icon={<Pencil />} onPress={onEdit} /> : null}
+        {onDelete ? <IconButton label={t('mediaGroups.deleteGroupAria', { name: group.name })} hierarchy="danger" variant="standard" icon={<Trash2 />} onPress={onDelete} /> : null}
       </div>
       {expanded ? (
         <div id={panelId} className="bg-surface-primary">
           <MemberList key={`${group.id}:${group.version}`} group={group} canEdit={canEdit} requireEdit={requireEdit} onGroupChanged={onGroupChanged} onStale={onStale} notify={notify} />
           <div className="px-4 py-4 pl-[4.5rem]">
-            <Button variant="text" leadingIcon={<Plus />} onPress={onAdd}>
-              加入媒體
-            </Button>
+            {canEdit ? <Button variant="text" leadingIcon={<Plus />} onPress={onAdd}>
+              {t('mediaGroups.addMedia')}
+            </Button> : null}
           </div>
         </div>
       ) : null}
@@ -286,6 +293,7 @@ function MemberList({
   onStale: () => void;
   notify: (text: string, tone?: 'success' | 'error') => void;
 }) {
+  const { t } = useTranslation();
   const confirmed = group.members;
   const [order, setOrder] = useState<GroupMember[]>(confirmed);
   const [busy, setBusy] = useState(false);
@@ -304,11 +312,11 @@ function MemberList({
     setBusy(true);
     try {
       const saved = await reorderMembers(group.id, next.map((item) => item.id), group.version);
-      notify('順序已儲存');
+      notify(t('mediaGroups.orderSavedNotice'));
       onGroupChanged(saved);
     } catch (reason) {
       setOrder(confirmed);
-      notify(`順序儲存失敗，已還原：${(reason as Error).message}`, 'error');
+      notify(t('mediaGroups.orderSaveFailedNotice', { error: (reason as Error).message }), 'error');
       if (reason instanceof ApiError && reason.status === 409) onStale();
     } finally {
       setBusy(false);
@@ -320,10 +328,10 @@ function MemberList({
     setBusy(true);
     try {
       const saved = await removeMember(group.id, member.id, group.version);
-      notify('已從分組移除');
+      notify(t('mediaGroups.removedFromGroupNotice'));
       onGroupChanged(saved);
     } catch (reason) {
-      notify(`移除失敗：${(reason as Error).message}`, 'error');
+      notify(t('mediaGroups.removeFailedNotice', { error: (reason as Error).message }), 'error');
       if (reason instanceof ApiError && reason.status === 409) onStale();
     } finally {
       setBusy(false);
@@ -357,45 +365,46 @@ function MemberList({
 
   const onHandleKey = (event: KeyboardEvent, member: GroupMember, index: number) => {
     if (busy) return;
+    const memberName = member.name ?? member.id;
     if (event.key === ' ' || event.key === 'Enter') {
       event.preventDefault();
       if (grabbed === member.id) {
         setGrabbed(null);
-        setAnnounce(`已放下 ${member.name}，位置 ${index + 1}，儲存中`);
+        setAnnounce(t('mediaGroups.announceDroppedSaving', { name: memberName, index: index + 1 }));
         void save(order);
       } else {
         if (!requireEdit()) return;
         dragStartOrder.current = order;
         setGrabbed(member.id);
-        setAnnounce(`已拿起 ${member.name}，目前第 ${index + 1} 項；用上下鍵移動，空白鍵放下，Esc 取消`);
+        setAnnounce(t('mediaGroups.announceGrabbed', { name: memberName, index: index + 1 }));
       }
     } else if (grabbed === member.id && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
       event.preventDefault();
       const to = index + (event.key === 'ArrowUp' ? -1 : 1);
       if (to < 0 || to >= order.length) return;
       setOrder((current) => moveItem(current, index, to));
-      setAnnounce(`${member.name} 移到第 ${to + 1} 項`);
+      setAnnounce(t('mediaGroups.announceMoved', { name: memberName, index: to + 1 }));
     } else if (grabbed === member.id && event.key === 'Escape') {
       event.preventDefault();
       event.stopPropagation();
       setGrabbed(null);
       setOrder(dragStartOrder.current);
-      setAnnounce('已取消移動');
+      setAnnounce(t('mediaGroups.announceCancelled'));
     }
   };
 
   if (!order.length) {
-    return <p className="px-4 pt-5 pb-1 pl-[4.5rem] text-text-tertiary">尚未加入媒體（空分組不會被當成可播放的資源）</p>;
+    return <p className="px-4 pt-5 pb-1 pl-[4.5rem] text-text-tertiary">{t('mediaGroups.emptyMembers')}</p>;
   }
   return (
     <>
       <div className="grid grid-cols-[4.5rem_1fr_10rem_4rem] border-b border-border-quaternary px-4 py-4 text-text-tertiary">
-        <span className="pl-6">排序</span>
-        <span>檔案名稱</span>
-        <span>檔案類型</span>
-        <span className="sr-only">移除</span>
+        <span className="pl-6">{t('mediaGroups.orderCol')}</span>
+        <span>{t('mediaGroups.fileNameCol')}</span>
+        <span>{t('mediaGroups.fileTypeCol')}</span>
+        <span className="sr-only">{t('mediaGroups.removeCol')}</span>
       </div>
-      <ul aria-label="分組成員（依播放順序）" aria-busy={busy}>
+      <ul aria-label={t('mediaGroups.memberListAria')} aria-busy={busy}>
         {order.map((member, index) => (
           <li
             key={member.id}
@@ -408,7 +417,7 @@ function MemberList({
           >
             <button
               type="button"
-              aria-label={`調整「${member.name ?? member.id}」的順序（目前第 ${index + 1} 項，空白鍵拿起後用上下鍵移動）`}
+              aria-label={t('mediaGroups.reorderHandleAria', { name: member.name ?? member.id, index: index + 1 })}
               aria-pressed={grabbed === member.id}
               disabled={busy}
               onPointerDown={() => {
@@ -426,21 +435,23 @@ function MemberList({
               <GripVertical className="size-5" />
             </button>
             <span className="min-w-0 truncate pr-3">
-              {member.missing ? <span className="text-status-error-emphasis">媒體已不存在（{member.id}）</span> : member.name}
-              {!member.missing && !member.available ? <span className="ml-2 text-body-xs text-status-warning">無法播放：{member.unavailable_label}</span> : null}
+              {member.missing ? <span className="text-status-error-emphasis">{t('mediaGroups.missingMedia', { id: member.id })}</span> : member.name}
+              {!member.missing && !member.available ? <span className="ml-2 text-body-xs text-status-warning">{t('mediaGroups.cannotPlayReason', { reason: formatMemberUnavailable(member) })}</span> : null}
             </span>
             <span>{member.missing ? '—' : <TypeBadge type={member.media_type} />}</span>
-            <IconButton
-              size="small"
-              hierarchy="subordinate"
-              variant="standard"
-              className="justify-self-end"
-              onPress={() => void remove(member)}
-              disabled={busy}
-              label={`從此分組移除「${member.name ?? member.id}」（不會刪除媒體）`}
-              title="從此分組移除（不會刪除媒體）"
-              icon={<X />}
-            />
+            {canEdit ? (
+              <IconButton
+                size="small"
+                hierarchy="subordinate"
+                variant="standard"
+                className="justify-self-end"
+                onPress={() => void remove(member)}
+                disabled={busy}
+                label={t('mediaGroups.removeMemberAria', { name: member.name ?? member.id })}
+                title={t('mediaGroups.removeMemberTitle')}
+                icon={<X />}
+              />
+            ) : <span />}
           </li>
         ))}
       </ul>

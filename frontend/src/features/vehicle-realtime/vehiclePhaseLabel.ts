@@ -1,25 +1,19 @@
-const ZH_LABELS: Record<string, string> = {
-  AWAITING_DEPARTURE: '已就位，尚未發車',
-  TRANSITING: '行駛中',
-  RUNNING: '行駛中',
-  DWELLING: '停靠中',
-  DOCKING: '精準對位停靠',
-  IDLE: '待命',
-  FAULTED: '車輛故障',
-};
+import i18n from '../../i18n';
+import { enFleetMap } from '../../i18n/locales/sections/fleetMap.en';
+import { zhFleetMap } from '../../i18n/locales/sections/fleetMap.zh';
 
-const EN_LABELS: Record<string, string> = {
-  AWAITING_DEPARTURE: 'Awaiting departure',
-  TRANSITING: 'In transit',
-  RUNNING: 'In transit',
-  DWELLING: 'Dwelling',
-  DOCKING: 'Precision docking',
-  IDLE: 'Idle',
-  FAULTED: 'Vehicle fault',
-};
+const PHASE_CODES = new Set<string>(Object.keys(zhFleetMap.vehicleRealtime.phase));
 
 export function vehiclePhaseLabel(value: unknown, language: string): string | null {
   if (typeof value !== 'string' || !value.trim()) return null;
   const code = value.trim().toUpperCase();
-  return (language.startsWith('en') ? EN_LABELS : ZH_LABELS)[code] ?? value;
+  if (!PHASE_CODES.has(code)) return value;
+  const key = `vehicleRealtime.phase.${code}`;
+  if (i18n.exists(key, { lng: language })) {
+    return i18n.t(key, { lng: language });
+  }
+  const table = language.startsWith('en')
+    ? enFleetMap.vehicleRealtime.phase
+    : zhFleetMap.vehicleRealtime.phase;
+  return table[code as keyof typeof table] ?? value;
 }

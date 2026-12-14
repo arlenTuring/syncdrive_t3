@@ -12,15 +12,22 @@ import {
   X,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import "../../i18n";
+import { takeScheduledOrderCreateRequest } from "./open-link";
 import { createPortal } from "react-dom";
 import { SiteDateTimeInput } from "../../components/SiteDateTimeInput";
 import { SiteSelect } from "../../components/SiteSelect";
 import { useAuth } from "../access-control/AuthContext";
+import { systemConfirm } from "../../lib/systemDialog";
+import { translateRouteLabel } from "../shift-records/types";
 import {
+  cancelSchedule,
   createSchedule,
   fetchScheduleCalendar,
   fetchScheduleDetail,
   fetchScheduleOptions,
+  translateOrderBackendText,
   type CalendarCategory,
   type CalendarItem,
   type ScheduleOptions,
@@ -35,16 +42,27 @@ import {
 } from "./dateTime";
 import { Button, Dialog, IconButton, Radio, SegmentedControl, fieldClass } from '../../components/ui';
 
-const CATEGORIES: Array<{
+const KNOWN_ORDER_STATUSES = new Set([
+  "PENDING",
+  "PROCESSING",
+  "END",
+  "FAULTED",
+  "CANCELLED",
+  "PUBLISHED",
+  "PLANNED",
+  "EXPIRED",
+  "FAILED",
+]);
+
+const CATEGORY_META: ReadonlyArray<{
   key: CalendarCategory;
-  label: string;
   tone: string;
 }> = [
-  { key: "running", label: "執行中", tone: "text-text-primary" },
-  { key: "pending", label: "待執行", tone: "text-text-primary" },
-  { key: "fault", label: "異常", tone: "text-status-error-emphasis" },
-  { key: "completed", label: "結束", tone: "text-text-secondary" },
-  { key: "cancelled", label: "取消", tone: "text-text-tertiary" },
+  { key: "running", tone: "text-text-primary" },
+  { key: "pending", tone: "text-text-primary" },
+  { key: "fault", tone: "text-status-error-emphasis" },
+  { key: "completed", tone: "text-text-secondary" },
+  { key: "cancelled", tone: "text-text-tertiary" },
 ];
 
 const PAGE_BOOT_TIME = Date.now();
@@ -96,6 +114,7 @@ function RoutePicker({
   onApply: (id: string) => void;
   onClose: () => void;
 }) {
+  const { t, i18n } = useTranslation();
   const [draft, setDraft] = useState(selected);
   const [keyword, setKeyword] = useState("");
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
@@ -103,8 +122,9 @@ function RoutePicker({
     const grouped = new Map<string, ScheduleOptions["routes"]>();
     const needle = keyword.trim().toLowerCase();
     for (const route of options.routes) {
+      const displayRouteName = translateRouteLabel(route.route_name, t, i18n.language);
       if (
-        !`${route.route_name} ${route.stations.map((station) => station.station_name).join(" ")}`
+        !`${route.route_name} ${displayRouteName} ${route.stations.map((station) => station.station_name).join(" ")}`
           .toLowerCase()
           .includes(needle)
       )
@@ -115,9 +135,9 @@ function RoutePicker({
       ]);
     }
     return [...grouped.entries()];
-  }, [keyword, options.routes]);
+  }, [keyword, options.routes, t, i18n.language]);
   return (
-    <Modal title="選擇路線任務" onClose={onClose}>
+    <Modal title={t("scheduledOrders.routePicker.title")} onClose={onClose}>
       <div className="min-h-0 overflow-y-auto px-6 pb-6">
         <label className="flex items-center gap-2 rounded-xl bg-surface-secondary px-4 py-3">
           <Search className="size-5 text-text-quaternary" />
@@ -125,7 +145,7 @@ function RoutePicker({
             value={keyword}
             onChange={(event) => setKeyword(event.target.value)}
             className={fieldClass({ size: 'md', fullWidth: true })}
-            placeholder="搜尋路線或站點"
+            placeholder={t("scheduledOrders.routePicker.searchPlaceholder")}
           />
         </label>
         <div className="mt-5 space-y-3">
@@ -144,7 +164,7 @@ function RoutePicker({
                 <ChevronDown
                   className={`size-5 transition ${expanded[group] ? "" : "-rotate-90"}`}
                 />
-                {group}
+                {translateOrderBackendText(group, t, i18n.language)}
               </button>
               {expanded[group] ? (
                 <div className="space-y-2 p-4">
@@ -160,13 +180,14 @@ function RoutePicker({
                         onChange={() => setDraft(route.route_id)}
                       />
                       <span>
-                        <strong>{route.route_name}</strong>
+                        <strong>{translateRouteLabel(route.route_name, t, i18n.language)}</strong>
                         <span className="mt-1 block text-body-s text-text-tertiary">
                           {route.available
                             ? route.stations
                                 .map((station) => station.station_name)
                                 .join(" → ")
-                            : route.unavailable_reason || "此路線目前不可用"}
+                            : translateOrderBackendText(route.unavailable_reason, t, i18n.language)
+                              || t("scheduledOrders.routePicker.unavailableFallback")}
                         </span>
                       </span>
                     </label>
@@ -179,10 +200,10 @@ function RoutePicker({
       </div>
       <footer className="flex justify-end gap-3 border-t border-border-quaternary px-6 py-4">
         <Button hierarchy="subordinate" variant="tonal" onPress={onClose}>
-          取消
+          {t("common.cancel")}
         </Button>
         <Button disabled={!draft} onPress={() => onApply(draft)}>
-          確定
+          {t("common.confirm")}
         </Button>
       </footer>
     </Modal>
@@ -198,6 +219,7 @@ function CreateDialog({
   onClose: () => void;
   onCreated: (item: CalendarItem) => void;
 }) {
+  const { t, i18n } = useTranslation();
   const auth = useAuth();
   const [name, setName] = useState("");
   const [start, setStart] = useState(nowInput(options.time_zone));
@@ -249,24 +271,24 @@ function CreateDialog({
   };
   return (
     <>
-      <Modal title="建立排程訂單" onClose={busy ? () => {} : onClose} wide>
+      <Modal title={t("scheduledOrders.createDialog.title")} onClose={busy ? () => {} : onClose} wide>
         <div className="grid min-h-0 flex-1 md:grid-cols-[340px_1fr]">
           <div className="space-y-5 border-b border-border-quaternary p-6 md:border-b-0 md:border-r">
             <label className="block">
               <span className="mb-2 block text-body-s text-text-secondary">
-                <b className="text-status-error-emphasis">*</b> 訂單名稱
+                <b className="text-status-error-emphasis">*</b> {t("scheduledOrders.createDialog.orderName")}
               </span>
               <input
                 maxLength={120}
                 value={name}
                 onChange={(event) => setName(event.target.value)}
                 className={fieldClass()}
-                placeholder="請輸入"
+                placeholder={t("scheduledOrders.createDialog.pleaseEnter")}
               />
             </label>
             <label className="block">
               <span className="mb-2 block text-body-s text-text-secondary">
-                <b className="text-status-error-emphasis">*</b> 計畫開始
+                <b className="text-status-error-emphasis">*</b> {t("scheduledOrders.createDialog.plannedStart")}
               </span>
               <SiteDateTimeInput
                 type="datetime-local"
@@ -275,23 +297,26 @@ function CreateDialog({
                 onChange={(event) => setStart(event.target.value)}
                 size="md"
                 className="w-full"
-                aria-label="計畫開始日期時間"
+                aria-label={t("scheduledOrders.createDialog.plannedStartAria")}
               />
               <small className="mt-2 block text-text-quaternary">
-                依 {options.time_zone} 解讀
+                {t("scheduledOrders.createDialog.timeZoneHint", { timeZone: options.time_zone })}
               </small>
             </label>
             <label className="block">
               <span className="mb-2 block text-body-s text-text-secondary">
-                <b className="text-status-error-emphasis">*</b> 指派載具
+                <b className="text-status-error-emphasis">*</b> {t("scheduledOrders.createDialog.assignVehicle")}
               </span>
               <SiteSelect
                 value={vehicle}
                 onChange={(event) => setVehicle(event.target.value)}
-                placeholder="請選擇"
+                placeholder={t("scheduledOrders.createDialog.pleaseSelect")}
                 options={options.vehicles.map((item) => ({
                   value: item.vehicle_code,
-                  label: `${item.display_name}（${item.vehicle_code}）`,
+                  label: t("scheduledOrders.createDialog.vehicleOption", {
+                    name: item.display_name,
+                    code: item.vehicle_code,
+                  }),
                 }))}
                 size="md"
                 className="w-full"
@@ -300,32 +325,32 @@ function CreateDialog({
           </div>
           <div className="min-h-0 overflow-y-auto p-6">
             <div className="flex items-center justify-between">
-              <h3 className="text-body-m-bold">基本資料</h3>
+              <h3 className="text-body-m-bold">{t("scheduledOrders.createDialog.basicInfo")}</h3>
               <Button variant="text" trailingIcon={<ChevronRight />} onPress={() => setPicker(true)}>
-                選擇路線任務
+                {t("scheduledOrders.createDialog.selectRouteTask")}
               </Button>
             </div>
             {!route ? (
               <div className="mt-6 rounded-xl border border-dashed border-border-quaternary p-10 text-center text-text-quaternary">
-                請先選擇一條既有路線
+                {t("scheduledOrders.createDialog.selectRouteFirst")}
               </div>
             ) : (
               <div className="mt-6 space-y-4">
                 <div>
-                  <span className="text-body-s text-text-quaternary">路線名稱</span>
-                  <p className="mt-1 text-body-m">{route.route_name}</p>
+                  <span className="text-body-s text-text-quaternary">{t("scheduledOrders.createDialog.routeName")}</span>
+                  <p className="mt-1 text-body-m">{translateRouteLabel(route.route_name, t, i18n.language)}</p>
                 </div>
                 <div>
-                  <span className="text-body-s text-text-quaternary">行程估計</span>
+                  <span className="text-body-s text-text-quaternary">{t("scheduledOrders.createDialog.estimatedDuration")}</span>
                   <p className="mt-1">
                     {route.estimated_minutes == null
-                      ? "路線未提供可靠的行程時間"
-                      : `${route.estimated_minutes} 分鐘`}
+                      ? t("scheduledOrders.createDialog.noReliableDuration")
+                      : t("scheduledOrders.createDialog.estimatedMinutes", { minutes: route.estimated_minutes })}
                   </p>
                 </div>
                 <div>
                   <span className="text-body-s text-text-quaternary">
-                    唯讀站序與既有動作
+                    {t("scheduledOrders.createDialog.stationSequenceReadonly")}
                   </span>
                   <div className="mt-2 space-y-2">
                     {route.stations.map((station, index) => (
@@ -340,7 +365,13 @@ function CreateDialog({
                           <b>{station.station_name}</b>
                           {station.actions.length ? (
                             <small className="block text-text-quaternary">
-                              {station.actions.join("、")}
+                              {station.actions
+                                .map((act) => {
+                                  const key = `shiftRecordsExt.taskName.${act}`;
+                                  const tr = t(key);
+                                  return tr === key ? act : tr;
+                                })
+                                .join(t("common.listSeparator"))}
                             </small>
                           ) : null}
                         </span>
@@ -359,10 +390,10 @@ function CreateDialog({
         </div>
         <footer className="flex justify-end gap-3 border-t border-border-quaternary px-6 py-4">
           <Button hierarchy="subordinate" variant="tonal" disabled={busy} onPress={onClose}>
-            取消
+            {t("common.cancel")}
           </Button>
           <Button disabled={!valid || busy} onPress={() => void submit()}>
-            {busy ? "建立中…" : "建立"}
+            {busy ? t("scheduledOrders.createDialog.creating") : t("scheduledOrders.createDialog.create")}
           </Button>
         </footer>
       </Modal>
@@ -385,16 +416,46 @@ function DetailDrawer({
   item,
   timeZone,
   onClose,
+  onCancelled,
 }: {
   item: CalendarItem;
   timeZone: string;
   onClose: () => void;
+  onCancelled: () => void;
 }) {
+  const { t, i18n } = useTranslation();
+  const auth = useAuth();
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelError, setCancelError] = useState("");
+  const cancellable = item.source === "schedule" && item.status === "PENDING" && Boolean(item.schedule_id)
+    && (auth.can("operations.dispatch.create") || auth.can("service.scheduled-orders.create"));
+  const cancel = async () => {
+    if (!auth.can("operations.dispatch.create") && !auth.can("service.scheduled-orders.create")) {
+      auth.require("service.scheduled-orders.create");
+      return;
+    }
+    if (!(await systemConfirm(t("scheduledOrders.detailDrawer.confirmCancel", { name: item.display_name })))) return;
+    setCancelling(true);
+    setCancelError("");
+    try {
+      await cancelSchedule(item.schedule_id!);
+      onCancelled();
+    } catch (err) {
+      setCancelError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setCancelling(false);
+    }
+  };
   useEffect(() => {
     const key = (event: KeyboardEvent) => event.key === "Escape" && onClose();
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   }, [onClose]);
+  const categoryLabel = t(`scheduledOrders.categories.${item.category}`);
+  const statusLabel = KNOWN_ORDER_STATUSES.has(item.status)
+    ? t(`scheduledOrders.orderStatus.${item.status}`)
+    : "";
+  const rawReasonOrHint = item.reason || item.status_hint || "";
   return createPortal(
     <div
       className="fixed inset-0 z-[170] bg-black-50"
@@ -403,64 +464,74 @@ function DetailDrawer({
       <aside
         role="dialog"
         aria-modal="true"
-        aria-label="訂單詳情"
+        aria-label={t("scheduledOrders.detailDrawer.ariaLabel")}
         className="ml-auto h-full w-full max-w-md overflow-y-auto border-l border-border-quaternary bg-surface-popup p-6 text-body-s shadow-2xl"
       >
         <div className="flex items-start justify-between">
           <div>
-            <h2 className="font-mono text-body-m">
-              {item.order_id || item.schedule_id || item.source_id}
+            <h2 className={item.order_id ? "font-mono text-body-m" : "text-body-m"} title={item.schedule_id || item.source_id || undefined}>
+              {item.order_id || item.display_name}
             </h2>
             {!item.order_id ? (
               <span className="text-body-xs text-status-warning">
                 {item.source === "plan"
-                  ? "班表計畫編號／尚未下發"
-                  : "排程編號／尚未下發"}
+                  ? t("scheduledOrders.detailDrawer.planNotIssued")
+                  : t("scheduledOrders.detailDrawer.scheduleNotIssued")}
               </span>
             ) : null}
           </div>
-          <IconButton label="關閉" hierarchy="subordinate" variant="standard" icon={<X />} onPress={onClose} />
+          <IconButton label={t("common.close")} hierarchy="subordinate" variant="standard" icon={<X />} onPress={onClose} />
         </div>
         <dl className="mt-8 grid grid-cols-[110px_1fr] gap-y-4 text-body-s">
-          <dt className="text-text-tertiary">訂單名稱</dt>
+          <dt className="text-text-tertiary">{t("scheduledOrders.detailDrawer.orderName")}</dt>
           <dd className="text-right">{item.display_name}</dd>
-          <dt className="text-text-tertiary">顯示分類</dt>
+          <dt className="text-text-tertiary">{t("scheduledOrders.detailDrawer.displayCategory")}</dt>
           <dd className="text-right">
-            {CATEGORIES.find((c) => c.key === item.category)?.label} ·{" "}
-            {item.status}
+            {categoryLabel}
+            {statusLabel && statusLabel !== categoryLabel ? ` · ${statusLabel}` : ""}
           </dd>
-          <dt className="text-text-tertiary">載具名稱</dt>
-          <dd className="text-right">{item.vehicle_code}</dd>
-          <dt className="text-text-tertiary">計畫開始</dt>
+          <dt className="text-text-tertiary">{t("scheduledOrders.detailDrawer.vehicleName")}</dt>
+          <dd className="text-right">{translateOrderBackendText(item.vehicle_code, t, i18n.language)}</dd>
+          <dt className="text-text-tertiary">{t("scheduledOrders.detailDrawer.plannedStart")}</dt>
           <dd className="text-right">
             {formatDateTime(item.planned_start, timeZone)}
           </dd>
-          <dt className="text-text-tertiary">計畫結束</dt>
+          <dt className="text-text-tertiary">{t("scheduledOrders.detailDrawer.plannedEnd")}</dt>
           <dd className="text-right">
             {formatDateTime(item.planned_end, timeZone)}
           </dd>
-          <dt className="text-text-tertiary">實際開始</dt>
+          <dt className="text-text-tertiary">{t("scheduledOrders.detailDrawer.actualStart")}</dt>
           <dd className="text-right">
             {formatDateTime(item.actual_start, timeZone)}
           </dd>
-          <dt className="text-text-tertiary">實際結束</dt>
+          <dt className="text-text-tertiary">{t("scheduledOrders.detailDrawer.actualEnd")}</dt>
           <dd className="text-right">
             {formatDateTime(item.actual_end, timeZone)}
           </dd>
-          <dt className="text-text-tertiary">原因／提示</dt>
+          <dt className="text-text-tertiary">{t("scheduledOrders.detailDrawer.reasonOrHint")}</dt>
           <dd className="text-right">
-            {item.reason || item.status_hint || "未提供"}
+            {rawReasonOrHint
+              ? translateOrderBackendText(rawReasonOrHint, t, i18n.language)
+              : t("scheduledOrders.detailDrawer.notProvided")}
           </dd>
         </dl>
+        {cancellable ? (
+          <div className="mt-6 flex flex-col items-end gap-2">
+            <Button hierarchy="danger" variant="outlined" disabled={cancelling} onPress={() => void cancel()}>
+              {cancelling ? t("scheduledOrders.detailDrawer.cancelling") : t("scheduledOrders.detailDrawer.cancelSchedule")}
+            </Button>
+            {cancelError ? <p role="alert" className="text-body-xs text-status-error-emphasis">{cancelError}</p> : null}
+          </div>
+        ) : null}
         <section className="mt-7 rounded-xl bg-surface-secondary p-4">
           <div className="flex justify-between">
-            <strong>{item.route_name}</strong>
-            <span>{item.stations.length} 站</span>
+            <strong>{translateRouteLabel(item.route_name, t, i18n.language)}</strong>
+            <span>{t("scheduledOrders.detailDrawer.stopCount", { count: item.stations.length })}</span>
           </div>
           <div className="mt-4 space-y-2">
             {item.stations.length === 0 ? (
               <p className="text-body-s text-text-quaternary">
-                此計畫快照未保存可顯示的站序，不以目前路線反向猜測。
+                {t("scheduledOrders.detailDrawer.noStationSnapshot")}
               </p>
             ) : null}
             {item.stations.map((station, index) => (
@@ -491,6 +562,7 @@ function CalendarCard({
   timeZone: string;
   onClick: (item: CalendarItem) => void;
 }) {
+  const { t, i18n } = useTranslation();
   return (
     <button
       type="button"
@@ -505,13 +577,13 @@ function CalendarCard({
           </p>
           <p className="flex items-center gap-2 text-body-s text-text-secondary">
             <Route className="size-4 text-text-quaternary" />
-            {item.route_name}
+            {translateRouteLabel(item.route_name, t, i18n.language)}
           </p>
         </div>
         <div className="space-y-2 text-body-s text-text-secondary">
           <p className="flex items-center gap-2">
             <TrainFront className="size-4 text-text-quaternary" />
-            {item.vehicle_code}
+            {translateOrderBackendText(item.vehicle_code, t, i18n.language)}
           </p>
           <p className="flex items-center gap-2">
             <Clock3 className="size-4 text-text-quaternary" />
@@ -520,13 +592,16 @@ function CalendarCard({
         </div>
       </div>
       {item.status_hint ? (
-        <p className="mt-3 text-body-xs text-status-warning">{item.status_hint}</p>
+        <p className="mt-3 text-body-xs text-status-warning">
+          {translateOrderBackendText(item.status_hint, t, i18n.language)}
+        </p>
       ) : null}
     </button>
   );
 }
 
 export function ScheduledOrdersPage() {
+  const { t, i18n } = useTranslation();
   const auth = useAuth();
   const [options, setOptions] = useState<ScheduleOptions | null>(null);
   const [calendar, setCalendar] = useState<Awaited<
@@ -540,7 +615,8 @@ export function ScheduledOrdersPage() {
   const [vehicle, setVehicle] = useState("");
   const [limitPerGroup, setLimitPerGroup] = useState(20);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
-  const [createOpen, setCreateOpen] = useState(false);
+  // 從派遣調度管理「建立派遣」過來時直接打開建立表單（BUG-003）
+  const [createOpen, setCreateOpen] = useState(takeScheduledOrderCreateRequest);
   const [detail, setDetail] = useState<CalendarItem | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -668,7 +744,7 @@ export function ScheduledOrdersPage() {
             setVehicle(event.target.value);
           }}
           options={[
-            { value: "", label: "全部載具" },
+            { value: "", label: t("scheduledOrders.allVehicles") },
             ...(options?.vehicles.map((item) => ({
               value: item.vehicle_code,
               label: item.display_name,
@@ -685,36 +761,32 @@ export function ScheduledOrdersPage() {
             setSelectedDay(dayKey(Date.now(), timeZone));
           }}
         >
-          今天
+          {t("scheduledOrders.today")}
         </Button>
-        <IconButton label="上一個日期區間" hierarchy="subordinate" variant="standard" icon={<ChevronLeft />} onPress={() => shift(-1)} />
-        <IconButton label="下一個日期區間" hierarchy="subordinate" variant="standard" icon={<ChevronRight />} onPress={() => shift(1)} />
+        <IconButton label={t("scheduledOrders.prevRange")} hierarchy="subordinate" variant="standard" icon={<ChevronLeft />} onPress={() => shift(-1)} />
+        <IconButton label={t("scheduledOrders.nextRange")} hierarchy="subordinate" variant="standard" icon={<ChevronRight />} onPress={() => shift(1)} />
         <strong className="min-w-52 flex-1 text-center text-body-m">
-          {mode === "week" ? `${keys[0]} ～ ${keys[6]}` : selectedDay}
+          {mode === "week"
+            ? t("scheduledOrders.weekRange", { start: keys[0], end: keys[6] })
+            : selectedDay}
         </strong>
         <SegmentedControl
-          label="檢視範圍"
+          label={t("scheduledOrders.viewRangeLabel")}
           value={mode}
           onChange={(next) => {
             setLimitPerGroup(20);
             setMode(next);
           }}
           options={[
-            { id: "day" as const, label: "日" },
-            { id: "week" as const, label: "週" },
+            { id: "day" as const, label: t("scheduledOrders.day") },
+            { id: "week" as const, label: t("scheduledOrders.week") },
           ]}
         />
-        <Button
-          leadingIcon={<Plus />}
-          onPress={() =>
-            auth.can("operations.dispatch.create") ||
-            auth.can("service.scheduled-orders.create")
-              ? setCreateOpen(true)
-              : auth.require("operations.dispatch.create")
-          }
-        >
-          建立排程
-        </Button>
+        {auth.can("operations.dispatch.create") || auth.can("service.scheduled-orders.create") ? (
+          <Button leadingIcon={<Plus />} onPress={() => setCreateOpen(true)}>
+            {t("scheduledOrders.createSchedule")}
+          </Button>
+        ) : null}
       </div>
       {error ? (
         <div
@@ -726,8 +798,7 @@ export function ScheduledOrdersPage() {
       ) : null}
       {calendar?.unscheduled_count ? (
         <div className="mt-4 rounded-lg border border-status-warning-light bg-status-warning-light p-3 text-body-s text-status-warning">
-          另有 {calendar.unscheduled_count}{" "}
-          筆缺少計畫開始時間的舊訂單，未以建立時間推測日期，因此不會歸入日曆。
+          {t("scheduledOrders.unscheduledBanner", { count: calendar.unscheduled_count })}
         </div>
       ) : null}
       <div
@@ -735,7 +806,7 @@ export function ScheduledOrdersPage() {
       >
         {loading && !calendar ? (
           <div className="grid h-full place-items-center text-text-quaternary">
-            正在載入排程…
+            {t("scheduledOrders.loadingSchedules")}
           </div>
         ) : (
           keys.map((key) => {
@@ -753,17 +824,17 @@ export function ScheduledOrdersPage() {
                   className={`mb-3 border-b-2 pb-3 text-center ${key === dayKey(currentNow, timeZone) ? "border-border-theme text-text-theme" : "border-border-quaternary"}`}
                 >
                   <CalendarDays className="mr-2 inline size-4" />
-                  {formatWeekday(key, timeZone)} · {key}{" "}
+                  {formatWeekday(key, timeZone, i18n.language)} · {key}{" "}
                   <span className="rounded-full border border-border-tertiary px-2 text-body-xs">
-                    {dayTotal}筆
+                    {t("scheduledOrders.countBadge", { count: dayTotal })}
                   </span>
                 </header>
                 {items.length === 0 ? (
                   <p className="py-5 text-center text-body-s text-text-quaternary">
-                    此日期沒有排程或訂單
+                    {t("scheduledOrders.emptyDay")}
                   </p>
                 ) : null}
-                {CATEGORIES.map((category) => {
+                {CATEGORY_META.map((category) => {
                   const groupKey = `${key}:${category.key}`;
                   const group = items.filter(
                     (item) => item.category === category.key,
@@ -787,10 +858,10 @@ export function ScheduledOrdersPage() {
                         <ChevronDown
                           className={`size-4 ${isOpen ? "" : "-rotate-90"}`}
                         />
-                        <b>{category.label}</b>
+                        <b>{t(`scheduledOrders.categories.${category.key}`)}</b>
                         <span className="h-px flex-1 bg-link-standard-hover" />
                         <span className="rounded-full border border-border-tertiary px-2 text-body-xs">
-                          {total}筆
+                          {t("scheduledOrders.countBadge", { count: total })}
                         </span>
                       </button>
                       {isOpen ? (
@@ -815,8 +886,8 @@ export function ScheduledOrdersPage() {
                               disabled={limitPerGroup >= 200}
                             >
                               {limitPerGroup >= 200
-                                ? `已顯示前 ${group.length} 筆，請縮小載具或日期範圍`
-                                : `載入更多（已顯示 ${group.length} / ${total}）`}
+                                ? t("scheduledOrders.loadMoreMax", { shown: group.length })
+                                : t("scheduledOrders.loadMore", { shown: group.length, total })}
                             </Button>
                           ) : null}
                         </div>
@@ -843,7 +914,15 @@ export function ScheduledOrdersPage() {
         />
       ) : null}
       {detail ? (
-        <DetailDrawer item={detail} timeZone={timeZone} onClose={closeDetail} />
+        <DetailDrawer
+          item={detail}
+          timeZone={timeZone}
+          onClose={closeDetail}
+          onCancelled={() => {
+            closeDetail();
+            void load(true);
+          }}
+        />
       ) : null}
     </div>
   );

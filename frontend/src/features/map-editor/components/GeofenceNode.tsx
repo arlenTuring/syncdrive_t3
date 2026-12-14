@@ -1,6 +1,7 @@
 import { Paintbrush, Plus, RotateCw, Trash2 } from 'lucide-react'
 import type { RefObject } from 'react'
 import { memo, useCallback, useMemo, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { MapFloatingAnchorPortal } from './MapFloatingAnchorPortal'
 import type { GeofenceFacility } from '../types/facility'
 import { metersToWorldPx, worldPxToMeters } from '../constants/map'
@@ -155,6 +156,7 @@ export const GeofenceNode = memo(function GeofenceNode({
   onCancelFormatPaint,
   showFacilityToolbar = true,
 }: GeofenceNodeProps) {
+  const { t } = useTranslation()
   const params = getGeofenceParams(facility)
   const [draft, setDraft] = useState<GeofenceDraft | null>(null)
 
@@ -633,7 +635,7 @@ export const GeofenceNode = memo(function GeofenceNode({
                 left: mid.x - wrapLeft,
                 top: mid.y - wrapTop,
               }}
-              title="在此邊新增頂點"
+              title={t('mapFenceExt.geofenceNode.addVertexOnEdge')}
               onPointerDown={(e) => onAddVertex(i, e)}
             >
               <Plus className="size-3.5" strokeWidth={2.75} aria-hidden />
@@ -681,7 +683,7 @@ export const GeofenceNode = memo(function GeofenceNode({
                 top: pos.y - wrapTop,
                 cursor: pos.cursor,
               }}
-              title="拖曳以縮放圍籬"
+              title={t('mapFenceExt.geofenceNode.scaleFence')}
               onPointerDown={(e) => onScaleHandlePointerDown(corner, e)}
               onMouseDown={(e) => e.stopPropagation()}
               onPointerMove={onPointerMove}
@@ -779,7 +781,7 @@ export const GeofenceNode = memo(function GeofenceNode({
               <button
                 type="button"
                 className="rounded border border-violet-700/80 bg-violet-950/90 p-1 text-violet-200 hover:bg-violet-900"
-                title="複製格式（大小、角度、框線、填色、字級；僅可貼到相同圍籬）"
+                title={t('mapFenceExt.geofenceNode.formatPaint')}
                 onPointerDown={(e) => e.stopPropagation()}
                 onMouseDown={(e) => e.stopPropagation()}
                 onClick={(e) => {
@@ -794,7 +796,7 @@ export const GeofenceNode = memo(function GeofenceNode({
               <button
                 type="button"
                 className="rounded border border-border-danger-light bg-status-error-light p-1 text-status-error-emphasis hover:bg-status-error-light"
-                title="刪除圍籬"
+                title={t('mapFenceExt.geofenceNode.deleteFence')}
                 onPointerDown={(e) => e.stopPropagation()}
                 onMouseDown={(e) => e.stopPropagation()}
                 onClick={(e) => {
@@ -843,6 +845,7 @@ function GeofenceLabelView({
   onPointerMove,
   onPointerEnd,
 }: LabelViewProps) {
+  const { t } = useTranslation()
   const labelChrome = readOnly
     ? ''
     : invalid
@@ -908,12 +911,12 @@ function GeofenceLabelView({
       onPointerUp={readOnly ? undefined : onPointerEnd}
       onPointerCancel={readOnly ? undefined : onPointerEnd}
     >
-      {label.text || (readOnly ? '' : '文字')}
+      {label.text || (readOnly ? '' : t('mapFenceExt.geofenceNode.textPlaceholder'))}
       {selected && !readOnly && (
         <button
           type="button"
           className="absolute -right-2 -top-2 flex size-5 items-center justify-center rounded-full border border-border-theme bg-surface-primary text-text-theme"
-          title="旋轉文字"
+          title={t('mapFenceExt.geofenceNode.rotateText')}
           onPointerDown={(e) => onBeginRotate(e, label)}
         >
           <RotateCw className="size-2.5" />

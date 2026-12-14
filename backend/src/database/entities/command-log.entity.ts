@@ -39,4 +39,11 @@ export class CommandLog {
 
   @Column({ type: 'bigint', name: 'acked_at', nullable: true })
   ackedAt: string;
+
+  // 車端 ack 的 status（ACCEPTED／REJECTED）與拒絕原因；舊版車端不帶時為 null
+  @Column({ type: 'varchar', length: 16, name: 'ack_status', nullable: true })
+  ackStatus: string | null;
+
+  @Column({ type: 'text', name: 'ack_reason', nullable: true })
+  ackReason: string | null;
 }

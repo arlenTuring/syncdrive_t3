@@ -29,6 +29,8 @@ import {
 } from './thresholdSettings'
 import { Button, IconButton, SegmentedControl, Tabs, tabPanelProps } from '../../components/ui';
 import { HEALTH_SERIES_COLOR } from './components/healthSeriesColors';
+import { useAuth } from '../access-control/AuthContext'
+import { translateSystemFoundationText } from './systemFoundationSettings'
 
 type TabKey = 'health' | 'settings' | 'advanced'
 
@@ -55,8 +57,12 @@ export function SystemFoundationPage({
   initialTab?: TabKey
   initialAdvancedSection?: AdvancedManagementSection
 }) {
-  const { t } = useTranslation()
-  const [tab, setTab] = useState<TabKey>(initialTab)
+  const { t, i18n } = useTranslation()
+  const auth = useAuth()
+  // 進階管理（儀表板編輯、資料管理）兩樣都沒權限就不顯示這個頁籤（BUG-083）
+  const canAdvanced = auth.can('dashboard.dashboard.edit') || auth.can('system.data-admin.view')
+  const [pickedTab, setTab] = useState<TabKey>(initialTab)
+  const tab: TabKey = pickedTab === 'advanced' && !canAdvanced ? 'settings' : pickedTab
   const [range, setRange] = useState<HealthHistoryRange>('6h')
   const [snapshot, setSnapshot] = useState<SystemHealthSnapshot | null>(null)
   const [points, setPoints] = useState<HistoryPoint[]>([])
@@ -113,7 +119,7 @@ export function SystemFoundationPage({
           items={[
             { id: 'health' as const, label: t('systemFoundation.tabHealth') },
             { id: 'settings' as const, label: t('systemFoundation.tabSettings') },
-            { id: 'advanced' as const, label: t('systemFoundation.tabAdvanced') },
+            ...(canAdvanced ? [{ id: 'advanced' as const, label: t('systemFoundation.tabAdvanced') }] : []),
           ]}
         />
         {tab === 'health' ? (
@@ -140,7 +146,7 @@ export function SystemFoundationPage({
         <>
           {error ? (
             <div className="rounded-lg border border-border-danger-light bg-status-error-light px-4 py-3 text-body-s text-status-error-emphasis">
-              {error}
+              {translateSystemFoundationText(error, i18n.language)}
             </div>
           ) : null}
 
@@ -203,17 +209,23 @@ export function SystemFoundationPage({
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
               {(snapshot?.services ?? []).map((svc) => {
                 const labelKey = `systemFoundation.health.services.${svc.id}`
+                const detailKey = `systemFoundationExt.serviceDetails.${svc.id}`
                 const statusMessage =
                   svc.status === 'ok'
                     ? t('systemFoundation.health.statusOk')
                     : svc.message === '連線失敗'
                       ? t('systemFoundation.health.statusFail')
-                      : svc.message
+                      : svc.message === 'timeout'
+                        ? t('systemFoundationExt.healthErrors.timeout', { defaultValue: '連線逾時' })
+                        : translateSystemFoundationText(svc.message, i18n.language)
+                const serviceDetail = t(detailKey, {
+                  defaultValue: translateSystemFoundationText(svc.detail, i18n.language),
+                })
                 return (
                   <ServiceStatusCard
                     key={svc.id}
-                    label={t(labelKey, { defaultValue: svc.label })}
-                    detail={svc.detail}
+                    label={t(labelKey, { defaultValue: translateSystemFoundationText(svc.label, i18n.language) })}
+                    detail={serviceDetail}
                     ok={svc.status === 'ok'}
                     message={statusMessage}
                   />
@@ -270,7 +282,7 @@ export function SystemFoundationPage({
         open={thresholdOpen}
         initial={thresholdSettings}
         saving={thresholdSaving}
-        error={thresholdError}
+        error={thresholdError ? translateSystemFoundationText(thresholdError, i18n.language) : null}
         onCancel={() => {
           if (thresholdSaving) return
           setThresholdError(null)

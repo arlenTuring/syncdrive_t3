@@ -72,7 +72,8 @@ export class VideoHistoryService implements OnModuleInit, OnModuleDestroy {
     const from = epoch(fromRaw, '開始時間');
     const to = epoch(toRaw, '結束時間');
     if (to <= from) throw new BadRequestException('結束時間必須晚於開始時間');
-    if (to - from > max) throw new BadRequestException(`查詢區間最長 ${Math.round(max / 3_600_000)} 小時`);
+    // 畫面的結束時間包含最後那一秒（＋1 秒），剛好選滿上限也要放行（BUG-028）
+    if (to - from > max + 1_000) throw new BadRequestException(`查詢區間最長 ${Math.round(max / 3_600_000)} 小時`);
     return { from, to };
   }
 

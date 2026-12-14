@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import DashboardEditor from '../../dashboard'
 import { DataManagementPanel } from './DataManagementPanel'
 import { Tabs, tabPanelProps } from '../../../components/ui';
+import { useAuth } from '../../access-control/AuthContext'
 
 export type AdvancedManagementSection = 'dashboard' | 'data'
 
@@ -12,7 +13,11 @@ export function AdvancedManagementPanel({
   initialSection?: AdvancedManagementSection
 }) {
   const { t } = useTranslation()
-  const [section, setSection] = useState<AdvancedManagementSection>(initialSection)
+  // 儀表板編輯器只給有編輯權限的人（BUG-083：檢視人員看得到新增、刪除平面與進入編輯）
+  const canEditDashboard = useAuth().can('dashboard.dashboard.edit')
+  const sections: AdvancedManagementSection[] = canEditDashboard ? ['dashboard', 'data'] : ['data']
+  const [picked, setSection] = useState<AdvancedManagementSection>(initialSection)
+  const section = sections.includes(picked) ? picked : sections[0]
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-border-quaternary bg-surface-sub-background">
@@ -21,7 +26,7 @@ export function AdvancedManagementPanel({
           idBase="advanced-management"
           value={section}
           onChange={setSection}
-          items={(['dashboard', 'data'] as const).map((id) => ({ id, label: t(`systemFoundation.advanced.${id}`) }))}
+          items={sections.map((id) => ({ id, label: t(`systemFoundation.advanced.${id}`) }))}
         />
       </div>
       <div {...tabPanelProps('advanced-management', section)} className="min-h-0 flex-1 overflow-hidden">

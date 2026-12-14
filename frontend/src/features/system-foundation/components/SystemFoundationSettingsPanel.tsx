@@ -10,21 +10,23 @@ import {
   saveSystemFoundationSettings,
   type HttpsCertificateStatus,
 } from '../api/systemFoundationSettingsApi'
+import { forgetVehicleMaxSpeedKmh } from '../api/vehicleSpeedLimits'
 import {
   cloneFoundationSettings,
   createDefaultSystemFoundationSettings,
-  APPROVAL_VALIDITY_OPTIONS,
   AUDITOR_ROLE_OPTIONS,
   CIPHER_SUITE_OPTIONS,
   daysUntilSslExpiry,
   FOUNDATION_SECTIONS,
   formatNtpSyncTime,
   formatSslExpiresAtUtc,
-  INTERVAL_OPTIONS,
-  MQTT_AUTH_MODE_OPTIONS,
-  MQTT_QOS_OPTIONS,
-  TIME_ZONE_OPTIONS,
-  TIMEOUT_ACTION_OPTIONS,
+  getApprovalValidityOptions,
+  getIntervalOptions,
+  getMqttAuthModeOptions,
+  getMqttQosOptions,
+  getTimeoutActionOptions,
+  getTimeZoneOptions,
+  translateSystemFoundationText,
   UI_LOCALE_OPTIONS,
   type FoundationSectionId,
   type SystemFoundationSettings,
@@ -44,14 +46,18 @@ import { DataRetentionSettings } from './DataRetentionSettings'
 import { useAdminModePreference } from '../../schedule-management/utils/adminModePreference'
 import { useSupervisorApprovalPreference } from '../../schedule-management/utils/supervisorApprovalPreference'
 import { Button } from '../../../components/ui';
+import { useAuth } from '../../access-control/AuthContext';
 import { APP_VERSION, APP_VERSION_DATE } from '../../../config/appVersion';
 
 /** 一組全域參數：標題與用途放在上方，讓人知道這些值給哪裡用 */
 function ParamGroup({ title, usage, children }: { title: string; usage: string; children: ReactNode }) {
+  const { t } = useTranslation()
   return (
     <section>
       <h3 className="text-body-m-bold text-text-primary">{title}</h3>
-      <p className="mb-3 mt-0.5 text-body-xs text-text-quaternary">用途：{usage}</p>
+      <p className="mb-3 mt-0.5 text-body-xs text-text-quaternary">
+        {t('systemFoundationExt.globalParamsExt.usagePrefix', { usage, defaultValue: `用途：${usage}` })}
+      </p>
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">{children}</div>
     </section>
   )
@@ -65,6 +71,8 @@ function SectionTitle({ children }: { children: string }) {
 
 export function SystemFoundationSettingsPanel() {
   const { t, i18n } = useTranslation()
+  // 沒有編輯權限不顯示儲存與更換憑證（BUG-083）
+  const canEdit = useAuth().can('system.foundation.edit')
   const [section, setSection] = useState<FoundationSectionId>('locale')
   const [adminMode, setAdminMode] = useAdminModePreference()
   const [supervisorApproval, setSupervisorApproval] = useSupervisorApprovalPreference()
@@ -129,6 +137,8 @@ export function SystemFoundationSettingsPanel() {
     setError(null)
     void saveSystemFoundationSettings(draft)
       .then(async (next) => {
+        // 車速上限可能改了：降級、圍籬表單下次重讀
+        forgetVehicleMaxSpeedKmh()
         setSaved(next)
         setDraft(cloneFoundationSettings(next))
         // 儲存系統預設語系後同步介面
@@ -205,7 +215,7 @@ export function SystemFoundationSettingsPanel() {
           </div>
         ) : loadError ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-3">
-            <p className="text-body-s text-status-error-emphasis">{loadError}</p>
+            <p className="text-body-s text-status-error-emphasis">{translateSystemFoundationText(loadError, i18n.language)}</p>
             <Button hierarchy="subordinate" variant="tonal" onPress={() => void load()}>
               {t('common.retry')}
             </Button>
@@ -234,7 +244,7 @@ export function SystemFoundationSettingsPanel() {
                     <SelectField
                       label={t('systemFoundation.locale.timeZone')}
                       value={draft.locale.timeZone}
-                      options={TIME_ZONE_OPTIONS}
+                      options={getTimeZoneOptions(t)}
                       onChange={(v) =>
                         setDraft((prev) => ({
                           ...prev,
@@ -274,7 +284,7 @@ export function SystemFoundationSettingsPanel() {
                       <SelectField
                         label={t('systemFoundation.ntp.syncInterval')}
                         value={draft.ntp.syncInterval}
-                        options={INTERVAL_OPTIONS}
+                        options={getIntervalOptions(t)}
                         onChange={(v) =>
                           setDraft((prev) => ({
                             ...prev,
@@ -302,6 +312,19 @@ export function SystemFoundationSettingsPanel() {
                       />
                     </div>
                     <div className="rounded-xl border border-border-quaternary bg-surface-sub-background px-4 py-3 text-body-s">
+                      <p className="pb-1.5 text-body-xs text-text-tertiary">{t('systemFoundation.ntp.measureHint')}</p>
+                      {saved.runtime?.ntp.server ? (
+                        <div className="flex flex-wrap items-center justify-between gap-2 py-1.5">
+                          <span className="text-text-tertiary">{t('systemFoundation.ntp.measuredServer')}</span>
+                          <span className="text-text-primary">{saved.runtime.ntp.server}</span>
+                        </div>
+                      ) : null}
+                      {saved.runtime?.ntp.lastError ? (
+                        <div className="flex flex-wrap items-center justify-between gap-2 py-1.5">
+                          <span className="text-text-tertiary">{t('systemFoundation.ntp.lastError')}</span>
+                          <span className="text-status-warning">{translateSystemFoundationText(saved.runtime.ntp.lastError, i18n.language)}</span>
+                        </div>
+                      ) : null}
                       <div className="flex flex-wrap items-center justify-between gap-2 py-1.5">
                         <span className="text-text-tertiary">
                           {t('systemFoundation.ntp.lastSync')}
@@ -328,12 +351,18 @@ export function SystemFoundationSettingsPanel() {
                         >
                           {draft.ntp.currentOffsetMs == null
                             ? '—'
-                            : `${draft.ntp.currentOffsetMs >= 0 ? '+' : ''}${draft.ntp.currentOffsetMs.toFixed(3)} ms（${
-                                Math.abs(draft.ntp.currentOffsetMs) <=
-                                draft.ntp.maxDriftMs
-                                  ? t('systemFoundation.ntp.normal')
-                                  : t('systemFoundation.ntp.overThreshold')
-                              }）`}
+                            : t('systemFoundationExt.form.offsetWithStatus', {
+                                offset: `${draft.ntp.currentOffsetMs >= 0 ? '+' : ''}${draft.ntp.currentOffsetMs.toFixed(3)}`,
+                                status:
+                                  Math.abs(draft.ntp.currentOffsetMs) <= draft.ntp.maxDriftMs
+                                    ? t('systemFoundation.ntp.normal')
+                                    : t('systemFoundation.ntp.overThreshold'),
+                                defaultValue: `${draft.ntp.currentOffsetMs >= 0 ? '+' : ''}${draft.ntp.currentOffsetMs.toFixed(3)} ms（${
+                                  Math.abs(draft.ntp.currentOffsetMs) <= draft.ntp.maxDriftMs
+                                    ? t('systemFoundation.ntp.normal')
+                                    : t('systemFoundation.ntp.overThreshold')
+                                }）`,
+                              })}
                         </span>
                       </div>
                     </div>
@@ -382,7 +411,7 @@ export function SystemFoundationSettingsPanel() {
                   </div>
                   <div className="space-y-5">
                     {certLoadError ? (
-                      <p className="text-body-xs text-status-error-emphasis">{certLoadError}</p>
+                      <p className="text-body-xs text-status-error-emphasis">{translateSystemFoundationText(certLoadError, i18n.language)}</p>
                     ) : null}
 
                     <div>
@@ -518,17 +547,17 @@ export function SystemFoundationSettingsPanel() {
                         </label>
                         {rotateError ? (
                           <p className="text-body-xs text-status-error-emphasis">
-                            {rotateError}
+                            {translateSystemFoundationText(rotateError, i18n.language)}
                           </p>
                         ) : null}
-                        <Button
+                        {canEdit ? <Button
                           disabled={rotating || !certPem.trim() || !keyPem.trim()}
                           onPress={onRotateCertificate}
                         >
                           {rotating
                             ? t('systemFoundation.ssl.rotating')
                             : t('systemFoundation.ssl.rotate')}
-                        </Button>
+                        </Button> : null}
                       </div>
                     </div>
 
@@ -638,7 +667,7 @@ export function SystemFoundationSettingsPanel() {
                           value={String(
                             draft.security.approvalValidityMinutes,
                           )}
-                          options={APPROVAL_VALIDITY_OPTIONS}
+                          options={getApprovalValidityOptions(t)}
                           onChange={(v) =>
                             setDraft((prev) => ({
                               ...prev,
@@ -654,7 +683,7 @@ export function SystemFoundationSettingsPanel() {
                         <SelectField
                           label={t('systemFoundation.security.timeoutAction')}
                           value={draft.security.timeoutAction}
-                          options={TIMEOUT_ACTION_OPTIONS}
+                          options={getTimeoutActionOptions(t)}
                           onChange={(v) =>
                             setDraft((prev) => ({
                               ...prev,
@@ -676,6 +705,22 @@ export function SystemFoundationSettingsPanel() {
                 <>
                   <SectionTitle>{sectionLabel}</SectionTitle>
                   <div className="space-y-4">
+                    {saved.runtime?.mqtt ? (
+                      <div className="rounded-xl border border-border-quaternary bg-surface-sub-background px-4 py-3 text-body-s">
+                        <div className="flex flex-wrap items-center justify-between gap-2 py-1.5">
+                          <span className="text-text-tertiary">{t('systemFoundation.mqtt.runtimeTitle')}</span>
+                          <span className="tabular-nums text-text-primary">
+                            {saved.runtime.mqtt.host}:{saved.runtime.mqtt.port}
+                            {t('systemFoundationExt.form.lparen', { defaultValue: '（' })}
+                            <span className={saved.runtime.mqtt.reachable ? 'text-status-success' : 'text-status-error-emphasis'}>
+                              {saved.runtime.mqtt.reachable ? t('systemFoundation.mqtt.runtimeReachable') : t('systemFoundation.mqtt.runtimeUnreachable')}
+                            </span>
+                            {t('systemFoundationExt.form.rparen', { defaultValue: '）' })}
+                          </span>
+                        </div>
+                        <p className="pt-1.5 text-body-xs text-text-tertiary">{t('systemFoundation.mqtt.runtimeHint')}</p>
+                      </div>
+                    ) : null}
                     <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                       <TextField
                         label={t('systemFoundation.mqtt.brokerHost')}
@@ -702,7 +747,7 @@ export function SystemFoundationSettingsPanel() {
                       <SelectField
                         label={t('systemFoundation.mqtt.authMode')}
                         value={draft.mqtt.authMode}
-                        options={MQTT_AUTH_MODE_OPTIONS}
+                        options={getMqttAuthModeOptions(t)}
                         onChange={(v) =>
                           setDraft((prev) => ({
                             ...prev,
@@ -716,7 +761,7 @@ export function SystemFoundationSettingsPanel() {
                       <SelectField
                         label={t('systemFoundation.mqtt.qos')}
                         value={String(draft.mqtt.qos)}
-                        options={MQTT_QOS_OPTIONS}
+                        options={getMqttQosOptions(t)}
                         onChange={(v) =>
                           setDraft((prev) => ({
                             ...prev,
@@ -783,9 +828,33 @@ export function SystemFoundationSettingsPanel() {
                 <>
                   <SectionTitle>{sectionLabel}</SectionTitle>
                   <div className="space-y-6">
-                    <ParamGroup title="班次營運" usage="班車延誤事件、班次統計、班次運行紀錄、儀表板，以及給乘客與對外 API 的 ETA 延誤狀態">
+                    <ParamGroup
+                      title={t('systemFoundationExt.globalParamsExt.vehicleTitle', { defaultValue: '車輛' })}
+                      usage={t('systemFoundationExt.globalParamsExt.vehicleUsage', { defaultValue: '系統上線的設計值。降級運轉的限速、虛擬圍籬的速限、解除後恢復車速都不能超過它' })}
+                    >
                       <NumberStepperField
-                        label="班車延誤判定（超過計畫）"
+                        label={t('systemFoundationExt.globalParamsExt.vehicleMaxSpeed', { defaultValue: '車輛最高設計車速' })}
+                        value={draft.globalParams.vehicleMaxSpeedKmh}
+                        unit="km/h"
+                        min={1}
+                        max={200}
+                        onChange={(v) =>
+                          setDraft((prev) => ({
+                            ...prev,
+                            globalParams: {
+                              ...prev.globalParams,
+                              vehicleMaxSpeedKmh: v,
+                            },
+                          }))
+                        }
+                      />
+                    </ParamGroup>
+                    <ParamGroup
+                      title={t('systemFoundationExt.globalParamsExt.tripOpsTitle', { defaultValue: '班次營運' })}
+                      usage={t('systemFoundationExt.globalParamsExt.tripOpsUsage', { defaultValue: '班車延誤事件、班次統計、班次運行紀錄、儀表板，以及給乘客與對外 API 的 ETA 延誤狀態' })}
+                    >
+                      <NumberStepperField
+                        label={t('systemFoundationExt.globalParamsExt.tripDelayTolerance', { defaultValue: '班車延誤判定（超過計畫）' })}
                         value={draft.globalParams.tripDelayToleranceSeconds}
                         unit={t('systemFoundation.mqtt.seconds')}
                         min={0}
@@ -801,7 +870,7 @@ export function SystemFoundationSettingsPanel() {
                         }
                       />
                       <NumberStepperField
-                        label="班車嚴重延誤判定（超過計畫）"
+                        label={t('systemFoundationExt.globalParamsExt.tripMajorDelay', { defaultValue: '班車嚴重延誤判定（超過計畫）' })}
                         value={draft.globalParams.tripMajorDelaySeconds}
                         unit={t('systemFoundation.mqtt.seconds')}
                         min={0}
@@ -817,13 +886,16 @@ export function SystemFoundationSettingsPanel() {
                         }
                       />
                     </ParamGroup>
-                    <ParamGroup title="降級運轉" usage="降級解除時，車輛恢復使用的車速上限（降級運轉管理）">
+                    <ParamGroup
+                      title={t('systemFoundationExt.globalParamsExt.degradedTitle', { defaultValue: '降級運轉' })}
+                      usage={t('systemFoundationExt.globalParamsExt.degradedUsage', { defaultValue: '降級解除時，車輛恢復使用的車速上限（降級運轉管理）' })}
+                    >
                       <NumberStepperField
-                        label="解除後恢復車速上限"
+                        label={t('systemFoundationExt.globalParamsExt.recoverySpeedLimit', { defaultValue: '解除後恢復車速上限' })}
                         value={draft.globalParams.defaultVehicleSpeedLimitKmh}
                         unit="km/h"
                         min={1}
-                        max={200}
+                        max={draft.globalParams.vehicleMaxSpeedKmh}
                         onChange={(v) =>
                           setDraft((prev) => ({
                             ...prev,
@@ -883,10 +955,10 @@ export function SystemFoundationSettingsPanel() {
             </div>
 
             {/* 操作模式是這台瀏覽器的偏好、切換即生效，不走系統設定的儲存流程；版本資訊只供查看 */}
-            {section === 'operation' || section === 'dataRetention' || section === 'backup' || section === 'version' ? null : (
+            {!canEdit || section === 'operation' || section === 'dataRetention' || section === 'backup' || section === 'version' ? null : (
               <SettingsFooter
                 saving={saving}
-                error={error}
+                error={error ? translateSystemFoundationText(error, i18n.language) : null}
                 onCancel={onCancel}
                 onSave={onSave}
               />

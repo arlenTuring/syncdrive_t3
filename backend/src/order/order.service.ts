@@ -22,11 +22,13 @@ import { OrderEvent } from '../database/entities/order-event.entity';
 import { OrderMqttPublisher } from './order-mqtt.publisher';
 import { OrderRouteService } from './order-route.service';
 import { deriveOperationActionFromTaskGroup } from './task-group.util';
-import { orderBusinessKindFilterSql } from './order-business-kind';
+import { orderBusinessKind, orderBusinessKindFilterSql } from './order-business-kind';
+import { isOperatingDay, operatingDayOf, operatingDayStart } from '../operating-day/operating-day';
 import { DatasourceInvalidationService } from '../events/datasource-invalidation.service';
 import { OperatingClockService } from '../operating-day/operating-clock.service';
 import { MapService } from '../map/map.service';
 import { SystemFoundationSettingsService } from '../system-health/system-foundation-settings.service';
+import type { CancelSource } from './order-close-reason';
 import {
   ExecutionStatusKey,
   LIST_COLUMNS,
@@ -54,6 +56,8 @@ export type CancelOptions = {
   resend?: boolean;
   /** 故障中的單也記下取消，之後不能再由車端復歸（被別張單取代時用） */
   retireFaulted?: boolean;
+  /** 誰發起的取消：寫進 payload.cancel_source，介面據此顯示「已改派」而不是「已取消」 */
+  source?: CancelSource;
 };
 
 const VALID_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
@@ -177,6 +181,17 @@ export type OperationMqttPayload = {
   maint_type_label?: string;
   timestamp?: number;
 };
+
+/** 計畫時間篩選：毫秒數字，或可解析的日期時間字串（ISO）；其他回 400 */
+export function parsePlannedStartBound(value: unknown, field: string): number | null {
+  if (value === undefined || value === null || value === '') return null;
+  const text = String(value).trim();
+  const ms = /^\d{1,16}$/.test(text) ? Number(text) : /^\d{4}-\d{2}-\d{2}/.test(text) ? Date.parse(text) : NaN;
+  if (!Number.isFinite(ms)) {
+    throw new BadRequestException(`${field} 要是毫秒時間或日期時間（例如 2026-12-12T00:00:00+08:00），目前是 ${text.slice(0, 40)}`);
+  }
+  return ms;
+}
 
 @Injectable()
 export class OrderService {
@@ -510,11 +525,17 @@ export class OrderService {
       );
     }
 
-    if (query.planned_start_from) {
-      qb.andWhere('o.planned_start >= :from', { from: query.planned_start_from });
+    // BUG-042：原本直接丟給資料庫，abc 或 2026-12-12 會回 500
+    const from = parsePlannedStartBound(query.planned_start_from, 'planned_start_from');
+    const to = parsePlannedStartBound(query.planned_start_to, 'planned_start_to');
+    if (from != null && to != null && from > to) {
+      throw new BadRequestException('計畫時間區間的開始晚於結束，請重新選擇');
     }
-    if (query.planned_start_to) {
-      qb.andWhere('o.planned_start <= :to', { to: query.planned_start_to });
+    if (from != null) {
+      qb.andWhere('o.planned_start >= :from', { from: String(from) });
+    }
+    if (to != null) {
+      qb.andWhere('o.planned_start <= :to', { to: String(to) });
     }
 
     const execStatus = query.execution_status;
@@ -559,7 +580,8 @@ export class OrderService {
      * 精確總數兩段分開數再相加——原本整段 CASE 每查一次都要逐列讀完整張表（含 payload）。
      */
     const kinds: Array<'MAINLINE' | 'TRANSITION' | 'MAINTENANCE' | 'TEST'> =
-      tab === 'maintenance' ? ['MAINTENANCE'] : ['MAINLINE', 'TRANSITION', 'TEST'];
+      // 入廠、出廠、調車這類過渡班次歸整備班次頁籤；正線頁籤只列載客正線（BUG-029）
+      tab === 'maintenance' ? ['MAINTENANCE', 'TRANSITION'] : ['MAINLINE', 'TEST'];
     const kind = orderBusinessKindFilterSql('o', kinds);
     const countWhere = async (condition: string) => {
       const raw = await qb.clone().andWhere(condition).select('COUNT(*)', 'cnt').getRawOne<{ cnt: string }>();
@@ -596,6 +618,68 @@ export class OrderService {
       page_size: pageSize,
       time_zone: timeZone,
     };
+  }
+
+  /**
+   * 派遣調度管理（BUG-003）：某營運日實際派出的訂單。
+   *
+   * 營運日以訂單 payload.operating_day 為準（次日凌晨的班次仍屬原營運日）；舊單沒有這個欄位時，
+   * 用計畫發車落在當天判斷。計畫發車先用前後 6 小時的區間縮小範圍，再比對營運日。
+   */
+  async listDispatchDay(day?: string) {
+    const today = operatingDayOf(this.toOperating(Date.now()));
+    if (day && !isOperatingDay(day)) throw new BadRequestException(`營運日不對（格式要 YYYY-MM-DD，且是存在的日期）：${day}`);
+    const target = day || today;
+    const start = operatingDayStart(target);
+    if (start == null) throw new BadRequestException('營運日格式不正確');
+    const end = start + 24 * 60 * 60 * 1000;
+    const { entities, raw } = await this.orderRepository
+      .createQueryBuilder('o')
+      .where('o.planned_start >= :from AND o.planned_start < :to', {
+        from: String(start - 6 * 60 * 60 * 1000),
+        to: String(end + 6 * 60 * 60 * 1000),
+      })
+      .andWhere(
+        `(o.payload->>'operating_day' = :day
+          OR (COALESCE(o.payload->>'operating_day', '') = '' AND o.planned_start >= :start AND o.planned_start < :end))`,
+        { day: target, start: String(start), end: String(end) },
+      )
+      .select(LIST_COLUMNS.map((column) => `o.${column}`))
+      .addSelect(LIST_PAYLOAD_SQL, 'list_payload')
+      .addSelect(
+        `jsonb_strip_nulls(jsonb_build_object(
+          'kind', o.payload->'kind', 'source', o.payload->'source', 'task_type', o.payload->'task_type',
+          'maintenance_task_type', o.payload->'maintenance_task_type',
+          'origin_name', COALESCE(o.payload->'origin'->'name', o.payload->'stations'->0->'station_name')
+        ))`,
+        'dispatch_payload',
+      )
+      .orderBy('o.planned_start', 'ASC', 'NULLS LAST')
+      .addOrderBy('o.order_id', 'ASC')
+      .getRawAndEntities<{ list_payload: Record<string, unknown> | null; dispatch_payload: Record<string, unknown> | null }>();
+    const timeZone = await this.displayTimeZone();
+    const items = entities.map((entity, index) => {
+      const extra = raw[index]?.dispatch_payload ?? {};
+      entity.payload = { ...(raw[index]?.list_payload ?? {}), ...extra };
+      const item = toShiftRecordListItem(entity, timeZone);
+      return {
+        order_id: item.order_id,
+        trip_code: item.trip_code,
+        vehicle_code: item.vehicle_code,
+        business_kind: orderBusinessKind({ lineKind: entity.lineKind, payload: entity.payload }) ?? null,
+        execution_status: item.execution_status,
+        execution_status_label: item.execution_status_label,
+        route_label: item.route_label,
+        origin_name: typeof extra.origin_name === 'string' ? extra.origin_name : null,
+        source: typeof extra.source === 'string' ? extra.source : null,
+        depart_time: item.depart_time,
+        end_time: item.end_time,
+        planned_start: item.planned_start,
+        delay_minutes: item.delay_minutes,
+        created_at: entity.createdAt ?? null,
+      };
+    });
+    return { day: target, today, time_zone: timeZone, items };
   }
 
   async getOrderDetail(id: string) {
@@ -877,6 +961,7 @@ export class OrderService {
     if (options.retireFaulted && order.status === OrderStatus.FAULTED) {
       const payload = (order.payload ?? {}) as Record<string, unknown>;
       if (payload.cancel_requested_at) return order;
+      // 不記 cancel_source：這張是真的故障過，被取代不代表它沒故障
       order.payload = { ...payload, cancel_requested_at: Date.now(), closed_reason: payload.closed_reason ?? 'superseded' };
       const saved = await this.orderRepository.save(order);
       this.orderMqttPublisher.publishCancel(saved.vehicleCode, saved.id);
@@ -904,7 +989,7 @@ export class OrderService {
       return order;
     }
 
-    order.payload = { ...payload, cancel_requested_at: Date.now() };
+    order.payload = { ...payload, cancel_requested_at: Date.now(), ...(options.source ? { cancel_source: options.source } : {}) };
     const saved = await this.orderRepository.save(order);
     this.orderMqttPublisher.publishCancel(saved.vehicleCode, saved.id);
     this.datasourceInvalidation.emitOrderLifecycle(saved.vehicleCode);

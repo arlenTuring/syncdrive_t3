@@ -86,23 +86,57 @@ function toRow(plane: DashboardPlane): DashboardPlaneRow {
   };
 }
 
+/**
+ * 上次從伺服器讀到（或存回來）的版面與版本；null＝這個分頁還沒成功讀過伺服器。
+ *
+ * <strong>沒讀過伺服器就不整批存。</strong>以前後端空的時候會把瀏覽器暫存整批送上去，
+ * 換資料庫或刪過的版面會從別台瀏覽器「復活」（BUG-050）。現在整批存只帶讀過的版面
+ * 與版本：伺服器上有人改過、或別人剛新增的，後端回 409 不覆蓋；也只會刪掉讀過的版面。
+ */
+let knownServerVersions: Map<string, number> | null = null;
+
+function rememberServerPlanes(rows: DashboardPlaneRow[]): void {
+  knownServerVersions = new Map(rows.map((row) => [row.planeId, row.version ?? 0]));
+}
+
+export function hasLoadedServerPlanes(): boolean {
+  return knownServerVersions !== null;
+}
+
 export async function fetchDashboardPlanes(): Promise<DashboardPlane[]> {
   const res = await fetch(`${backendUrl()}/${PLANES}`);
   if (!res.ok) throw new Error(`圖台版面載入失敗（${res.status}）`);
   const rows = (await res.json()) as DashboardPlaneRow[];
-  return Array.isArray(rows) ? rows.map(toPlane) : [];
+  if (!Array.isArray(rows)) return [];
+  rememberServerPlanes(rows);
+  return rows.map(toPlane);
 }
 
-/** 整批覆寫：送進去的清單就是完整結果，沒出現的會被刪除 */
+/**
+ * 整批存：送進去的清單是讀過的版面的完整結果；讀過但沒送的會被刪除。
+ * 這個分頁還沒讀過伺服器就不送（回傳 false），避免拿暫存蓋掉伺服器。
+ */
 export async function saveDashboardPlanes(
   planes: DashboardPlane[],
-): Promise<void> {
+): Promise<boolean> {
+  const known = knownServerVersions;
+  if (!known) return false;
   const res = await fetch(`${backendUrl()}/${PLANES}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ items: planes.map(toRow) }),
+    body: JSON.stringify({
+      items: planes.map((plane) => ({
+        ...toRow(plane),
+        ...(known.has(plane.id) ? { expectedVersion: known.get(plane.id) } : {}),
+      })),
+      knownIds: [...known.keys()],
+    }),
   });
+  if (res.status === 409) throw new Error('圖台版面已被其他人修改，請重新整理後再改（你這次的修改沒有存）');
   if (!res.ok) throw new Error(`圖台版面儲存失敗（${res.status}）`);
+  const rows = (await res.json().catch(() => null)) as DashboardPlaneRow[] | null;
+  if (Array.isArray(rows)) rememberServerPlanes(rows);
+  return true;
 }
 
 /**
@@ -120,7 +154,9 @@ export async function saveDashboardPlane(plane: DashboardPlane): Promise<Dashboa
   });
   if (res.status === 409) throw new Error(`版面「${plane.name}」已被其他人更新，請重新載入`);
   if (!res.ok) throw new Error(`版面「${plane.name}」儲存失敗（${res.status}）`);
-  return toPlane((await res.json()) as DashboardPlaneRow);
+  const row = (await res.json()) as DashboardPlaneRow;
+  knownServerVersions?.set(row.planeId, row.version ?? 0);
+  return toPlane(row);
 }
 
 export async function fetchModuleDashboardPages(): Promise<ModuleDashboardPageRow[]> {

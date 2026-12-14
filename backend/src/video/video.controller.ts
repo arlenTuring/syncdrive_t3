@@ -2,7 +2,7 @@ import { Body, Controller, Delete, ForbiddenException, Get, HttpCode, Param, Pat
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 import { PublicEndpoint, RequirePermission, type AuthenticatedRequest } from '../access-control/access.guard';
-import { AuditAction } from '../audit/audit-action.decorator';
+import { AuditAction, rememberAuditName } from '../audit/audit-action.decorator';
 import { DataSource } from 'typeorm';
 import { VideoArchiveService } from './video-archive.service';
 import { probeCapabilities } from './video-capabilities';
@@ -199,7 +199,8 @@ export class VideoController {
   @Delete('sources/:id')
   @RequirePermission(CONFIGURE)
   @AuditAction('VIDEO_SOURCE_DELETE')
-  deleteSource(@Param('id') id: string, @Query('expectedVersion') expected: string) {
+  async deleteSource(@Param('id') id: string, @Query('expectedVersion') expected: string, @Req() request: Request) {
+    await rememberAuditName(request, () => this.config.getSource(id));
     return this.config.deleteSource(id, expected);
   }
 

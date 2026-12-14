@@ -1,7 +1,6 @@
-/**
- * 降級運轉頁指定的圖示（frontend/public/dowgrade-operation-icons，目錄名稱照實際拼字）。
- * 原檔都是 24×24 viewBox、透明底、自帶藍色；用 <img> 原樣顯示，只給等寬等高，不重新著色、不拉伸。
- */
+import { useTranslation } from "react-i18next";
+import "../../i18n";
+
 const ICONS = {
   speed: "speed_limit.svg",
   capacity: "capacity-loss.svg",
@@ -32,10 +31,6 @@ export function DegradedIcon({
   );
 }
 
-/**
- * 速限／運能損失／影響班次三格。運能損失與影響班次還沒有定義算法，一律顯示「—」，
- * 不填示意數字。
- */
 export function ImpactMetrics({
   speedLimitKmh,
   className = "",
@@ -43,6 +38,7 @@ export function ImpactMetrics({
   speedLimitKmh: number | null;
   className?: string;
 }) {
+  const { t } = useTranslation();
   const cell = (
     icon: DegradedIconName,
     label: string,
@@ -64,12 +60,12 @@ export function ImpactMetrics({
     >
       {cell(
         "speed",
-        "速限",
+        t("degradedOp.speedLimit"),
         speedLimitKmh == null ? "—" : String(speedLimitKmh),
         "km/h",
       )}
-      {cell("capacity", "運能損失", "—", "%")}
-      {cell("shifts", "影響班次", "—")}
+      {cell("capacity", t("degradedOp.capacityLoss"), "—", "%")}
+      {cell("shifts", t("degradedOp.affectedTrips"), "—")}
     </div>
   );
 }

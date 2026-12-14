@@ -1,5 +1,8 @@
+import i18n from '../../i18n';
 import { resolveBrowserApiBaseUrl } from '../../lib/browserApiBase';
-import type { MediaType } from '../media-content/api';
+import { ensureMediaVideoLocales, type MediaType } from '../media-content/api';
+
+ensureMediaVideoLocales();
 
 /** 媒體分組清單 API（後端 syncdrive-api/media-groups）。CSRF 由 AuthContext 的全域 fetch 帶上 */
 export type GroupMember = {
@@ -69,10 +72,45 @@ async function json<T>(url: string, init?: RequestInit): Promise<T> {
   });
   const body = await response.json().catch(() => ({}));
   if (!response.ok) {
-    const message = Array.isArray(body.message) ? body.message.join('、') : body.message;
-    throw new ApiError(response.status === 403 ? '權限不足' : message || `HTTP ${response.status}`, response.status);
+    const message = Array.isArray(body.message) ? body.message.join(i18n.t('common.listSeparator')) : body.message;
+    throw new ApiError(response.status === 403 ? i18n.t('mediaGroups.forbidden') : message || `HTTP ${response.status}`, response.status);
   }
   return body as T;
+}
+
+export function formatMemberUnavailable(item: { unavailable_reason?: string | null; unavailable_label?: string | null }): string {
+  const reason = item.unavailable_reason;
+  if (reason === 'missing_type' || reason === 'empty_text' || reason === 'missing_file' || reason === 'file_not_ready' || reason === 'missing') {
+    return i18n.t(`mediaGroups.unavailableReason.${reason}`);
+  }
+  switch (item.unavailable_label) {
+    case '未設定檔案類型': return i18n.t('mediaGroups.unavailableReason.missing_type');
+    case '文字內容為空': return i18n.t('mediaGroups.unavailableReason.empty_text');
+    case '缺少檔案': return i18n.t('mediaGroups.unavailableReason.missing_file');
+    case '檔案處理未完成或失敗': return i18n.t('mediaGroups.unavailableReason.file_not_ready');
+    case '媒體已不存在': return i18n.t('mediaGroups.unavailableReason.missing');
+    default: return item.unavailable_label ?? '';
+  }
+}
+
+export function formatGroupUnavailable(group: Pick<MediaGroup, 'unavailable_reason' | 'unavailable_label' | 'members'>): string {
+  if (group.unavailable_reason === 'empty') return i18n.t('mediaGroups.unavailableReason.empty');
+  if (group.unavailable_reason === 'missing_member') {
+    const count = group.members.filter((m) => m.missing).length || 1;
+    return i18n.t('mediaGroups.unavailableReason.missing_member', { count });
+  }
+  if (group.unavailable_reason === 'member_unavailable') {
+    const count = group.members.filter((m) => !m.missing && !m.available).length || 1;
+    return i18n.t('mediaGroups.unavailableReason.member_unavailable', { count });
+  }
+  if (group.unavailable_label === '空分組') return i18n.t('mediaGroups.unavailableReason.empty');
+  if (group.unavailable_label === '成員無法播放') return i18n.t('mediaGroups.unavailableReason.member_unavailable_generic');
+  return group.unavailable_label ?? '';
+}
+
+export function formatReferenceKind(ref: { kind: string; kind_label: string }): string {
+  if (ref.kind === 'schedule') return i18n.t('mediaGroups.referenceKind.schedule');
+  return ref.kind_label;
 }
 
 /** 其他頁面（媒體內容、班表選項）一起刷新 */

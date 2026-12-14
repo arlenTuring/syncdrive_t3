@@ -1,5 +1,7 @@
 import { CalendarDays, Clock } from 'lucide-react';
 import { useRef, useState, type ChangeEvent, type InputHTMLAttributes } from 'react';
+import { useTranslation } from 'react-i18next';
+import './ensureAuthLogsI18n';
 import { CustomDateTimePanel } from '../features/shift-records/components/CustomDateTimePanel';
 import { TimePickerPanel } from '../features/time-templates/components/TimeOfDayPicker';
 import { AnchoredPopover } from '../lib/AnchoredPopover';
@@ -85,6 +87,7 @@ export function SiteDateTimeInput({
   hideIcon = false,
   'aria-label': ariaLabel,
 }: Props) {
+  const { t } = useTranslation();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const current = String(value ?? '');
@@ -114,7 +117,7 @@ export function SiteDateTimeInput({
         onClick={() => setOpen((currentOpen) => !currentOpen)}
         className={cn(size ? fieldClass({ size, fullWidth: false }) : 'disabled:cursor-not-allowed disabled:opacity-50', 'flex min-w-0 items-center justify-between gap-2 text-left', className)}
       >
-        <span className={cn('min-w-0 whitespace-nowrap tabular-nums', !current && PLACEHOLDER_TEXT_CLASS)}>{displayDateTimeValue(current, type) || placeholder || (type === 'time' ? '--:--' : '請選擇日期時間')}</span>
+        <span className={cn('min-w-0 whitespace-nowrap tabular-nums', !current && PLACEHOLDER_TEXT_CLASS)}>{displayDateTimeValue(current, type) || placeholder || (type === 'time' ? '--:--' : t('datePicker.selectDateTimePlaceholder'))}</span>
         {hideIcon ? null : timeOnly ? <Clock className={TRIGGER_ICON_CLASS} aria-hidden /> : <CalendarDays className={TRIGGER_ICON_CLASS} aria-hidden />}
       </button>
       <AnchoredPopover
@@ -122,7 +125,7 @@ export function SiteDateTimeInput({
         anchorRef={triggerRef}
         onClose={() => setOpen(false)}
         role="dialog"
-        ariaLabel={ariaLabel || title || '選擇日期時間'}
+        ariaLabel={ariaLabel || title || t('datePicker.selectDateTime')}
         align="start"
         // 面板頂端有 9px 的指向箭頭（DatePicker 規格 .picker-popup-arrow）
         offset={12}

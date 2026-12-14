@@ -7,6 +7,7 @@ import {
   type ReactNode,
 } from "react";
 import { useTranslation } from "react-i18next";
+import "../../components/ensureAuthLogsI18n";
 import {
   AlertTriangle,
   ClipboardList,
@@ -35,6 +36,7 @@ import {
   takeHistoryRequest,
   type HistoryRequest,
 } from "../video/history-link";
+import { OPEN_SCHEDULED_ORDERS_EVENT } from "../scheduled-orders/open-link";
 import { isEventsView, isLogsView } from "./types";
 import { useAuth } from "../access-control/AuthContext";
 import type { ShellView } from "./types";
@@ -57,6 +59,7 @@ import {
   moduleDashboardViewId,
   parseModuleDashboardViewId,
   refreshDashboardPlanesCache,
+  translateBuiltinModulePageLabel,
   useModuleDashboardPages,
   type ModuleDashboardPage,
 } from "./utils/moduleDashboardPages";
@@ -149,12 +152,13 @@ const ModuleDashboardRuntimeView = lazy(() =>
 );
 
 function PageLoading() {
+  const { t } = useTranslation();
   return (
     <div
       role="status"
       className="flex min-h-0 flex-1 items-center justify-center text-body-s text-text-quaternary"
     >
-      正在載入頁面…
+      {t("authAccess.shell.pageLoading")}
     </div>
   );
 }
@@ -172,7 +176,7 @@ function useWorkspaceChrome(
   title: string;
   icon: ReactNode;
 } {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
 
   return useMemo(() => {
     const mdpId = parseModuleDashboardViewId(view);
@@ -182,9 +186,11 @@ function useWorkspaceChrome(
         SIDEBAR_MODULE_GROUPS.find((group) => group.id === page?.moduleId)
           ?.label ?? null;
       const moduleLabel = moduleKey ? t(moduleKey) : t("common.module");
+      const pageLabel = page?.label
+        ? translateBuiltinModulePageLabel(page.label, i18n.language)
+        : "";
       return {
-        // 使用者自訂別名 page.label 不翻譯
-        title: page?.label ? `${moduleLabel} · ${page.label}` : moduleLabel,
+        title: pageLabel ? `${moduleLabel} · ${pageLabel}` : moduleLabel,
         icon: <LayoutDashboard aria-hidden />,
       };
     }
@@ -256,19 +262,19 @@ function useWorkspaceChrome(
     }
     if (view === "vehicle-realtime") {
       return {
-        title: "載具即時清單",
+        title: t("nav.items.vehicle-realtime"),
         icon: <Route aria-hidden />,
       };
     }
     if (view === "vehicle-run-history") {
       return {
-        title: "運行管理紀錄",
+        title: t("nav.items.vehicle-run-history"),
         icon: <Route aria-hidden />,
       };
     }
     if (view === "vehicle-registry") {
       return {
-        title: "載具註冊管理",
+        title: t("nav.items.vehicle-registry"),
         icon: <Route aria-hidden />,
       };
     }
@@ -304,13 +310,13 @@ function useWorkspaceChrome(
     }
     if (view === "account-management") {
       return {
-        title: "帳號管理中心",
+        title: t("nav.items.account-management"),
         icon: <UserRoundCog aria-hidden />,
       };
     }
     if (view === "role-management") {
       return {
-        title: "角色管理設定",
+        title: t("nav.items.role-management"),
         icon: <ShieldCheck aria-hidden />,
       };
     }
@@ -336,7 +342,7 @@ function useWorkspaceChrome(
       title: t("nav.items.shift-records"),
       icon: <ClipboardList aria-hidden />,
     };
-  }, [view, modulePages, t]);
+  }, [view, modulePages, t, i18n.language]);
 }
 
 export default function ScheduleManagementApp({
@@ -345,6 +351,7 @@ export default function ScheduleManagementApp({
   const auth = useAuth();
   const { user } = auth;
   // 重新整理後回到同一頁；沒有記錄或這個帳號看不到那一頁時才用預設頁
+  const [reentry, setReentry] = useState(0);
   const [view, setView] = useState<string>(() => {
     const stored = readLastView();
     if (!stored) return initialView;
@@ -411,16 +418,19 @@ export default function ScheduleManagementApp({
       setVideoHistoryRequest({ request: takeHistoryRequest(), nonce: Date.now() });
       setView("video-history");
     };
+    const openScheduledOrders = () => setView("scheduled-orders");
     window.addEventListener(OPEN_VIDEO_RESOURCES_EVENT, openResources);
     window.addEventListener(OPEN_VIDEO_HISTORY_EVENT, openHistory);
+    window.addEventListener(OPEN_SCHEDULED_ORDERS_EVENT, openScheduledOrders);
     return () => {
       window.removeEventListener(OPEN_VIDEO_RESOURCES_EVENT, openResources);
       window.removeEventListener(OPEN_VIDEO_HISTORY_EVENT, openHistory);
+      window.removeEventListener(OPEN_SCHEDULED_ORDERS_EVENT, openScheduledOrders);
     };
   }, []);
 
   const chrome = useWorkspaceChrome(view, modulePages);
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const activeModulePage = useMemo(() => {
     const id = parseModuleDashboardViewId(view);
     if (!id) return null;
@@ -460,10 +470,10 @@ export default function ScheduleManagementApp({
 
   const scheduleContent = (
     <>
-      {view === "shift-records" && <ShiftRecordsApp embedded />}
-      {view === "time-templates" && <TimeTemplatesApp embedded />}
-      {view === "shift-list" && <ShiftListApp embedded />}
-      {view === "maintenance-tasks" && <MaintenanceTasksApp embedded />}
+      {view === "shift-records" && <ShiftRecordsApp key={reentry} embedded />}
+      {view === "time-templates" && <TimeTemplatesApp key={reentry} embedded />}
+      {view === "shift-list" && <ShiftListApp key={reentry} embedded />}
+      {view === "maintenance-tasks" && <MaintenanceTasksApp key={reentry} embedded />}
     </>
   );
 
@@ -479,8 +489,11 @@ export default function ScheduleManagementApp({
             !required ||
             permissionSatisfied(required, auth.can) ||
             auth.require(required.split("|")[0])
-          )
+          ) {
+            // 在子畫面（預覽、編輯）時再點一次同一個側欄項目＝回到該頁清單（BUG-024）
+            if (next === view) setReentry((n) => n + 1);
             setView(next);
+          }
         }}
         adminMode={adminMode}
         moduleDashboardPages={modulePages}
@@ -503,7 +516,7 @@ export default function ScheduleManagementApp({
       <main className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
         {!viewAllowed ? (
           <div className="flex flex-1 items-center justify-center text-text-tertiary">
-            權限不足
+            {t("authAccess.insufficientPermissions")}
           </div>
         ) : null}
         {viewAllowed ? (
@@ -516,7 +529,10 @@ export default function ScheduleManagementApp({
               >
                 <ModuleDashboardRuntimeView
                   planeId={activeModulePage.planeId}
-                  pageLabel={activeModulePage.label}
+                  pageLabel={translateBuiltinModulePageLabel(
+                    activeModulePage.label,
+                    i18n.language,
+                  )}
                 />
               </ShellWorkspaceFrame>
             ) : null}
@@ -624,7 +640,11 @@ export default function ScheduleManagementApp({
                 titleIcon={chrome.icon}
                 {...frameProps}
               >
-                <ViewErrorBoundary title="訂單管理記錄載入失敗">
+                <ViewErrorBoundary
+                  title={t("shell.loadFailed", {
+                    title: t("nav.items.order-records"),
+                  })}
+                >
                   <OrderRecordsPage />
                 </ViewErrorBoundary>
               </ShellWorkspaceFrame>
@@ -701,7 +721,11 @@ export default function ScheduleManagementApp({
                 titleIcon={chrome.icon}
                 {...frameProps}
               >
-                <ViewErrorBoundary title="帳號管理中心載入失敗">
+                <ViewErrorBoundary
+                  title={t("shell.loadFailed", {
+                    title: t("nav.items.account-management"),
+                  })}
+                >
                   <AccountManagementPage
                     onOpenRoles={() => setView("role-management")}
                     roleId={accountRoleFilter}
@@ -717,7 +741,11 @@ export default function ScheduleManagementApp({
                 titleIcon={chrome.icon}
                 {...frameProps}
               >
-                <ViewErrorBoundary title="角色管理設定載入失敗">
+                <ViewErrorBoundary
+                  title={t("shell.loadFailed", {
+                    title: t("nav.items.role-management"),
+                  })}
+                >
                   <RoleManagementPage
                     onOpenAccounts={(roleId) => {
                       setAccountRoleFilter(roleId);
@@ -734,7 +762,11 @@ export default function ScheduleManagementApp({
                 titleIcon={chrome.icon}
                 {...frameProps}
               >
-                <ViewErrorBoundary title="載具即時清單載入失敗">
+                <ViewErrorBoundary
+                  title={t("shell.loadFailed", {
+                    title: t("nav.items.vehicle-realtime"),
+                  })}
+                >
                   <VehicleRealtimePage />
                 </ViewErrorBoundary>
               </ShellWorkspaceFrame>
@@ -746,7 +778,11 @@ export default function ScheduleManagementApp({
                 titleIcon={chrome.icon}
                 {...frameProps}
               >
-                <ViewErrorBoundary title="運行管理紀錄載入失敗">
+                <ViewErrorBoundary
+                  title={t("shell.loadFailed", {
+                    title: t("nav.items.vehicle-run-history"),
+                  })}
+                >
                   <RunHistoryPage />
                 </ViewErrorBoundary>
               </ShellWorkspaceFrame>
@@ -758,7 +794,11 @@ export default function ScheduleManagementApp({
                 titleIcon={chrome.icon}
                 {...frameProps}
               >
-                <ViewErrorBoundary title="載具註冊管理載入失敗">
+                <ViewErrorBoundary
+                  title={t("shell.loadFailed", {
+                    title: t("nav.items.vehicle-registry"),
+                  })}
+                >
                   <VehicleRegistryPage />
                 </ViewErrorBoundary>
               </ShellWorkspaceFrame>
@@ -770,7 +810,11 @@ export default function ScheduleManagementApp({
                 titleIcon={chrome.icon}
                 {...frameProps}
               >
-                <ViewErrorBoundary title="媒體內容清單載入失敗">
+                <ViewErrorBoundary
+                  title={t("shell.loadFailed", {
+                    title: t("nav.items.media-content"),
+                  })}
+                >
                   <MediaContentPage />
                 </ViewErrorBoundary>
               </ShellWorkspaceFrame>
@@ -782,7 +826,11 @@ export default function ScheduleManagementApp({
                 titleIcon={chrome.icon}
                 {...frameProps}
               >
-                <ViewErrorBoundary title="媒體分組清單載入失敗">
+                <ViewErrorBoundary
+                  title={t("shell.loadFailed", {
+                    title: t("nav.items.media-groups"),
+                  })}
+                >
                   <MediaGroupsPage />
                 </ViewErrorBoundary>
               </ShellWorkspaceFrame>
@@ -794,7 +842,11 @@ export default function ScheduleManagementApp({
                 titleIcon={chrome.icon}
                 {...frameProps}
               >
-                <ViewErrorBoundary title="媒體排程設定載入失敗">
+                <ViewErrorBoundary
+                  title={t("shell.loadFailed", {
+                    title: t("nav.items.media-schedule"),
+                  })}
+                >
                   <MediaSchedulesPage />
                 </ViewErrorBoundary>
               </ShellWorkspaceFrame>
@@ -806,7 +858,9 @@ export default function ScheduleManagementApp({
                 titleIcon={chrome.icon}
                 {...frameProps}
               >
-                <ViewErrorBoundary title={`${chrome.title}載入失敗`}>
+                <ViewErrorBoundary
+                  title={t("shell.loadFailed", { title: chrome.title })}
+                >
                   {view === "event-list" ? <EventManagementPage /> : null}
                   {view === "event-history" ? <HistoryEventsPage /> : null}
                   {view === "video-monitor" ? <VideoMonitorPage /> : null}
@@ -840,7 +894,7 @@ export default function ScheduleManagementApp({
                 }`}
               >
                 <ShellWorkspaceFrame
-                  title="圖資資料管理"
+                  title={t("nav.items.map")}
                   titleIcon={
                     <Map className="size-4 text-text-theme" aria-hidden />
                   }

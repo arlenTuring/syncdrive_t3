@@ -200,6 +200,27 @@ export function findCardCodeConfigIssues(args: {
   return issues;
 }
 
+/**
+ * 正線路線代號不可重複（BUG-040：兩條路線代號都改成 TSB 原本可以下一步）。
+ * 同一條路線放多次（同 routeId）不算；備援路線只在正線路線之外才比對。
+ */
+export function findDuplicateRouteCodes(
+  routes: ReadonlyArray<{ routeId: string; routeCode?: string | null; routeName?: string | null; backupForRouteId?: string | null; backupForInstanceId?: string | null }>,
+): string[] {
+  const byCode = new Map<string, Map<string, string>>();
+  for (const route of routes) {
+    if (route.backupForRouteId?.trim() || route.backupForInstanceId?.trim()) continue;
+    const code = normalizeCardCode(route.routeCode);
+    if (!code) continue;
+    const names = byCode.get(code) ?? new Map<string, string>();
+    names.set(route.routeId, route.routeName?.trim() || route.routeId);
+    byCode.set(code, names);
+  }
+  return [...byCode.entries()]
+    .filter(([, names]) => names.size > 1)
+    .map(([code, names]) => `路線代號「${code}」同時用在 ${[...names.values()].join('、')}，每條路線要用不同的代號`);
+}
+
 export type CardCodeConflictEntry = {
   kind: string;
   blockId: string;

@@ -358,6 +358,8 @@ export function buildVehicleDistribution(args: {
   fleetCodes: string[];
   /** 每台車此刻有效的那一張任務（沒有就不放） */
   currentTasks: CurrentVehicleTask[];
+  /** 此刻失聯的車（BUG-051）：照任務歸類，但不算可調度，原因加註離線 */
+  offlineCodes?: ReadonlySet<string>;
 }): VehicleDistributionRow[] {
   const taskByVehicle = new Map(args.currentTasks.map((task) => [task.vehicleCode, task]));
   const groups = new Map<VehicleDistributionStatus, VehicleDistributionRow['vehicles']>();
@@ -365,8 +367,13 @@ export function buildVehicleDistribution(args: {
   for (const code of fleet) {
     const task = taskByVehicle.get(code);
     const { status, reason } = classifyVehicle(task);
+    const offline = args.offlineCodes?.has(code) ?? false;
     const list = groups.get(status) ?? [];
-    list.push({ vehicle_code: code, reason, dispatchable: status === 'STANDBY' && !task?.planBlock?.ordersExpected });
+    list.push({
+      vehicle_code: code,
+      reason: offline ? `${reason}（離線，收不到車輛回報）` : reason,
+      dispatchable: !offline && status === 'STANDBY' && !task?.planBlock?.ordersExpected,
+    });
     groups.set(status, list);
   }
   return STATUS_ORDER

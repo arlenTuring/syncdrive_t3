@@ -29,6 +29,12 @@ function setClipboard(writeText: (text: string) => Promise<void>) {
 }
 
 describe('shift run code row', () => {
+  it('label has no trailing colon (deploy.html rl-uid, comparison D07-2)', () => {
+    const box = render();
+    expect(box.textContent).toContain('班次唯一碼');
+    expect(box.textContent).not.toContain('班次唯一碼：');
+  });
+
   it('shows the full code and copies exactly the full value, confirming only on success', async () => {
     const writeText = vi.fn(async () => undefined);
     setClipboard(writeText);

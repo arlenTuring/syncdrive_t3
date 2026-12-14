@@ -5,6 +5,7 @@ import {
   OnModuleInit,
   Optional,
 } from '@nestjs/common';
+import { DISPATCH_EXECUTOR_LOCK } from '../common/dispatch-executor-lock';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import { Vehicle } from '../database/entities/vehicle.entity';
@@ -31,11 +32,12 @@ import { extractStationHolds, extractYardTasks } from './dispatch.yard-tasks';
 import { buildChargingLookup } from './dispatch.charging';
 import { MaintenanceTaskService } from '../maintenance-task/maintenance-task.service';
 import { dispatchOrderFields } from './dispatch-order-kind';
-import { planDigestOf } from './dispatch.simulation-plan';
+import { planDigestOf, planVersionOf } from './dispatch.simulation-plan';
 import { DailyPlanStore } from './daily-plan.store';
 import {
   buildAdoption,
   DAILY_PLAN_PAYLOAD_KEYS,
+  describeSwitch,
   type DailyPlanAdoption,
   type DailyPlanAdoptionVia,
 } from './daily-plan';
@@ -101,7 +103,7 @@ export class DispatchEngineService implements OnModuleInit, OnModuleDestroy {
   } | null = null;
 
   private static readonly ENABLED_SETTING = 'dispatch.execution.enabled';
-  private static readonly EXECUTOR_LOCK = 814729351;
+  private static readonly EXECUTOR_LOCK = DISPATCH_EXECUTOR_LOCK;
 
   private lastTickAt: number | null = null;
 
@@ -250,7 +252,9 @@ export class DispatchEngineService implements OnModuleInit, OnModuleDestroy {
     skipped: Array<{ tripCode: string; reason: string }>;
     operatingDay: string;
     planDigest: string;
-    /** 採用紀錄的版本；跟 planDigest 不同代表班表在採用後被改過 */
+    /** 不含輪替的計畫版本（訂單 payload.plan_version） */
+    planVersion: string;
+    /** 採用紀錄的版本；跟 planDigest 不同代表班表在採用後被改過或輪替生效 */
     adoptedDigest: string;
     /** 班表引用的地圖（站點 ID 屬於這張圖）；舊班表沒記就是 null */
     mapId: string | null;
@@ -271,6 +275,8 @@ export class DispatchEngineService implements OnModuleInit, OnModuleDestroy {
         resolved.adoption,
         resolved.adoptVia,
       );
+    } else {
+      adoption = await this.attachPlanVersion(adoption, plan);
     }
     return {
       ...plan,
@@ -347,6 +353,7 @@ export class DispatchEngineService implements OnModuleInit, OnModuleDestroy {
     },
     plan: {
       planned: PlannedDispatch[];
+      planVersion: string;
       skipped: Array<{ tripCode: string; reason: string }>;
     },
     planDigest: string,
@@ -369,6 +376,7 @@ export class DispatchEngineService implements OnModuleInit, OnModuleDestroy {
         updatedAt: Number.isFinite(updatedAt) ? updatedAt : null,
       },
       planDigest,
+      planVersion: plan.planVersion,
       loadDigest,
       planned: plan.planned,
       scheduleTrips: source.trips.map((trip) => {
@@ -388,16 +396,27 @@ export class DispatchEngineService implements OnModuleInit, OnModuleDestroy {
       previous,
     });
     await this.dailyPlans.save(adoption);
-    if (
-      !previous ||
-      previous.plan_digest !== adoption.plan_digest ||
-      previous.shift_id !== adoption.shift_id
-    ) {
+    if (!previous || describeSwitch(previous, adoption).changed) {
       this.logger.log(
         `${day} 每日計畫採用「${adoption.shift_name}」（${adoption.passenger_trips.length} 班載客，${via}）`,
       );
     }
     return adoption;
+  }
+
+  /**
+   * 舊採用紀錄沒有計畫版本：用同一份班表展開的計畫補上，其餘欄位（摘要、採用時間、歷史）不動。
+   * 補上之後輪替生效後發的訂單（帶 plan_version）才算進這份計畫。
+   */
+  private async attachPlanVersion(
+    adoption: DailyPlanAdoption | null,
+    plan: { shiftId: string; planVersion: string },
+  ): Promise<DailyPlanAdoption | null> {
+    if (!adoption || adoption.plan_version || adoption.shift_id !== plan.shiftId) return adoption;
+    const upgraded = { ...adoption, plan_version: plan.planVersion };
+    await this.dailyPlans.save(upgraded);
+    this.logger.log(`${adoption.operating_day} 每日計畫補上計畫版本 ${plan.planVersion}（不含輪替）`);
+    return upgraded;
   }
 
   /**
@@ -534,6 +553,7 @@ export class DispatchEngineService implements OnModuleInit, OnModuleDestroy {
       shiftName: plan.shiftName,
       operatingDay: day,
       planDigest: planDigestOf(plan.planned),
+      planVersion: plan.planVersion,
       mapId: resolveMapIdFromShiftBody(source.body),
     });
     this.issued.add(item.orderId);
@@ -555,6 +575,8 @@ export class DispatchEngineService implements OnModuleInit, OnModuleDestroy {
     shiftId: string;
     shiftName: string;
     planned: PlannedDispatch[];
+    /** 不含輪替的計畫版本：用套用調車與取消之前、不看車號的計畫算 */
+    planVersion: string;
     skipped: Array<{ tripCode: string; reason: string }>;
   }> {
     const day = operatingDayOf(localMidnight(reference));
@@ -647,6 +669,7 @@ export class DispatchEngineService implements OnModuleInit, OnModuleDestroy {
       shiftId: deployed.shiftId,
       shiftName: deployed.shiftName,
       planned: unique.planned,
+      planVersion: planVersionOf(assigned),
       skipped,
     };
   }
@@ -667,6 +690,7 @@ export class DispatchEngineService implements OnModuleInit, OnModuleDestroy {
     shiftName: string;
     operatingDay: string;
     planDigest: string;
+    planVersion: string;
     mapId: string | null;
     planned: PlannedDispatch[];
   } | null> {
@@ -691,12 +715,14 @@ export class DispatchEngineService implements OnModuleInit, OnModuleDestroy {
     if (!resolved) return null;
     const source = await resolved.load();
     const plan = await this.buildPlan(source, reference);
+    await this.attachPlanVersion(resolved.adoption, plan);
     const from = today - dispatchConfig.catchUpSeconds * 1000;
     return {
       shiftId: plan.shiftId,
       shiftName: plan.shiftName,
       operatingDay: day,
       planDigest: planDigestOf(plan.planned),
+      planVersion: plan.planVersion,
       mapId: resolveMapIdFromShiftBody(source.body),
       planned: plan.planned.filter((item) => item.departAt >= from),
     };
@@ -884,6 +910,7 @@ export class DispatchEngineService implements OnModuleInit, OnModuleDestroy {
       shiftName: string;
       operatingDay: string;
       planDigest: string;
+      planVersion: string;
       mapId?: string | null;
     },
   ): Promise<void> {
@@ -910,6 +937,7 @@ export class DispatchEngineService implements OnModuleInit, OnModuleDestroy {
         [DAILY_PLAN_PAYLOAD_KEYS.operatingDay]: plan.operatingDay,
         [DAILY_PLAN_PAYLOAD_KEYS.shiftId]: shiftId,
         [DAILY_PLAN_PAYLOAD_KEYS.planDigest]: plan.planDigest,
+        [DAILY_PLAN_PAYLOAD_KEYS.planVersion]: plan.planVersion,
         [DAILY_PLAN_PAYLOAD_KEYS.tripCode]: item.tripCode,
         ...(item.planBlockId
           ? { [DAILY_PLAN_PAYLOAD_KEYS.blockId]: item.planBlockId }

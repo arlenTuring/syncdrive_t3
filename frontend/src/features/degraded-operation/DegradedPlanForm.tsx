@@ -1,7 +1,13 @@
+import { useTranslation } from "react-i18next";
+import "../../i18n";
 import { SiteSelect } from '../../components/SiteSelect';
 /* eslint-disable react-refresh/only-export-components -- draft helpers are the form's shared validation contract */
 import type { DegradedOperationPlan, DegradedOperationPlanInput } from "./api";
 import { Button, Radio, InputNumber, cn, fieldClass } from '../../components/ui';
+import {
+  DEFAULT_VEHICLE_MAX_SPEED_KMH,
+  useVehicleMaxSpeedKmh,
+} from '../system-foundation/api/vehicleSpeedLimits';
 
 export type PlanDraft = {
   name: string;
@@ -29,6 +35,7 @@ export const draftFromPlan = (plan: DegradedOperationPlan): PlanDraft => ({
 
 export function planDraftPayload(
   draft: PlanDraft,
+  maxSpeedKmh = DEFAULT_VEHICLE_MAX_SPEED_KMH,
 ): DegradedOperationPlanInput | null {
   const name = draft.name.trim();
   const speed = draft.speedMode === "stopped" ? 0 : Number(draft.customSpeed);
@@ -36,7 +43,7 @@ export function planDraftPayload(
     !name ||
     ![1, 2, 3].includes(draft.level) ||
     !Number.isFinite(speed) ||
-    (draft.speedMode === "custom" && speed <= 0)
+    (draft.speedMode === "custom" && (speed <= 0 || speed > maxSpeedKmh))
   )
     return null;
   return {
@@ -63,14 +70,16 @@ export function DegradedPlanForm({
   disabled,
   showIdentity = true,
 }: Props) {
+  const { t } = useTranslation();
   const patch = (next: Partial<PlanDraft>) => onChange({ ...value, ...next });
+  const maxSpeedKmh = useVehicleMaxSpeedKmh();
   return (
     <div className="space-y-4">
       {showIdentity ? (
         <>
           <label className="block text-body-s text-text-secondary">
             <span className="mb-1.5 block">
-              <b className="text-status-error-emphasis">*</b>計畫名稱
+              <b className="text-status-error-emphasis">*</b>{t("degradedOp.planNameLabel")}
             </span>
             <input
               autoFocus
@@ -79,24 +88,24 @@ export function DegradedPlanForm({
               value={value.name}
               onChange={(event) => patch({ name: event.target.value })}
               className={inputClass}
-              placeholder="請輸入"
+              placeholder={t("degradedOp.pleaseEnter")}
             />
           </label>
           <label className="block text-body-s text-text-secondary">
-            <span className="mb-1.5 block">計畫說明</span>
+            <span className="mb-1.5 block">{t("degradedOp.planDescLabel")}</span>
             <textarea
               disabled={disabled}
               value={value.description}
               onChange={(event) => patch({ description: event.target.value })}
               className={`${inputClass} min-h-24 resize-y`}
-              placeholder="請輸入"
+              placeholder={t("degradedOp.pleaseEnter")}
             />
           </label>
         </>
       ) : null}
       <label className="block text-body-s text-text-secondary">
         <span className="mb-1.5 block">
-          <b className="text-status-error-emphasis">*</b>計畫等級
+          <b className="text-status-error-emphasis">*</b>{t("degradedOp.planLevelLabel")}
         </span>
         <SiteSelect
           disabled={disabled}
@@ -106,35 +115,36 @@ export function DegradedPlanForm({
           }
           className={inputClass}
         >
-          <option value={1}>Level 1</option>
-          <option value={2}>Level 2</option>
-          <option value={3}>Level 3</option>
+          <option value={1}>{t("degradedOp.levelN", { level: 1 })}</option>
+          <option value={2}>{t("degradedOp.levelN", { level: 2 })}</option>
+          <option value={3}>{t("degradedOp.levelN", { level: 3 })}</option>
         </SiteSelect>
       </label>
       <fieldset disabled={disabled} className="space-y-3">
         <legend className="mb-1.5 text-body-s text-text-secondary">
-          <b className="text-status-error-emphasis">*</b>速限
+          <b className="text-status-error-emphasis">*</b>{t("degradedOp.speedLimit")}
         </legend>
         <div className="flex flex-wrap gap-5 text-body-s text-text-primary">
           <label className="flex cursor-pointer items-center gap-2">
             <Radio name="speed-mode" checked={value.speedMode === "stopped"} onChange={() => patch({ speedMode: "stopped" })} />
-            停駛
+            {t("degradedOp.stopped")}
           </label>
           <label className="flex cursor-pointer items-center gap-2">
             <Radio name="speed-mode" checked={value.speedMode === "custom"} onChange={() => patch({ speedMode: "custom" })} />
-            自定義
+            {t("degradedOp.custom")}
           </label>
         </div>
         <div className="flex flex-wrap gap-2">
-          {[10, 20, 30, 40].map((speed) => (
+          {[10, 20, 30, 40].filter((speed) => speed <= maxSpeedKmh).map((speed) => (
             <Button hierarchy="subordinate" variant="outlined" className="min-w-16" key={speed} onPress={() =>
                 patch({ speedMode: "custom", customSpeed: String(speed) })
               }>{speed}</Button>
           ))}
         </div>
         <InputNumber
-          ariaLabel="速限數值"
+          ariaLabel={t("degradedOp.speedValueAria")}
           min={0}
+          max={maxSpeedKmh}
           step={0.1}
           unit="km/h"
           disabled={disabled || value.speedMode === "stopped"}
@@ -143,9 +153,10 @@ export function DegradedPlanForm({
         />
         {value.speedMode === "custom" &&
         (!Number.isFinite(Number(value.customSpeed)) ||
-          Number(value.customSpeed) <= 0) ? (
+          Number(value.customSpeed) <= 0 ||
+          Number(value.customSpeed) > maxSpeedKmh) ? (
           <p className="text-body-xs text-status-error-emphasis">
-            自定義速限必須是大於 0 的數值。
+            {t("degradedOp.customSpeedHint", { max: maxSpeedKmh })}
           </p>
         ) : null}
       </fieldset>

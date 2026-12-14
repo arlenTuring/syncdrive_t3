@@ -1,5 +1,6 @@
 import type { RefObject } from 'react'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import type { MqttLiveEntry } from '../live/mqttLiveTypes'
 import { getMqttEntityId } from '../live/mqttEntityId'
 import type { PaletteItem } from '../constants/palette'
@@ -357,6 +358,7 @@ export const AreaNode = memo(function AreaNode({
   allAreas,
   trackDiagnostics = null,
 }: AreaNodeProps) {
+  const { t: tr } = useTranslation()
   const outerRef = useRef<HTMLDivElement>(null)
   const innerRef = useRef<HTMLDivElement>(null)
   const { layout, domain } = area
@@ -2263,13 +2265,18 @@ export const AreaNode = memo(function AreaNode({
                 {area.customName.trim() || area.id}
               </div>
               <div className="mt-1 text-body-s-bold text-status-warning sm:text-body-m">
-                場域範圍：橫向 {displayDomain.xMinM.toFixed(1)} ~{' '}
-                {displayDomain.xMaxM.toFixed(1)} m，縱向 {displayDomain.yMinM.toFixed(1)} ~{' '}
-                {displayDomain.yMaxM.toFixed(1)} m
+                {tr('mapFenceExt.areaCenter.fieldBounds', {
+                  xMin: displayDomain.xMinM.toFixed(1),
+                  xMax: displayDomain.xMaxM.toFixed(1),
+                  yMin: displayDomain.yMinM.toFixed(1),
+                  yMax: displayDomain.yMaxM.toFixed(1),
+                })}
               </div>
               <div className="mt-1 text-body-s-bold text-status-warning sm:text-body-m">
-                像素尺寸：橫向 {Math.round(committedLayout.wPx)} px，縱向{' '}
-                {Math.round(committedLayout.hPx)} px
+                {tr('mapFenceExt.areaCenter.pixelSize', {
+                  w: Math.round(committedLayout.wPx),
+                  h: Math.round(committedLayout.hPx),
+                })}
               </div>
             </div>
           </div>

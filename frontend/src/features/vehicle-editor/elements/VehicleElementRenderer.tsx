@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { DEFAULT_DOOR_COLOR } from '../constants/palette';
 import type { IconContentMetrics } from '../utils/fitIconBounds';
 import { VehicleDoorSvg } from './VehicleDoorSvg';
@@ -25,6 +26,7 @@ export function VehicleElementRenderer({
   /** 圖台即時載具：僅用父層傳入的 liveData，不訂閱元素綁定 */
   livePayloadOnly?: boolean;
 }) {
+  const { t } = useTranslation();
   const { row } = useVehicleElementData(element, vehicle.previewData, { livePayloadOnly });
   /** 圖台即時載具：live 營運欄位優先於樣板 previewData */
   const data = livePayloadOnly && row
@@ -94,7 +96,7 @@ export function VehicleElementRenderer({
         style={{ opacity: isEditMode && element.visibilityField && !lit ? 0.35 : 1 }}
         title={
           isEditMode && element.visibilityField && !lit
-            ? '開關欄位為關（檢視時隱藏）'
+            ? t('mapFenceExt.vehicleEditorExt.lightOffHint')
             : undefined
         }
       >

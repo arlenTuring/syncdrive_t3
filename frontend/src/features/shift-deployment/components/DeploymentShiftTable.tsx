@@ -5,7 +5,14 @@ import { Maximize, Minimize } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { ShiftDeploymentAction, ShiftListTab, ShiftRow } from '../types';
 import { ShiftRouteTrack } from './ShiftRouteTrack';
-import { DeployTag, tripStatusTone } from './DeployTag';
+import {
+  DeployTag,
+  isDelayedStatusLabel,
+  isDoneStatusLabel,
+  maintTaskText,
+  statusText,
+  tripStatusTone,
+} from './DeployTag';
 import { Button, IconButton, Pagination, Tabs, tabPanelProps } from '../../../components/ui';
 import { useAuth } from '../../access-control/AuthContext';
 import { STICKY_SCROLL_CONTAINER_CLASS, StickyColumnScrollbar } from '../../../components/StickyColumnScrollbar';
@@ -35,6 +42,7 @@ export function DeploymentShiftTable({
   const [tab, setTab] = useState<ShiftListTab>('mainline');
   const [full, setFull] = useState(false);
   const rows = tab === 'mainline' ? mainline : maintenance;
+  const withCancel = canCancel && tab === 'mainline';
   const scrollRef = useRef<HTMLDivElement>(null);
   // 設計稿：每頁列數依表格可用高度自動算，分頁列固定在底部，整頁不捲動（雙環境比對 D01-6、D05-1）
   const fit = useFitPageSize(scrollRef);
@@ -50,7 +58,7 @@ export function DeploymentShiftTable({
         <div className="flex min-w-0 flex-1 self-stretch">
           <Tabs
             idBase="deployment-shift"
-            label="班次類別"
+            label={t('shiftDeployment.table.tabsLabel')}
             value={tab}
             onChange={changeTab}
             items={[
@@ -76,16 +84,17 @@ export function DeploymentShiftTable({
           {...tabPanelProps('deployment-shift', tab)}
           className={`min-h-0 flex-1 overflow-auto ${STICKY_SCROLL_CONTAINER_CLASS}`}
         >
-          {/* 設計稿欄寬：代號 100、載具 150、狀態 150、路線進度 464、發車時間 150、操作 90（可取消時加寬）。
-              路線進度不給固定寬、吃剩下的寬度：視窗 1440 寬時表格不出橫向捲軸（雙環境比對 D12-1） */}
+          {/* 設計稿 .trips-t：欄寬 100／150／150／464／150／90（合計 1104），table-fixed 依比例放大，所以這裡用同比例的百分比
+              （雙環境比對 D01-4 欄寬比例）。最小寬 920：1440 寬視窗不出橫向捲軸（D12-1）。
+              可取消班次時操作欄要放兩顆鈕，從路線進度挪 4% 給操作欄。 */}
           <table className="t3-table t3-table--on-card w-full min-w-[920px] table-fixed border-separate border-spacing-0 text-left">
             <colgroup>
-              <col className="w-[100px]" />
-              <col className="w-[150px]" />
-              <col className="w-[150px]" />
-              <col />
-              <col className="w-[150px]" />
-              <col className={canCancel && tab === 'mainline' ? 'w-[140px]' : 'w-[90px]'} />
+              <col className="w-[9.06%]" />
+              <col className="w-[13.59%]" />
+              <col className="w-[13.59%]" />
+              <col className={withCancel ? 'w-[38.03%]' : 'w-[42.03%]'} />
+              <col className="w-[13.59%]" />
+              <col className={withCancel ? 'w-[12.14%]' : 'w-[8.14%]'} />
             </colgroup>
             <thead>
               <tr>
@@ -93,7 +102,8 @@ export function DeploymentShiftTable({
                 <Th>{t('shiftDeployment.table.vehicle')}</Th>
                 <Th>{t('shiftDeployment.table.shiftStatus')}</Th>
                 <Th>{t('shiftDeployment.table.routeProgress')}</Th>
-                <Th>{tab === 'mainline' ? t('shiftDeployment.table.departTime') : t('shiftDeployment.table.expectedComplete')}</Th>
+                {/* deploy.html：正線、整備最後一欄都是「實際發車時間」，內容「預計 → 實際」（雙環境比對 D01-4、D02-1） */}
+                <Th>{t('shiftDeployment.table.departTime')}</Th>
                 <Th sticky="right">{t('shiftDeployment.table.actions')}</Th>
               </tr>
             </thead>
@@ -114,7 +124,7 @@ export function DeploymentShiftTable({
                     <Td className="whitespace-nowrap">{row.departTime}</Td>
                     <Td sticky="right">
                       <div className="flex items-center gap-3">
-                        <Button variant="text" onPress={() => onAction({ kind: 'shift-detail', tab, row })}>{t('shiftDeployment.table.viewDetail')}</Button>
+                        <Button variant="text" disabled={row.hasOrder === false} onPress={() => onAction({ kind: 'shift-detail', tab, row })}>{t('shiftDeployment.table.viewDetail')}</Button>
                         {tab === 'mainline' && canCancel && (row.orderStatus === 'PENDING' || row.orderStatus === 'PROCESSING') ? (
                           <Button hierarchy="danger" variant="text" onPress={() => onAction({ kind: 'shift-cancel', row })}>{t('shiftDeployment.table.cancel')}</Button>
                         ) : null}
@@ -247,7 +257,7 @@ function FullColumn({ title, rows, withTaskType }: { title: string; rows: ShiftR
                 <Th>{t('shiftDeployment.table.vehicle')}</Th>
                 <Th>{t('shiftDeployment.table.routeProgress')}</Th>
                 <Th>{t('shiftDeployment.table.shiftStatus')}</Th>
-                <Th>{withTaskType ? t('shiftDeployment.table.expectedComplete') : t('shiftDeployment.table.departTime')}</Th>
+                <Th>{t('shiftDeployment.table.departTime')}</Th>
               </tr>
             </thead>
             <tbody>
@@ -261,7 +271,7 @@ function FullColumn({ title, rows, withTaskType }: { title: string; rows: ShiftR
                 pageRows.map((row) => (
                   <tr key={row.shiftKey} data-delay={isDelayed(row) || undefined} data-done={isDone(row) || undefined}>
                     <Td sticky="left">{row.tripCode}</Td>
-                    {withTaskType ? <Td>{row.maintTypeLabel ?? '—'}</Td> : null}
+                    {withTaskType ? <Td>{maintTaskText(row.maintTypeLabel, t)}</Td> : null}
                     <Td>{row.vehicleCode}</Td>
                     <Td><div className="w-[300px]"><ShiftRouteTrack row={row} /></div></Td>
                     <Td><StatusTag label={row.statusLabel} /></Td>
@@ -289,18 +299,17 @@ function FullColumn({ title, rows, withTaskType }: { title: string; rows: ShiftR
   );
 }
 
-/** 延誤列：整列淡黃底、首欄左邊黃線（table.css data-delay） */
 function isDelayed(row: ShiftRow): boolean {
-  return /延/.test(row.statusLabel);
+  return isDelayedStatusLabel(row.statusLabel);
 }
 
-/** 已完成列：字色變淡（table.css data-done） */
 function isDone(row: ShiftRow): boolean {
-  return /完成/.test(row.statusLabel);
+  return isDoneStatusLabel(row.statusLabel);
 }
 
 function StatusTag({ label }: { label: string }) {
-  return <DeployTag tone={tripStatusTone(label)}>{label}</DeployTag>;
+  const { t } = useTranslation();
+  return <DeployTag tone={tripStatusTone(label)}>{statusText(label, t)}</DeployTag>;
 }
 
 const STICKY_CLASS = { left: 'sticky left-0 t3-table__sticky', right: 'sticky right-0 t3-table__sticky' } as const;

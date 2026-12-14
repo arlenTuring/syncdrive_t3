@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, Query, Req } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Query, Req } from '@nestjs/common';
 import type { Request } from 'express';
 import { RequirePermission } from '../access-control/access.guard';
 import { auditActor } from '../audit/audit-action.decorator';
@@ -82,6 +82,28 @@ export class ScheduledOrderController {
   @RequirePermission('service.order-records.view')
   recordDetail(@Query('id') id: string) {
     return this.scheduledOrders.detail('order', id);
+  }
+
+  @Post(':id/cancel')
+  @RequirePermission(
+    'operations.dispatch.create',
+    'service.scheduled-orders.create',
+  )
+  async cancel(@Param('id') id: string, @Req() req: Request) {
+    const actor = auditActor(req);
+    const result = await this.scheduledOrders.cancel(id, actor.operatorName ?? actor.operatorId ?? null);
+    await this.audit.write({
+      ...actor,
+      actionType: 'SCHEDULED_ORDER_CANCEL',
+      targetType: 'SCHEDULED_ORDER',
+      targetId: id,
+      targetName: result.display_name,
+      targetVehicle: result.vehicle_code,
+      correlationId: id,
+      actionDetail: { planned_start: result.planned_start },
+      result: ActionResult.SUCCESS,
+    });
+    return result;
   }
 
   @Post()

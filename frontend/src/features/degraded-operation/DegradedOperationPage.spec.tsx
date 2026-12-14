@@ -10,6 +10,7 @@ const api = vi.hoisted(() => ({
   execute: vi.fn(),
 }));
 
+vi.mock("../access-control/AuthContext", () => ({ useAuth: () => ({ user: { id: "u1" }, can: () => true, require: () => true }) }));
 vi.mock("./api", () => ({
   fetchDegradedOperationPlans: api.plans,
   fetchDegradedOperationStatus: api.status,
@@ -109,7 +110,7 @@ describe("DegradedOperationPage states", () => {
     const rendered = await render();
     expect(rendered).toContain("降級運轉中　Level 3");
     expect(rendered).toContain("持續時間 00:01:00");
-    expect(rendered).toContain("控制結果：未下發");
+    expect(rendered).toContain("未下發車端速限");
     expect(rendered).toContain("運能損失—%");
     expect(rendered).toContain("影響班次—");
     expect(rendered).not.toContain("21");

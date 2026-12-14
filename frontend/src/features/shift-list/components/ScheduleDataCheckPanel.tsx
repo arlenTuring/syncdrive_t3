@@ -1,4 +1,5 @@
 import { Loader2 } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import type { ScheduleDataCheckState } from '../hooks/useScheduleDataCheck';
 import { Button } from '../../../components/ui';
 
@@ -15,6 +16,8 @@ type Props = ScheduleDataCheckState & {
 };
 
 export function ScheduleDataCheckPanel({ running, error, record, recheck, embedded = false }: Props) {
+  const { t, i18n } = useTranslation();
+  const dateLocale = i18n.language.startsWith('en') ? 'en-US' : 'zh-TW';
   const mapIssues = record?.issues.filter((issue) => issue.scope === 'map') ?? [];
   const selectionIssues = record?.issues.filter((issue) => issue.scope !== 'map') ?? [];
   const tone = running || (!record && !error)
@@ -28,10 +31,10 @@ export function ScheduleDataCheckPanel({ running, error, record, recheck, embedd
       {pending ? (
         <span className="text-text-tertiary">{pending}</span>
       ) : issues.length === 0 ? (
-        <span>通過</span>
+        <span>{t('wizardsExt.shiftWizard.dataCheck.passed')}</span>
       ) : (
         <>
-          <span>{issues.length} 項要補齊</span>
+          <span>{t('wizardsExt.shiftWizard.dataCheck.issuesCount', { count: issues.length })}</span>
           <ul className="mt-0.5 list-disc space-y-0.5 pl-5">
             {issues.map((issue, index) => (
               <li key={index}>{issue.message}</li>
@@ -48,7 +51,10 @@ export function ScheduleDataCheckPanel({ running, error, record, recheck, embedd
       <li className={`border-l-2 pl-3 ${pending ? 'border-border-primary' : issues.length === 0 ? 'border-status-success' : 'border-status-error'}`}>
         <span className="text-text-primary">{title}</span>
         <span className={`ml-2 ${pending ? 'text-text-tertiary' : issues.length === 0 ? 'text-text-secondary' : 'text-status-error-emphasis'}`}>
-          {pending ?? (issues.length === 0 ? '通過' : `${issues.length} 項要補齊`)}
+          {pending
+            ?? (issues.length === 0
+              ? t('wizardsExt.shiftWizard.dataCheck.passed')
+              : t('wizardsExt.shiftWizard.dataCheck.issuesCount', { count: issues.length }))}
         </span>
         {!pending && issues.length > 0 ? (
           <ul className="mt-1 list-disc space-y-0.5 pl-5 text-body-xs text-status-error-emphasis">
@@ -60,24 +66,33 @@ export function ScheduleDataCheckPanel({ running, error, record, recheck, embedd
     return (
       <div className="text-body-s">
         <div className={`flex flex-wrap items-center gap-2 border-l-2 pl-3 ${bar}`}>
-          <span className="text-text-primary">地圖與必要資料</span>
+          <span className="text-text-primary">{t('wizardsExt.shiftWizard.dataCheck.titleShort')}</span>
           {running ? (
-            <span className="inline-flex items-center gap-1 text-text-tertiary"><Loader2 className="size-3 animate-spin" />檢查中…</span>
+            <span className="inline-flex items-center gap-1 text-text-tertiary"><Loader2 className="size-3 animate-spin" />{t('wizardsExt.shiftWizard.dataCheck.checking')}</span>
           ) : error ? (
-            <span className="text-status-error-emphasis">檢查沒有完成：{error}</span>
+            <span className="text-status-error-emphasis">{t('wizardsExt.shiftWizard.dataCheck.checkError', { error })}</span>
           ) : !record ? (
-            <span className="text-text-tertiary">尚未檢查</span>
+            <span className="text-text-tertiary">{t('wizardsExt.shiftWizard.dataCheck.unchecked')}</span>
           ) : record.ok ? (
-            <span className="text-text-secondary">通過（地圖「{record.mapId}」，{new Date(record.checkedAt).toLocaleString()} 檢查）</span>
+            <span className="text-text-secondary">
+              {t('wizardsExt.shiftWizard.dataCheck.passedDetail', {
+                mapId: record.mapId,
+                time: new Date(record.checkedAt).toLocaleString(dateLocale),
+              })}
+            </span>
           ) : (
-            <span className="text-status-error-emphasis">未通過，補好之前不能往下一步</span>
+            <span className="text-status-error-emphasis">{t('wizardsExt.shiftWizard.dataCheck.failedBlocked')}</span>
           )}
-          <Button hierarchy="subordinate" variant="outlined" className="ml-auto" disabled={running} onPress={recheck}>重新檢查</Button>
+          <Button hierarchy="subordinate" variant="outlined" className="ml-auto" disabled={running} onPress={recheck}>{t('wizardsExt.shiftWizard.dataCheck.recheck')}</Button>
         </div>
         {!running && record ? (
           <ul className="mt-2 space-y-2 pl-4">
-            {stageLine('地圖本身', mapIssues)}
-            {stageLine('本次選取的路線與整備', selectionIssues, mapIssues.length > 0 ? '地圖本身通過後才檢查' : undefined)}
+            {stageLine(t('wizardsExt.shiftWizard.dataCheck.stageMap'), mapIssues)}
+            {stageLine(
+              t('wizardsExt.shiftWizard.dataCheck.stageSelection'),
+              selectionIssues,
+              mapIssues.length > 0 ? t('wizardsExt.shiftWizard.dataCheck.afterMapPasses') : undefined,
+            )}
           </ul>
         ) : null}
       </div>
@@ -87,36 +102,41 @@ export function ScheduleDataCheckPanel({ running, error, record, recheck, embedd
   return (
     <div className={`rounded-md border px-3 py-2 text-body-xs ${tone}`}>
       <div className="flex flex-wrap items-center gap-2">
-        <span className="font-medium">地圖與必要資料檢查</span>
+        <span className="font-medium">{t('wizardsExt.shiftWizard.dataCheck.titleFull')}</span>
         {running ? (
           <span className="inline-flex items-center gap-1 text-text-tertiary">
             <Loader2 className="size-3 animate-spin" />
-            檢查中…
+            {t('wizardsExt.shiftWizard.dataCheck.checking')}
           </span>
         ) : error ? (
-          <span>檢查沒有完成：{error}</span>
+          <span>{t('wizardsExt.shiftWizard.dataCheck.checkError', { error })}</span>
         ) : !record ? (
-          <span className="text-text-tertiary">尚未檢查</span>
+          <span className="text-text-tertiary">{t('wizardsExt.shiftWizard.dataCheck.unchecked')}</span>
         ) : record.ok ? (
-          <span>通過（地圖「{record.mapId}」，{new Date(record.checkedAt).toLocaleString()} 檢查）</span>
+          <span>
+            {t('wizardsExt.shiftWizard.dataCheck.passedDetail', {
+              mapId: record.mapId,
+              time: new Date(record.checkedAt).toLocaleString(dateLocale),
+            })}
+          </span>
         ) : (
-          <span>未通過，補好之前不能往下一步</span>
+          <span>{t('wizardsExt.shiftWizard.dataCheck.failedBlocked')}</span>
         )}
-        <Button hierarchy="subordinate" variant="outlined" className="ml-auto" disabled={running} onPress={recheck}>重新檢查</Button>
+        <Button hierarchy="subordinate" variant="outlined" className="ml-auto" disabled={running} onPress={recheck}>{t('wizardsExt.shiftWizard.dataCheck.recheck')}</Button>
       </div>
       {!running && record ? (
         <>
-          {stage('1. 地圖本身', mapIssues)}
+          {stage(t('wizardsExt.shiftWizard.dataCheck.stageMapNumbered'), mapIssues)}
           {stage(
-            '2. 本次選取的路線與整備',
+            t('wizardsExt.shiftWizard.dataCheck.stageSelectionNumbered'),
             selectionIssues,
-            mapIssues.length > 0 ? '地圖本身通過後才檢查' : undefined,
+            mapIssues.length > 0 ? t('wizardsExt.shiftWizard.dataCheck.afterMapPasses') : undefined,
           )}
         </>
       ) : null}
       {!running && record?.ok ? (
         <p className="mt-1 text-status-success">
-          生成時會再確認用的仍是這一版資料；之後在地圖編輯、整備任務或時間模板改了東西，請按「重新檢查」。
+          {t('wizardsExt.shiftWizard.dataCheck.passedHint')}
         </p>
       ) : null}
     </div>

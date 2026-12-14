@@ -1,4 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
+import i18n from '../../../i18n';
 import { cn } from '../cn';
 
 /**
@@ -86,7 +87,7 @@ export function Pagination({
   onChange,
   className,
   disabled = false,
-  label = '分頁',
+  label = i18n.t('pagination.label'),
   pageSizes = [10, 20, 50, 100],
   onPageSizeChange,
   showQuickJump = false,
@@ -137,7 +138,7 @@ export function Pagination({
     <div className={cn('flex justify-center', className)}>
       <nav aria-label={label} className="t3-pagination">
         <div ref={pagesRef} className="t3-pagination__pages" onClickCapture={rememberFocus} onKeyDownCapture={rememberFocus}>
-          <button type="button" className="t3-page" data-arrow="prev" aria-label="上一頁" disabled={off || current <= 1} onClick={() => go(current - 1)}>
+          <button type="button" className="t3-page" data-arrow="prev" aria-label={i18n.t('pagination.prev')} disabled={off || current <= 1} onClick={() => go(current - 1)}>
             <PrevIcon />
           </button>
           {paginationEntries(current, totalPages).map((entry) =>
@@ -148,7 +149,7 @@ export function Pagination({
                 className="t3-page"
                 data-wide={entry.page >= 100 ? 'true' : undefined}
                 aria-current={entry.page === current ? 'page' : undefined}
-                aria-label={`第 ${entry.page} 頁`}
+                aria-label={i18n.t('pagination.page', { page: entry.page })}
                 disabled={off}
                 onClick={() => go(entry.page)}
               >
@@ -159,7 +160,7 @@ export function Pagination({
                 key={entry.direction}
                 type="button"
                 className="t3-page-jump"
-                aria-label={entry.direction === 'back' ? '往前 5 頁' : '往後 5 頁'}
+                aria-label={entry.direction === 'back' ? i18n.t('pagination.back5') : i18n.t('pagination.forward5')}
                 disabled={off}
                 onClick={() => go(current + (entry.direction === 'back' ? -5 : 5))}
               >
@@ -171,7 +172,7 @@ export function Pagination({
               </button>
             ),
           )}
-          <button type="button" className="t3-page" data-arrow="next" aria-label="下一頁" disabled={off || current >= totalPages} onClick={() => go(current + 1)}>
+          <button type="button" className="t3-page" data-arrow="next" aria-label={i18n.t('pagination.next')} disabled={off || current >= totalPages} onClick={() => go(current + 1)}>
             <NextIcon />
           </button>
         </div>
@@ -235,7 +236,7 @@ function PageSizeSelect({ value, options, disabled, onChange }: { value: number;
         disabled={disabled}
         onClick={() => setOpen((v) => !v)}
       >
-        <span>{value} 條/頁</span>
+        <span>{i18n.t('pagination.perPage', { count: value })}</span>
         <DownIcon />
       </button>
       {open ? (
@@ -254,7 +255,7 @@ function PageSizeSelect({ value, options, disabled, onChange }: { value: number;
                 if (size !== value) onChange(size);
               }}
             >
-              {size} 條/頁
+              {i18n.t('pagination.perPage', { count: size })}
             </button>
           ))}
         </div>
@@ -269,11 +270,11 @@ function QuickJump({ disabled, onJump }: { disabled: boolean; onJump: (page: num
   const statusId = useId();
   return (
     <label className="t3-pagination__quick">
-      <span>跳至</span>
+      <span>{i18n.t('pagination.jumpTo')}</span>
       <input
         className="t3-pagination__input"
         inputMode="numeric"
-        aria-label="跳至頁碼"
+        aria-label={i18n.t('pagination.jumpToPage')}
         aria-invalid={invalid || undefined}
         aria-describedby={statusId}
         disabled={disabled}
@@ -300,8 +301,8 @@ function QuickJump({ disabled, onJump }: { disabled: boolean; onJump: (page: num
           setText('');
         }}
       />
-      <span>頁</span>
-      <span id={statusId} className="t3-pagination__status">{invalid ? '請輸入整數頁碼' : ''}</span>
+      <span>{i18n.t('pagination.pageSuffix')}</span>
+      <span id={statusId} className="t3-pagination__status">{invalid ? i18n.t('pagination.invalid') : ''}</span>
     </label>
   );
 }

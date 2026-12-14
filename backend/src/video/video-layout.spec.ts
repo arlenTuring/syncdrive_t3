@@ -52,9 +52,10 @@ describe('source tags', () => {
   });
 
   it('duplicate names keep the full suffix within the length limit', () => {
-    expect(duplicateName('前門攝影機')).toBe('前門攝影機的複製');
+    expect(duplicateName('前門攝影機')).toBe('前門攝影機（複製）');
+    expect(duplicateName('前門攝影機', 3)).toBe('前門攝影機（複製 3）');
     const long = duplicateName('名'.repeat(120));
     expect([...long]).toHaveLength(120);
-    expect(long.endsWith('的複製')).toBe(true);
+    expect(long.endsWith('（複製）')).toBe(true);
   });
 });

@@ -1,6 +1,7 @@
 import { Clock } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useTranslation } from 'react-i18next';
 import { snapSecondsToScheduleAlign } from '../types/editor';
 import { TimePickerPanel } from './TimeOfDayPicker';
 import { IconButton } from '../../../components/ui';
@@ -39,6 +40,7 @@ export function TimeRangeField({
   onStartChange,
   onEndChange,
 }: TimeRangeFieldProps) {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState<'start' | 'end'>('start');
   const [hour, setHour] = useState(0);
@@ -130,7 +132,7 @@ export function TimeRangeField({
         >
           {endTime || '--:--'}
         </button>
-        <IconButton size="small" hierarchy="subordinate" variant="standard" className="ml-auto shrink-0" onPress={() => openPicker(active)} label="選擇時間" icon={<Clock />} />
+        <IconButton size="small" hierarchy="subordinate" variant="standard" className="ml-auto shrink-0" onPress={() => openPicker(active)} label={t('wizardsExt.timeTemplates.selectTimeAria')} icon={<Clock />} />
       </div>
       {open &&
         createPortal(

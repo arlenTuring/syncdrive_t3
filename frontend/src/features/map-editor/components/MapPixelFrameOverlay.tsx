@@ -6,6 +6,7 @@ import {
   type CSSProperties,
   type PointerEvent as ReactPointerEvent,
 } from 'react'
+import { useTranslation } from 'react-i18next'
 import type { MapAreaObject, MapPixelSize } from '../types/area'
 import {
   cursorForMapPixelEdge,
@@ -55,6 +56,7 @@ export function MapPixelFrameOverlay({
   onLiveChange,
   onCommit,
 }: Props) {
+  const { t: tr } = useTranslation()
   const t = MAP_PIXEL_FRAME_TRACK_PX
   const colors = trackColors(active)
   const minSize = minMapPixelSizeFromAreas(areas)
@@ -160,7 +162,7 @@ export function MapPixelFrameOverlay({
   }[] = [
     {
       edge: 'top',
-      title: '拖曳調整畫布高度（上）',
+      title: tr('mapFenceExt.pixelFrame.resizeTop'),
       style: {
         left: -t,
         top: -t,
@@ -172,7 +174,7 @@ export function MapPixelFrameOverlay({
     },
     {
       edge: 'bottom',
-      title: '拖曳調整畫布高度（下）',
+      title: tr('mapFenceExt.pixelFrame.resizeBottom'),
       style: {
         left: -t,
         top: dh,
@@ -184,7 +186,7 @@ export function MapPixelFrameOverlay({
     },
     {
       edge: 'left',
-      title: '拖曳調整畫布寬度（左）',
+      title: tr('mapFenceExt.pixelFrame.resizeLeft'),
       style: {
         left: -t,
         top: 0,
@@ -196,7 +198,7 @@ export function MapPixelFrameOverlay({
     },
     {
       edge: 'right',
-      title: '拖曳調整畫布寬度（右）',
+      title: tr('mapFenceExt.pixelFrame.resizeRight'),
       style: {
         left: dw,
         top: 0,
@@ -255,11 +257,11 @@ export function MapPixelFrameOverlay({
                 zIndex: 6001,
               }}
               onPointerDown={onResizeDown(edge)}
-              title="拖曳調整畫布解析度（寬×高）"
+              title={tr('mapFenceExt.pixelFrame.resizeCorner')}
             />
           ))}
           <div className="pointer-events-none absolute left-2 top-2 z-[6002] rounded bg-status-warning-light px-2 py-0.5 font-mono text-caption-2 text-status-warning">
-            畫布 {Math.round(dw)}×{Math.round(dh)} px
+            {tr('mapFenceExt.canvasSizeCompact', { w: Math.round(dw), h: Math.round(dh) })}
           </div>
         </>
       ) : null}

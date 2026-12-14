@@ -1,3 +1,4 @@
+import i18n from '../../../i18n';
 import { getDataSourceById } from '../../dashboard/store/useDataSourceStore';
 import { resolveBrowserApiBaseUrl } from '../../../lib/browserApiBase';
 import type { TimeTemplateListItem } from '../types';
@@ -39,7 +40,7 @@ export async function fetchTimeTemplateList(
   });
   const res = await fetch(`${backendUrl}/syncdrive-api/time-template/list?${qs}`);
   if (!res.ok) {
-    throw new Error(`載入時間模板列表失敗（${res.status}）`);
+    throw new Error(i18n.t('wizardsExt.timeTemplates.loadListFailed', { status: res.status }));
   }
   return res.json() as Promise<TimeTemplateListResponse>;
 }
@@ -51,6 +52,8 @@ export type TimeTemplateDetail = {
   body: Record<string, unknown>;
   created_at: string;
   updated_at: string;
+  /** 版本比對用；儲存時帶回 expected_revision（BUG-075） */
+  revision?: string;
 };
 
 export async function fetchTimeTemplateDetail(
@@ -61,17 +64,17 @@ export async function fetchTimeTemplateDetail(
     `${backendUrl}/syncdrive-api/time-template/detail/${encodeURIComponent(templateId)}`,
   );
   if (!res.ok) {
-    throw new Error(`載入時間模板詳情失敗（${res.status}）`);
+    throw new Error(i18n.t('wizardsExt.timeTemplates.loadDetailFailed', { status: res.status }));
   }
   return res.json() as Promise<TimeTemplateDetail>;
 }
 
 async function readApiError(res: Response, fallback: string): Promise<string> {
   const text = await res.text().catch(() => '');
-  if (!text) return `${fallback}（${res.status}）`;
+  if (!text) return `${fallback} (${res.status})`;
   try {
     const json = JSON.parse(text) as { message?: string | string[] };
-    if (Array.isArray(json.message)) return json.message.join('、');
+    if (Array.isArray(json.message)) return json.message.join(i18n.t('common.listSeparator'));
     if (typeof json.message === 'string') return json.message;
   } catch {
     // not json
@@ -89,14 +92,14 @@ export async function createTimeTemplateDraft(
     body: JSON.stringify(payload),
   });
   if (!res.ok) {
-    throw new Error(await readApiError(res, '儲存時間模板草稿失敗'));
+    throw new Error(await readApiError(res, i18n.t('wizardsExt.timeTemplates.saveDraftFailed')));
   }
   return res.json() as Promise<TimeTemplateListItem>;
 }
 
 export async function updateTimeTemplateDraft(
   templateId: string,
-  payload: { name: string; body: Record<string, unknown> },
+  payload: { name: string; body: Record<string, unknown>; expected_revision?: string },
   backendUrl = resolveTimeTemplatesBackendUrl(),
 ): Promise<TimeTemplateListItem> {
   const res = await fetch(
@@ -108,7 +111,7 @@ export async function updateTimeTemplateDraft(
     },
   );
   if (!res.ok) {
-    throw new Error(await readApiError(res, '更新時間模板失敗'));
+    throw new Error(await readApiError(res, i18n.t('wizardsExt.timeTemplates.updateFailed')));
   }
   return res.json() as Promise<TimeTemplateListItem>;
 }
@@ -122,7 +125,7 @@ export async function deleteTimeTemplate(
     { method: 'DELETE' },
   );
   if (!res.ok) {
-    throw new Error(await readApiError(res, '刪除時間模板失敗'));
+    throw new Error(await readApiError(res, i18n.t('wizardsExt.timeTemplates.deleteFailed')));
   }
 }
 
@@ -135,7 +138,7 @@ export async function duplicateTimeTemplateDraft(
     { method: 'POST' },
   );
   if (!res.ok) {
-    throw new Error(await readApiError(res, '複製時間模板失敗'));
+    throw new Error(await readApiError(res, i18n.t('wizardsExt.timeTemplates.duplicateFailed')));
   }
   return res.json() as Promise<TimeTemplateListItem>;
 }
@@ -150,7 +153,7 @@ export async function exportTimeTemplates(
     body: JSON.stringify({ ids }),
   });
   if (!res.ok) {
-    throw new Error(`匯出時間模板失敗（${res.status}）`);
+    throw new Error(i18n.t('wizardsExt.timeTemplates.exportFailed', { status: res.status }));
   }
   return res.json() as Promise<unknown[]>;
 }

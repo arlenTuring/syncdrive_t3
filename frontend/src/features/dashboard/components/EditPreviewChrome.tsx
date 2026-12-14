@@ -1,5 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { FONT_FAMILY_PRIMARY } from '../../../styles/tokens';
+import { translateDashboardText } from '../utils/translateDashboardDisplay';
 
 export const editPreviewTextStyle: CSSProperties = {
   opacity: 0.82,
@@ -17,6 +19,34 @@ const outlineStyle: CSSProperties = {
   boxSizing: 'border-box',
 };
 
+const PREVIEW_BADGE_EN: Record<string, string> = {
+  'KPI 預覽': 'KPI Preview',
+  '儀表預覽': 'Gauge Preview',
+  '進度預覽': 'Progress Preview',
+  '狀態預覽': 'Status Preview',
+  '折線圖預覽': 'Line Chart Preview',
+  '長條圖預覽': 'Bar Chart Preview',
+  '資料表預覽': 'Table Preview',
+  '分布預覽': 'Distribution Preview',
+  '格位預覽': 'Slot Grid Preview',
+  '整備分佈預覽': 'Maintenance Dist. Preview',
+  '空狀態預覽': 'Empty State Preview',
+  '路線進度預覽': 'Route Progress Preview',
+  '遙測卡預覽': 'Telemetry Card Preview',
+  '圖台預覽': 'Map Preview',
+  '圖片占位': 'Image Placeholder',
+  '預覽': 'Preview',
+};
+
+function localizePreviewLabel(label: string | undefined, lang: string): string | undefined {
+  if (!label || !lang.toLowerCase().startsWith('en')) return label;
+  const trimmed = label.trim();
+  if (PREVIEW_BADGE_EN[trimmed]) return PREVIEW_BADGE_EN[trimmed];
+  const m = /^無資料\s*·\s*(.+)$/.exec(trimmed);
+  if (m) return `No Data · ${translateDashboardText(m[1], lang)}`;
+  return translateDashboardText(label, lang);
+}
+
 /** 編輯模式：無資料時的虛線外框 + 角標 */
 export function WidgetEditPreviewOutline({
   active,
@@ -27,12 +57,14 @@ export function WidgetEditPreviewOutline({
   label?: string;
   children: ReactNode;
 }) {
+  const { i18n } = useTranslation();
   if (!active) return <>{children}</>;
+  const displayLabel = localizePreviewLabel(label, i18n.language);
   return (
     <div style={{ position: 'relative', width: '100%', height: '100%' }}>
       {children}
       <div style={outlineStyle}>
-        {label && (
+        {displayLabel && (
           <span
             style={{
               position: 'absolute',
@@ -45,7 +77,7 @@ export function WidgetEditPreviewOutline({
               letterSpacing: '0.03em',
             }}
           >
-            {label}
+            {displayLabel}
           </span>
         )}
       </div>
@@ -55,6 +87,8 @@ export function WidgetEditPreviewOutline({
 
 /** 折線／長條圖編輯預覽骨架 */
 export function ChartEditSkeleton({ label, variant = 'line' }: { label: string; variant?: 'line' | 'bar' }) {
+  const { i18n } = useTranslation();
+  const displayLabel = localizePreviewLabel(label, i18n.language);
   return (
     <div
       style={{
@@ -89,9 +123,8 @@ export function ChartEditSkeleton({ label, variant = 'line' }: { label: string; 
         <line x1="0" y1="75" x2="200" y2="75" stroke="rgba(144, 161, 185, 0.3)" strokeWidth="1" />
       </svg>
       <span style={{ fontSize: 10, color: 'rgba(196, 180, 255, 0.85)', fontFamily: FONT_FAMILY_PRIMARY, fontStyle: 'italic' }}>
-        {label}
+        {displayLabel}
       </span>
     </div>
   );
 }
-

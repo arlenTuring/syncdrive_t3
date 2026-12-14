@@ -1,7 +1,8 @@
 import { CalendarClock, GripVertical, Layers, Plus, Search, X } from 'lucide-react';
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { SiteDateTimeInput } from '../../components/SiteDateTimeInput';
-import { ApiError, type MediaGroup } from '../media-groups/api';
+import { ApiError, formatMemberUnavailable, type MediaGroup } from '../media-groups/api';
 import { Dialog, ErrorLine, GhostButton, PrimaryButton } from '../media-groups/dialogs';
 import { MediaPickerDialog, type PickerPage } from '../media-groups/MediaPickerDialog';
 import { moveItem } from '../media-groups/selection';
@@ -19,7 +20,7 @@ import {
   type ScheduleDetail,
   type ScheduleVehicle,
 } from './api';
-import { draftFromDetail, emptyDraft, MODE_LABEL, PLAYLIST_MAX, timeZoneLabel, toInput, validateDraft, WEEKDAYS, weekdayLabel, type Draft } from './draft';
+import { draftFromDetail, emptyDraft, modeLabel, PLAYLIST_MAX, timeZoneLabel, toInput, validateDraft, WEEKDAYS, weekdayLabel, type Draft } from './draft';
 import { GroupPickerDialog } from './GroupPickerDialog';
 import { WeeklyTimesDialog } from './WeeklyTimesDialog';
 import { Button, IconButton, Radio, fieldClass, cn } from '../../components/ui';
@@ -33,6 +34,7 @@ type Sub = 'weekly' | 'group' | 'media' | { replaceWith: MediaGroup } | null;
  * 編輯會完整還原（含版本），儲存時帶版本給後端做並行檢查。
  */
 export function ScheduleEditorDialog({ scheduleId, onClose, onSaved, now = Date.now }: { scheduleId?: string; onClose: () => void; onSaved: (schedule: ScheduleDetail, created: boolean) => void; now?: () => number }) {
+  const { t, i18n } = useTranslation();
   const [draft, setDraft] = useState<Draft | null>(null);
   const [original, setOriginal] = useState<ScheduleDetail | null>(null);
   const [vehicles, setVehicles] = useState<ScheduleVehicle[] | null>(null);
@@ -61,7 +63,8 @@ export function ScheduleEditorDialog({ scheduleId, onClose, onSaved, now = Date.
   }, [scheduleId]);
 
   const update = useCallback(<K extends keyof Draft>(key: K, value: Draft[K]) => setDraft((current) => (current ? { ...current, [key]: value } : current)), []);
-  const errors = useMemo(() => (draft ? validateDraft(draft, { now: now(), originalRunLocal: original?.mode === 'reserved' ? original.run_local : null }) : {}), [draft, original, now]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- 語言切換時立即更新已顯示的驗證訊息
+  const errors = useMemo(() => (draft ? validateDraft(draft, { now: now(), originalRunLocal: original?.mode === 'reserved' ? original.run_local : null }) : {}), [draft, original, now, i18n.language]);
   const shown = submitted ? errors : {};
 
   const save = async () => {
@@ -75,7 +78,7 @@ export function ScheduleEditorDialog({ scheduleId, onClose, onSaved, now = Date.
       onSaved(saved, !original);
     } catch (reason) {
       setError((reason as Error).message);
-      if (reason instanceof ApiError && reason.status === 409 && /排程已被其他使用者修改/.test(reason.message)) setStale(true);
+      if (reason instanceof ApiError && reason.status === 409 && /排程已被其他使用者修改|modified by another user/i.test(reason.message)) setStale(true);
       setSaving(false);
     }
   };
@@ -103,7 +106,7 @@ export function ScheduleEditorDialog({ scheduleId, onClose, onSaved, now = Date.
   );
   const pickerItems = useRef(new Map<string, PlaylistItem>());
 
-  const title = scheduleId ? '編輯媒體排程' : '建立媒體排程';
+  const title = scheduleId ? t('mediaSchedules.editScheduleTitle') : t('mediaSchedules.createSchedule');
   return (
     <Dialog
       title={title}
@@ -111,45 +114,45 @@ export function ScheduleEditorDialog({ scheduleId, onClose, onSaved, now = Date.
       onClose={saving ? undefined : onClose}
       footer={
         <>
-          {submitted && Object.keys(errors).length ? <span className="mr-auto self-center text-body-s text-status-error-emphasis">尚有 {Object.keys(errors).length} 個欄位需要修正</span> : null}
-          <GhostButton onClick={onClose} disabled={saving}>取消</GhostButton>
-          <PrimaryButton disabled={!draft || saving || stale} onClick={() => void save()}>{saving ? '儲存中…' : scheduleId ? '儲存' : '建立'}</PrimaryButton>
+          {submitted && Object.keys(errors).length ? <span className="mr-auto self-center text-body-s text-status-error-emphasis">{t('mediaSchedules.validation.fieldsNeedFix', { count: Object.keys(errors).length })}</span> : null}
+          <GhostButton onClick={onClose} disabled={saving}>{t('mediaGroups.cancel')}</GhostButton>
+          <PrimaryButton disabled={!draft || saving || stale} onClick={() => void save()}>{saving ? t('mediaSchedules.saving') : scheduleId ? t('mediaGroups.save') : t('mediaGroups.create')}</PrimaryButton>
         </>
       }
     >
       {loadError ? (
-        <ErrorLine text={`載入失敗：${loadError}`} />
+        <ErrorLine text={t('mediaGroups.loadFailed', { error: loadError })} />
       ) : !draft || !vehicles ? (
-        <p className="py-16 text-center text-text-quaternary">載入中…</p>
+        <p className="py-16 text-center text-text-quaternary">{t('mediaGroups.loading')}</p>
       ) : (
         <div className="grid gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
           <div className="space-y-6">
-            <Field label="排程名稱" required error={shown.name} htmlFor={nameId}>
+            <Field label={t('mediaSchedules.columns.name')} required error={shown.name} htmlFor={nameId}>
               <input
                 id={nameId}
                 value={draft.name}
                 maxLength={SCHEDULE_NAME_MAX}
                 onChange={(event) => update('name', event.target.value)}
-                placeholder="請輸入排程名稱"
+                placeholder={t('mediaSchedules.namePlaceholder')}
                 className={fieldClass({ size: 'md', fullWidth: true })}
               />
             </Field>
-            <Field label="播放模式" required>
-              <div role="radiogroup" aria-label="播放模式" className="flex gap-3">
+            <Field label={t('mediaSchedules.columns.mode')} required>
+              <div role="radiogroup" aria-label={t('mediaSchedules.columns.mode')} className="flex gap-3">
                 {(['reserved', 'timed'] as const).map((mode) => (
                   <label key={mode} className={`flex flex-1 cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 ${draft.mode === mode ? 'border-border-theme bg-surface-theme' : 'border-border-quaternary'}`}>
                     <Radio name="media-schedule-mode" checked={draft.mode === mode} onChange={() => update('mode', mode)} />
-                    {MODE_LABEL[mode]}
+                    {modeLabel(mode)}
                   </label>
                 ))}
               </div>
             </Field>
             {draft.mode === 'reserved' ? (
-              <Field label="開始時間" required error={shown.runLocal} hint={`時區：${timeZoneLabel(draft.timeZone, now())}`}>
+              <Field label={t('mediaSchedules.startTimeLabel')} required error={shown.runLocal} hint={t('mediaSchedules.timeZoneHint', { tz: timeZoneLabel(draft.timeZone, now()) })}>
                 <SiteDateTimeInput
                   type="datetime-local"
                   value={draft.runLocal}
-                  aria-label="預約播放開始時間"
+                  aria-label={t('mediaSchedules.reservedStartTimeAria')}
                   onChange={(event) => update('runLocal', event.target.value.slice(0, 16))}
                   size="md" className="w-full"
                 />
@@ -157,22 +160,22 @@ export function ScheduleEditorDialog({ scheduleId, onClose, onSaved, now = Date.
             ) : (
               <>
                 <div className="grid grid-cols-2 gap-3">
-                  <Field label="開始日期" required error={shown.startDate}>
-                    <SiteDateTimeInput type="date" value={draft.startDate} aria-label="定時播放開始日期" onChange={(event) => update('startDate', event.target.value)} size="md" className="w-full" />
+                  <Field label={t('mediaSchedules.startDateLabel')} required error={shown.startDate}>
+                    <SiteDateTimeInput type="date" value={draft.startDate} aria-label={t('mediaSchedules.timedStartDateAria')} onChange={(event) => update('startDate', event.target.value)} size="md" className="w-full" />
                   </Field>
-                  <Field label="結束日期" error={shown.endDate} hint="空白＝無結束日期（含當天）">
+                  <Field label={t('mediaSchedules.endDateLabel')} error={shown.endDate} hint={t('mediaSchedules.endDateHint')}>
                     <div className="flex items-center gap-2">
-                      <SiteDateTimeInput type="date" value={draft.endDate} min={draft.startDate || undefined} aria-label="定時播放結束日期" onChange={(event) => update('endDate', event.target.value)} size="md" className="w-full" />
+                      <SiteDateTimeInput type="date" value={draft.endDate} min={draft.startDate || undefined} aria-label={t('mediaSchedules.timedEndDateAria')} onChange={(event) => update('endDate', event.target.value)} size="md" className="w-full" />
                       {draft.endDate ? (
-                        <IconButton size="small" hierarchy="subordinate" variant="standard" label="清除結束日期" icon={<X />} onPress={() => update('endDate', '')} />
+                        <IconButton size="small" hierarchy="subordinate" variant="standard" label={t('mediaSchedules.clearEndDateAria')} icon={<X />} onPress={() => update('endDate', '')} />
                       ) : null}
                     </div>
                   </Field>
                 </div>
-                <Field label="播放時間" required error={shown.weekly} hint={`時區：${timeZoneLabel(draft.timeZone, now())}`}>
+                <Field label={t('mediaSchedules.columns.playTime')} required error={shown.weekly} hint={t('mediaSchedules.timeZoneHint', { tz: timeZoneLabel(draft.timeZone, now()) })}>
                   <div className="rounded-xl bg-surface-secondary p-4">
                     {WEEKDAYS.some((day) => draft.weekly[day]?.length) ? (
-                      <ul className="mb-3 space-y-2" aria-label="已設定的播放時間">
+                      <ul className="mb-3 space-y-2" aria-label={t('mediaSchedules.configuredTimesAria')}>
                         {WEEKDAYS.filter((day) => draft.weekly[day]?.length).map((day) => (
                           <li key={day} className="flex flex-wrap items-center gap-2">
                             <span className="w-10 text-text-secondary">{weekdayLabel(day)}</span>
@@ -183,10 +186,10 @@ export function ScheduleEditorDialog({ scheduleId, onClose, onSaved, now = Date.
                         ))}
                       </ul>
                     ) : (
-                      <p className="mb-3 text-body-s text-text-quaternary">尚未設定星期與時間</p>
+                      <p className="mb-3 text-body-s text-text-quaternary">{t('mediaSchedules.noWeekdayTimeYet')}</p>
                     )}
                     <Button variant="text" leadingIcon={<CalendarClock />} onPress={() => setSub('weekly')}>
-                      設定時間
+                      {t('mediaSchedules.setTimesBtn')}
                     </Button>
                   </div>
                 </Field>
@@ -197,23 +200,23 @@ export function ScheduleEditorDialog({ scheduleId, onClose, onSaved, now = Date.
 
           <div className="flex min-h-0 flex-col">
             <div className="mb-3 flex items-center gap-3">
-              <h3 className="text-headline-5 text-text-primary">排程清單</h3>
+              <h3 className="text-headline-5 text-text-primary">{t('mediaSchedules.playlistHeading')}</h3>
               <span className="text-body-s text-text-quaternary">{draft.items.length} / {PLAYLIST_MAX}</span>
               <Button hierarchy="subordinate" variant="outlined" className="ml-auto" leadingIcon={<Layers />} onPress={() => setSub('group')}>
-                套用媒體分組
+                {t('mediaSchedules.applyGroupBtn')}
               </Button>
             </div>
-            {draft.sourceGroup ? <p className="mb-2 text-body-xs text-text-quaternary">曾套用分組「{draft.sourceGroup.name}」（版本 {draft.sourceGroup.version}，僅供追溯，不會跟隨分組變動）</p> : null}
+            {draft.sourceGroup ? <p className="mb-2 text-body-xs text-text-quaternary">{t('mediaSchedules.appliedGroupTrace', { name: draft.sourceGroup.name, version: draft.sourceGroup.version })}</p> : null}
             <Playlist items={draft.items} onChange={(items) => update('items', items)} />
             <Button variant="text" className="mt-3 self-start" disabled={draft.items.length >= PLAYLIST_MAX} leadingIcon={<Plus />} onPress={() => setSub('media')}>
-              加入媒體
+              {t('mediaGroups.addMedia')}
             </Button>
             {shown.items ? <ErrorLine text={shown.items} /> : null}
           </div>
         </div>
       )}
       {error ? <ErrorLine text={error} /> : null}
-      {stale ? <p className="mt-2 text-body-s text-status-warning">排程已被其他使用者修改。請關閉後重新開啟以取得最新內容（目前的修改不會儲存）。</p> : null}
+      {stale ? <p className="mt-2 text-body-s text-status-warning">{t('mediaSchedules.staleWarning')}</p> : null}
 
       {sub === 'weekly' && draft ? (
         <WeeklyTimesDialog
@@ -230,17 +233,17 @@ export function ScheduleEditorDialog({ scheduleId, onClose, onSaved, now = Date.
       ) : null}
       {sub && typeof sub === 'object' ? (
         <Dialog
-          title="取代目前播放清單"
+          title={t('mediaSchedules.replacePlaylistTitle')}
           onClose={() => setSub('group')}
           footer={
             <>
-              <GhostButton onClick={() => setSub('group')}>取消</GhostButton>
-              <PrimaryButton onClick={() => applyGroup(sub.replaceWith)}>取代</PrimaryButton>
+              <GhostButton onClick={() => setSub('group')}>{t('mediaGroups.cancel')}</GhostButton>
+              <PrimaryButton onClick={() => applyGroup(sub.replaceWith)}>{t('mediaSchedules.replaceBtn')}</PrimaryButton>
             </>
           }
         >
           <p className="text-text-secondary">
-            目前播放清單已有 {draft?.items.length ?? 0} 個媒體。套用「{sub.replaceWith.name}」會以該分組的 {sub.replaceWith.member_count} 個媒體取代目前清單（尚未儲存前都可以取消整個編輯）。
+            {t('mediaSchedules.replacePlaylistDesc', { current: draft?.items.length ?? 0, name: sub.replaceWith.name, incoming: sub.replaceWith.member_count })}
           </p>
         </Dialog>
       ) : null}
@@ -252,9 +255,9 @@ export function ScheduleEditorDialog({ scheduleId, onClose, onSaved, now = Date.
             return page;
           }}
           onClose={() => setSub(null)}
-          targetLabel="播放清單"
+          targetLabel={t('mediaSchedules.targetPlaylist')}
           maxSelect={PLAYLIST_MAX - draft.items.length}
-          limitHint={`播放清單最多 ${PLAYLIST_MAX} 個媒體，還可加入 ${PLAYLIST_MAX - draft.items.length} 個。`}
+          limitHint={t('mediaSchedules.playlistLimitHint', { max: PLAYLIST_MAX, remaining: PLAYLIST_MAX - draft.items.length })}
           onConfirm={async (ids) => {
             const added = ids.map((id) => pickerItems.current.get(id)).filter((item): item is PlaylistItem => Boolean(item));
             setDraft((current) => (current ? { ...current, items: [...current.items, ...added.filter((item) => !current.items.some((existing) => existing.id === item.id))] } : current));
@@ -286,6 +289,7 @@ function Field({ label, required, error, hint, htmlFor, children }: { label: str
 
 /** 指派載具：全部載具（到期當下解析）或指定一台以上；已移除的載具保留顯示，需要手動移除才能儲存 */
 function VehicleField({ draft, vehicles, error, onScope, onIds }: { draft: Draft; vehicles: ScheduleVehicle[]; error?: string; onScope: (scope: 'all' | 'vehicles') => void; onIds: (ids: string[]) => void }) {
+  const { t } = useTranslation();
   const [filter, setFilter] = useState('');
   const known = new Set(vehicles.map((v) => v.id));
   const removed = draft.vehicleIds.filter((id) => !known.has(id));
@@ -293,41 +297,41 @@ function VehicleField({ draft, vehicles, error, onScope, onIds }: { draft: Draft
   const visible = vehicles.filter((v) => !keyword || v.display_name.toLowerCase().includes(keyword) || v.vehicle_code.toLowerCase().includes(keyword));
   const toggle = (id: string) => onIds(draft.vehicleIds.includes(id) ? draft.vehicleIds.filter((item) => item !== id) : [...draft.vehicleIds, id]);
   return (
-    <Field label="指派載具" required error={error ?? (removed.length && draft.targetScope === 'vehicles' ? `有 ${removed.length} 台載具已移除，請取消勾選後再儲存` : undefined)}>
-      <div role="radiogroup" aria-label="指派載具範圍" className="flex gap-3">
+    <Field label={t('mediaSchedules.columns.target')} required error={error ?? (removed.length && draft.targetScope === 'vehicles' ? t('mediaSchedules.validation.removedVehiclesBlocking', { count: removed.length }) : undefined)}>
+      <div role="radiogroup" aria-label={t('mediaSchedules.targetScopeAria')} className="flex gap-3">
         {(['all', 'vehicles'] as const).map((scope) => (
           <label key={scope} className={`flex flex-1 cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 ${draft.targetScope === scope ? 'border-border-theme bg-surface-theme' : 'border-border-quaternary'}`}>
             <Radio name="media-schedule-target" checked={draft.targetScope === scope} onChange={() => onScope(scope)} />
-            {scope === 'all' ? '全部載具' : '指定載具'}
+            {scope === 'all' ? t('mediaSchedules.allVehicles') : t('mediaSchedules.specifiedVehicles')}
           </label>
         ))}
       </div>
       {draft.targetScope === 'all' ? (
-        <p className="mt-2 text-body-xs text-text-quaternary">每次到期時依當下的註冊載具決定名單；離線載具記錄為未下發，上線後不補播。</p>
+        <p className="mt-2 text-body-xs text-text-quaternary">{t('mediaSchedules.allVehiclesHint')}</p>
       ) : (
         <div className="mt-3 rounded-xl bg-surface-secondary p-3">
           <div className="relative mb-2">
             <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-text-quaternary" />
-            <input value={filter} onChange={(event) => setFilter(event.target.value)} placeholder="搜尋載具名稱或代號" aria-label="搜尋載具" className={cn(fieldClass({ size: 'md', fullWidth: true }), 'pr-3 pl-9')} />
+            <input value={filter} onChange={(event) => setFilter(event.target.value)} placeholder={t('mediaSchedules.searchVehiclePlaceholder')} aria-label={t('mediaSchedules.searchVehicleAria')} className={cn(fieldClass({ size: 'md', fullWidth: true }), 'pr-3 pl-9')} />
           </div>
           <div className="max-h-48 space-y-1 overflow-y-auto">
             {removed.map((id) => (
               <div key={id} className="flex items-center gap-3 px-1 py-1">
-                <Checkbox checked onChange={() => toggle(id)} label={`取消已移除的載具 ${id}`} />
+                <Checkbox checked onChange={() => toggle(id)} label={t('mediaSchedules.uncheckRemovedVehicleAria', { id })} />
                 <span className="text-text-quaternary line-through">{id}</span>
-                <span className="text-body-xs text-status-warning">已移除</span>
+                <span className="text-body-xs text-status-warning">{t('mediaSchedules.removedBadge')}</span>
               </div>
             ))}
             {visible.map((vehicle) => (
               <div key={vehicle.id} className="flex items-center gap-3 px-1 py-1">
-                <Checkbox checked={draft.vehicleIds.includes(vehicle.id)} onChange={() => toggle(vehicle.id)} label={`指定載具 ${vehicle.display_name}`} />
+                <Checkbox checked={draft.vehicleIds.includes(vehicle.id)} onChange={() => toggle(vehicle.id)} label={t('mediaSchedules.selectVehicleAria', { name: vehicle.display_name })} />
                 <span className="text-text-primary">{vehicle.display_name}</span>
                 {vehicle.display_name !== vehicle.vehicle_code ? <span className="text-body-xs text-text-quaternary">{vehicle.vehicle_code}</span> : null}
               </div>
             ))}
-            {!vehicles.length ? <p className="py-4 text-center text-body-s text-text-quaternary">尚無註冊載具</p> : !visible.length && !removed.length ? <p className="py-4 text-center text-body-s text-text-quaternary">沒有符合的載具</p> : null}
+            {!vehicles.length ? <p className="py-4 text-center text-body-s text-text-quaternary">{t('mediaSchedules.noRegisteredVehicles')}</p> : !visible.length && !removed.length ? <p className="py-4 text-center text-body-s text-text-quaternary">{t('mediaSchedules.noMatchingVehicles')}</p> : null}
           </div>
-          <p className="mt-2 text-body-xs text-text-quaternary">已指定 {draft.vehicleIds.length} 台</p>
+          <p className="mt-2 text-body-xs text-text-quaternary">{t('mediaSchedules.selectedVehicleCount', { count: draft.vehicleIds.length })}</p>
         </div>
       )}
     </Field>
@@ -336,6 +340,7 @@ function VehicleField({ draft, vehicles, error, onScope, onIds }: { draft: Draft
 
 /** 播放清單：拖曳把手或鍵盤（空白鍵拿起、上下鍵移動、空白鍵放下、Esc 取消）調整順序；× 只從這個排程移除 */
 function Playlist({ items, onChange }: { items: PlaylistItem[]; onChange: (items: PlaylistItem[]) => void }) {
+  const { t } = useTranslation();
   const [dragging, setDragging] = useState<string | null>(null);
   const [grabbed, setGrabbed] = useState<{ id: string; before: PlaylistItem[] } | null>(null);
   const [announce, setAnnounce] = useState('');
@@ -361,23 +366,23 @@ function Playlist({ items, onChange }: { items: PlaylistItem[]; onChange: (items
       event.preventDefault();
       if (grabbed?.id === item.id) {
         setGrabbed(null);
-        setAnnounce(`已放下 ${label}，位置 ${index + 1}`);
+        setAnnounce(t('mediaSchedules.announceDropped', { name: label, index: index + 1 }));
       } else {
         setGrabbed({ id: item.id, before: items });
-        setAnnounce(`已拿起 ${label}，目前第 ${index + 1} 項；用上下鍵移動，空白鍵放下，Esc 取消`);
+        setAnnounce(t('mediaSchedules.announceGrabbed', { name: label, index: index + 1 }));
       }
     } else if (grabbed?.id === item.id && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
       event.preventDefault();
       const to = index + (event.key === 'ArrowUp' ? -1 : 1);
       if (to < 0 || to >= items.length) return;
       onChange(moveItem(items, index, to));
-      setAnnounce(`${label} 移到第 ${to + 1} 項`);
+      setAnnounce(t('mediaSchedules.announceMoved', { name: label, index: to + 1 }));
     } else if (grabbed?.id === item.id && event.key === 'Escape') {
       event.preventDefault();
       event.stopPropagation();
       onChange(grabbed.before);
       setGrabbed(null);
-      setAnnounce(`已取消移動 ${label}`);
+      setAnnounce(t('mediaSchedules.announceCancelled', { name: label }));
     }
   };
 
@@ -386,13 +391,13 @@ function Playlist({ items, onChange }: { items: PlaylistItem[]; onChange: (items
       <div className="grid grid-cols-[2.5rem_2rem_minmax(0,1.2fr)_6.5rem_minmax(0,1fr)_2.5rem] items-center border-b border-border-quaternary px-2 py-3 text-body-s text-text-tertiary">
         <span />
         <span>#</span>
-        <span>媒體名稱</span>
-        <span>檔案類型</span>
-        <span>內容描述</span>
+        <span>{t('mediaGroups.mediaNameCol')}</span>
+        <span>{t('mediaGroups.fileTypeCol')}</span>
+        <span>{t('mediaContent.columns.description')}</span>
         <span />
       </div>
       {items.length ? (
-        <ol aria-label="播放清單">
+        <ol aria-label={t('mediaSchedules.playlistAria')}>
           {items.map((item, index) => (
             <li
               key={item.id}
@@ -410,7 +415,7 @@ function Playlist({ items, onChange }: { items: PlaylistItem[]; onChange: (items
                 onMouseDown={() => (armed.current = item.id)}
                 onMouseUp={() => (armed.current = null)}
                 onKeyDown={(event) => onKey(event, item, index)}
-                aria-label={`調整 ${item.name ?? item.id} 的順序`}
+                aria-label={t('mediaSchedules.reorderItemAria', { name: item.name ?? item.id })}
                 aria-pressed={grabbed?.id === item.id}
                 data-captures-escape={grabbed?.id === item.id}
                 className="cursor-grab rounded p-1 text-text-quaternary hover:text-text-primary"
@@ -419,19 +424,19 @@ function Playlist({ items, onChange }: { items: PlaylistItem[]; onChange: (items
               </button>
               <span className="text-text-quaternary">{index + 1}</span>
               <span className="min-w-0">
-                <span className={`block truncate ${item.missing ? 'text-text-quaternary line-through' : 'text-text-primary'}`}>{item.name ?? '（已刪除的媒體）'}</span>
-                {!item.available ? <span className="text-body-xs text-status-warning">{item.unavailable_label ?? '無法播放'}</span> : null}
+                <span className={`block truncate ${item.missing ? 'text-text-quaternary line-through' : 'text-text-primary'}`}>{item.name ?? t('mediaSchedules.deletedMediaPlaceholder')}</span>
+                {!item.available ? <span className="text-body-xs text-status-warning">{formatMemberUnavailable(item) || t('mediaSchedules.unplayableFallback')}</span> : null}
               </span>
               <span>
                 <TypeBadge type={item.media_type} />
               </span>
               <span className="truncate text-body-s text-text-secondary" title={item.description}>{item.description || '—'}</span>
-              <IconButton size="small" hierarchy="subordinate" variant="standard" label={`從播放清單移除 ${item.name ?? item.id}`} icon={<X />} onPress={() => onChange(items.filter((other) => other.id !== item.id))} />
+              <IconButton size="small" hierarchy="subordinate" variant="standard" label={t('mediaSchedules.removeFromPlaylistAria', { name: item.name ?? item.id })} icon={<X />} onPress={() => onChange(items.filter((other) => other.id !== item.id))} />
             </li>
           ))}
         </ol>
       ) : (
-        <p className="py-14 text-center text-text-quaternary">尚未加入媒體，請「加入媒體」或「套用媒體分組」</p>
+        <p className="py-14 text-center text-text-quaternary">{t('mediaSchedules.emptyPlaylistHint')}</p>
       )}
       <p className="sr-only" aria-live="assertive">{announce}</p>
     </div>

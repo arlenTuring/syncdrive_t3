@@ -27,6 +27,8 @@ export type OperationShiftDetail = {
   body: Record<string, unknown>;
   created_at: string;
   updated_at: string;
+  /** 版本比對用；儲存時帶回 expected_revision（BUG-075） */
+  revision?: string;
 };
 
 function buildQuery(params: Record<string, string | number | undefined>): string {
@@ -98,7 +100,7 @@ export async function createOperationShiftDraft(
 
 export async function updateOperationShiftDraft(
   shiftId: string,
-  payload: { name: string; body: Record<string, unknown> },
+  payload: { name: string; body: Record<string, unknown>; expected_revision?: string },
   backendUrl = resolveOperationShiftBackendUrl(),
 ): Promise<OperationShiftListItem> {
   const res = await fetch(

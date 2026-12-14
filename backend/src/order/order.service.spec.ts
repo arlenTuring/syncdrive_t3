@@ -233,6 +233,15 @@ describe('OrderService 狀態機 (VALID_TRANSITIONS)', () => {
       expect(publisherMock.publishCancel).toHaveBeenCalledWith('PMS05', '260624-U1030');
     });
 
+    it('輪替發起的取消記下來源，介面顯示已改派', async () => {
+      cancelOrderRepo.findOne.mockResolvedValue(makeOrder(OrderStatus.PROCESSING));
+      const result = await cancelService.requestCancel('260624-U1030', { source: 'rotation' });
+      expect(result.payload).toMatchObject({ cancel_source: 'rotation' });
+      cancelOrderRepo.findOne.mockResolvedValue(makeOrder(OrderStatus.PENDING));
+      const manual = await cancelService.requestCancel('260624-U1030');
+      expect(manual.payload).not.toHaveProperty('cancel_source');
+    });
+
     it('PROCESSING 可取消', async () => {
       cancelOrderRepo.findOne.mockResolvedValue(makeOrder(OrderStatus.PROCESSING));
       const result = await cancelService.requestCancel('260624-U1030');

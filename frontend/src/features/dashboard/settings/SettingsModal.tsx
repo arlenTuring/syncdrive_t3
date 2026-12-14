@@ -14,6 +14,7 @@ import {
 } from '../store/useDataSourceStore';
 import { systemAlert, systemConfirm } from '../../../lib/systemDialog';
 import { Button, Dialog, IconButton, Tabs, tabPanelProps } from '../../../components/ui';
+import { translateDashboardText } from '../utils/translateDashboardDisplay';
 
 interface Props {
   onClose: () => void;
@@ -30,7 +31,7 @@ const inputCls = `w-full bg-surface-secondary border border-border-quaternary ro
   focus:outline-none focus:border-border-theme focus:ring-1 focus:ring-border-theme-light transition-colors`;
 
 export function SettingsModal({ onClose, onClearAll, plane, planes = [], onChangePlaneDataSettings }: Props) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const {
     dataSources, loading: dataSourcesLoading, error: dataSourcesError, legacySources,
     importLegacyDataSources, addDataSource, updateDataSource, deleteDataSource,
@@ -71,29 +72,36 @@ export function SettingsModal({ onClose, onClearAll, plane, planes = [], onChang
     setTimeout(() => setPingStates(p => ({ ...p, [ds.id]: 'idle' })), 4000);
   }
 
+  const localizedPlaneName = plane ? translateDashboardText(plane.name, i18n.language) : '';
+  const dialogTitle = plane
+    ? t('dashboardExt.settingsModal.titleWithPlane', { name: localizedPlaneName, defaultValue: `資料設定 · ${localizedPlaneName}` })
+    : t('dashboardExt.settingsModal.title', { defaultValue: '資料設定' });
+
   return (
-    <Dialog headerless padded={false} title={plane ? `資料設定 · ${plane.name}` : '資料設定'} onClose={() => onClose()} widthClassName="w-[680px]" heightClassName="max-h-[80vh]">
+    <Dialog headerless padded={false} title={dialogTitle} onClose={() => onClose()} widthClassName="w-[680px]" heightClassName="max-h-[80vh]">
         <div className="flex items-center justify-between px-6 py-4 border-b border-border-quaternary">
           <div className="flex items-center gap-4">
             {plane && (
               <span className="text-body-s-bold text-text-primary pr-2 border-r border-border-quaternary -mb-0">
-                資料設定 · {plane.name}
+                {dialogTitle}
               </span>
             )}
             <Tabs
               idBase="dashboard-settings"
-              label="資料設定分類"
+              label={t('dashboardExt.settingsModal.categoryAria', { defaultValue: '資料設定分類' })}
               className="-mb-4"
               value={activeTab}
               onChange={setActiveTab}
               items={[
-                ...(plane && onChangePlaneDataSettings ? [{ id: 'plane' as const, label: '本儀表板' }] : []),
+                ...(plane && onChangePlaneDataSettings
+                  ? [{ id: 'plane' as const, label: t('dashboardExt.settingsModal.tabThisPlane', { defaultValue: '本儀表板' }) }]
+                  : []),
                 { id: 'datasource' as const, label: t('dashboard.settings.tabDatasource') },
                 { id: 'general' as const, label: t('dashboard.settings.tabGeneral') },
               ]}
             />
           </div>
-          <IconButton hierarchy="subordinate" variant="standard" onPress={onClose} type="submit" label="關閉" icon={<X />} />
+          <IconButton hierarchy="subordinate" variant="standard" onPress={onClose} type="submit" label={t('common.close')} icon={<X />} />
         </div>
 
         <div {...tabPanelProps('dashboard-settings', activeTab)} className="flex-1 overflow-y-auto p-6 space-y-3">
@@ -104,19 +112,35 @@ export function SettingsModal({ onClose, onClearAll, plane, planes = [], onChang
               <div className="bg-purple-900/20 border border-purple-800/40 rounded-lg px-4 py-3 text-body-xs text-purple-300">
                 {t('dashboard.settings.datasourceIntro')}
               </div>
-              {dataSourcesLoading && <div className="text-body-xs text-text-tertiary">正在讀取伺服器資料來源…</div>}
-              {dataSourcesError && <div className="rounded border border-border-danger-light bg-status-error-light p-2 text-body-xs text-status-error-emphasis">讀取失敗：{dataSourcesError}</div>}
+              {dataSourcesLoading && (
+                <div className="text-body-xs text-text-tertiary">
+                  {t('dashboardExt.settingsModal.loadingSources', { defaultValue: '正在讀取伺服器資料來源…' })}
+                </div>
+              )}
+              {dataSourcesError && (
+                <div className="rounded border border-border-danger-light bg-status-error-light p-2 text-body-xs text-status-error-emphasis">
+                  {t('dashboardExt.settingsModal.loadFailed', { error: dataSourcesError, defaultValue: `讀取失敗：${dataSourcesError}` })}
+                </div>
+              )}
               {legacySources.length > 0 && (
                 <div className="rounded border border-status-warning-light bg-status-warning-light p-3 text-body-xs text-status-warning">
-                  偵測到這個瀏覽器的舊資料來源設定。伺服器同 ID 的設定不會被覆寫。
+                  {t('dashboardExt.settingsModal.legacyDetected', { defaultValue: '偵測到這個瀏覽器的舊資料來源設定。伺服器同 ID 的設定不會被覆寫。' })}
                   <Button hierarchy="subordinate" variant="text" className="ml-2" onPress={async () => {
                       try {
                         const conflicts = await importLegacyDataSources();
-                        void systemAlert(conflicts.length ? `匯入完成：\n${conflicts.join('\n')}` : '舊資料來源已匯入伺服器');
+                        void systemAlert(
+                          conflicts.length
+                            ? t('dashboardExt.settingsModal.importCompleteWithConflicts', {
+                                conflicts: conflicts.join('\n'),
+                                defaultValue: `匯入完成：\n${conflicts.join('\n')}`,
+                              })
+                            : t('dashboardExt.settingsModal.importLegacyOk', { defaultValue: '舊資料來源已匯入伺服器' }),
+                        );
                       } catch (e) {
-                        void systemAlert(`匯入失敗：${e instanceof Error ? e.message : String(e)}`);
+                        const err = e instanceof Error ? e.message : String(e);
+                        void systemAlert(t('dashboardExt.settingsModal.importFailed', { error: err, defaultValue: `匯入失敗：${err}` }));
                       }
-                    }}>匯入舊設定</Button>
+                    }}>{t('dashboardExt.settingsModal.importLegacyBtn', { defaultValue: '匯入舊設定' })}</Button>
                 </div>
               )}
 
@@ -145,14 +169,20 @@ export function SettingsModal({ onClose, onClearAll, plane, planes = [], onChang
                           onEdit={() => setEditingId(editingId === ds.id ? null : ds.id)}
                           onSave={async (patch) => {
                             try { await updateDataSource(ds.id, patch); setEditingId(null); }
-                            catch (e) { void systemAlert(`儲存失敗：${e instanceof Error ? e.message : String(e)}`); }
+                            catch (e) {
+                              const err = e instanceof Error ? e.message : String(e);
+                              void systemAlert(t('dashboardExt.settingsModal.saveFailed', { error: err, defaultValue: `儲存失敗：${err}` }));
+                            }
                           }}
                           onDelete={async () => {
                             try { await deleteDataSource(ds.id); }
-                            catch (e) { void systemAlert(`刪除失敗：${e instanceof Error ? e.message : String(e)}`); }
+                            catch (e) {
+                              const err = e instanceof Error ? e.message : String(e);
+                              void systemAlert(t('dashboardExt.settingsModal.deleteFailed', { error: err, defaultValue: `刪除失敗：${err}` }));
+                            }
                           }}
                           onPing={() => pingDataSource(ds)}
-                          usedBy={planesUsingDefinition(planes, ds.id).map((p) => p.name)}
+                          usedBy={planesUsingDefinition(planes, ds.id).map((p) => translateDashboardText(p.name, i18n.language))}
                         />
                       ))
                     )}
@@ -164,7 +194,10 @@ export function SettingsModal({ onClose, onClearAll, plane, planes = [], onChang
                 ? <AddDataSourceForm
                     onAdd={async (cfg) => {
                       try { await addDataSource(cfg); setShowAddForm(false); }
-                      catch (e) { void systemAlert(`新增失敗：${e instanceof Error ? e.message : String(e)}`); }
+                      catch (e) {
+                        const err = e instanceof Error ? e.message : String(e);
+                        void systemAlert(t('dashboardExt.settingsModal.addFailed', { error: err, defaultValue: `新增失敗：${err}` }));
+                      }
                     }}
                     onCancel={() => setShowAddForm(false)}
                   />
@@ -242,7 +275,7 @@ function DataSourceCard({ ds, pingState, isEditing, onEdit, onSave, onDelete, on
   /** 實際用到這份連線的儀表板（直接綁定或經資料設定對應） */
   usedBy?: string[];
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [form, setForm] = useState({
     name: ds.name,
     backendUrl: ds.backendUrl,
@@ -250,6 +283,7 @@ function DataSourceCard({ ds, pingState, isEditing, onEdit, onSave, onDelete, on
     mqttTopic: ds.mqttTopic ?? '',
   });
   const isDefault = ds.id === 'default-internal' || ds.id === 'default-mqtt';
+  const listSep = t('common.listSeparator', { defaultValue: '、' });
 
   const pingIcon = {
     idle: null,
@@ -264,6 +298,10 @@ function DataSourceCard({ ds, pingState, isEditing, onEdit, onSave, onDelete, on
     ok: t('dashboard.settings.pingOk'),
     error: t('dashboard.settings.pingError'),
   }[pingState];
+
+  const quotedNames = i18n.language.startsWith('en')
+    ? usedBy.map((n) => `"${n}"`).join(listSep)
+    : usedBy.map((n) => `「${n}」`).join(listSep);
 
   return (
     <div className="border border-border-quaternary rounded-xl bg-link-standard overflow-hidden">
@@ -283,7 +321,9 @@ function DataSourceCard({ ds, pingState, isEditing, onEdit, onSave, onDelete, on
             {ds.type === 'internal' ? ds.backendUrl : ''} {ds.description && `· ${ds.description}`}
           </div>
           <div className="text-body-xs mt-0.5 text-text-quaternary">
-            {usedBy.length > 0 ? `使用中的儀表板：${usedBy.join('、')}` : '目前沒有儀表板使用'}
+            {usedBy.length > 0
+              ? t('dashboardExt.settingsModal.usedByPlanes', { names: usedBy.join(listSep), defaultValue: `使用中的儀表板：${usedBy.join('、')}` })
+              : t('dashboardExt.settingsModal.unusedByPlanes', { defaultValue: '目前沒有儀表板使用' })}
           </div>
         </div>
         <div className="flex items-center gap-1.5 flex-shrink-0">
@@ -292,22 +332,24 @@ function DataSourceCard({ ds, pingState, isEditing, onEdit, onSave, onDelete, on
           )}
           {!isDefault && (
             <>
-              <IconButton size="small" hierarchy="subordinate" variant="standard" onPress={onEdit} type="submit" label="編輯" icon={<Edit2 />} />
-              <IconButton size="small" hierarchy="danger" variant="standard" onPress={onDelete} type="submit" label="刪除" icon={<Trash2 />} />
+              <IconButton size="small" hierarchy="subordinate" variant="standard" onPress={onEdit} type="submit" label={t('common.edit')} icon={<Edit2 />} />
+              <IconButton size="small" hierarchy="danger" variant="standard" onPress={onDelete} type="submit" label={t('common.delete')} icon={<Trash2 />} />
             </>
           )}
           {isDefault && (
-            <IconButton size="small" hierarchy="subordinate" variant="standard" onPress={onEdit} type="submit" label="編輯" icon={<Edit2 />} />
+            <IconButton size="small" hierarchy="subordinate" variant="standard" onPress={onEdit} type="submit" label={t('common.edit')} icon={<Edit2 />} />
           )}
         </div>
       </div>
 
       {isEditing && (
-        <div className="border-t border-border-quaternary px-4 py-4 space-y-3 bg-zinc-800/50">
+        <div className="border-t border-border-quaternary px-4 py-4 space-y-3 bg-surface-secondary">
           {usedBy.length > 1 && (
             <div className="rounded-lg border border-status-warning-light bg-status-warning-light px-3 py-2 text-body-xs text-status-warning">
-              這是共用連線，修改會同時影響 {usedBy.map((n) => `「${n}」`).join('、')}。
-              只想改目前這張儀表板，請到「本儀表板」分頁按「建立本儀表板專用連線」。
+              {t('dashboardExt.settingsModal.sharedWarning', {
+                names: quotedNames,
+                defaultValue: `這是共用連線，修改會同時影響 ${quotedNames}。只想改目前這張儀表板，請到「本儀表板」分頁按「建立本儀表板專用連線」。`,
+              })}
             </div>
           )}
           <div className="grid grid-cols-2 gap-3">

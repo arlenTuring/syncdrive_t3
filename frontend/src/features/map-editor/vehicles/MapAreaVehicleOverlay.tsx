@@ -1,5 +1,6 @@
 import { memo, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, ReactElement } from 'react';
+import { useTranslation } from 'react-i18next';
 import { MapAreaVehiclesContext } from './MapAreaVehiclesContext';
 import type { VehicleDefinition } from '../../vehicle-editor/types';
 import {
@@ -85,6 +86,7 @@ const MemoVehicleDefinitionMapView = memo(VehicleDefinitionMapView);
 const MemoMapVehicleBehaviorOverlay = memo(MapVehicleBehaviorOverlay);
 import { readLegSnapKey } from '../../dashboard/utils/simClock';
 import { vehicleLastSeenAt } from '../../dashboard/elements/vehicleLastSeen';
+import { useVehicleOnline } from '../../vehicle-realtime/vehicleConnection';
 import { collectYardSlotFieldBoxes } from '../utils/yardFacilitySlots';
 import { withCrossBranchTracks } from '../utils/crossBranches';
 import { HEADING_RELIABLE_MPS } from '../utils/trackGenLocate';
@@ -163,6 +165,7 @@ function MapVehicleMqttCoordLabel({
   top: number;
   zIndex: number;
 }) {
+  const { t: tr } = useTranslation();
   const track = trackCode ? ` · ${trackCode}` : '';
   return (
     <div
@@ -177,31 +180,49 @@ function MapVehicleMqttCoordLabel({
       }}
     >
       <div className="whitespace-nowrap">
-        {vehicleId} · 場域 {xM.toFixed(1)}, {yM.toFixed(1)} m{track}
+        {tr('mapFenceExt.vehicleOverlay.fieldCoords', {
+          id: vehicleId,
+          x: xM.toFixed(1),
+          y: yM.toFixed(1),
+          track,
+        })}
       </div>
       <div className="whitespace-nowrap text-text-theme-light">
-        heading {formatHeadingDeg(headingRad, 1)} · 轉向角 {formatDeg(steeringRad, 1)}
+        {tr('mapFenceExt.vehicleOverlay.headingSteering', {
+          heading: formatHeadingDeg(headingRad, 1),
+          steering: formatDeg(steeringRad, 1),
+        })}
         {containerRotateDeg != null && Number.isFinite(containerRotateDeg)
-          ? ` · 旋轉 ${containerRotateDeg.toFixed(1)}°`
+          ? tr('mapFenceExt.vehicleOverlay.rotatePart', { deg: containerRotateDeg.toFixed(1) })
           : ''}
       </div>
       {networkFix ? (
         /* 路網位置是本端反查出來的，車端沒有送這幾個值 */
         <div className="whitespace-nowrap text-status-warning">
-          road {networkFix.roadId} · lane {networkFix.laneId} · 里程{' '}
-          {networkFix.sM.toFixed(1)} m · 偏離 {networkFix.offsetM.toFixed(2)} m
+          {tr('mapFenceExt.vehicleOverlay.networkFixLine', {
+            road: networkFix.roadId,
+            lane: networkFix.laneId,
+            s: networkFix.sM.toFixed(1),
+            offset: networkFix.offsetM.toFixed(2),
+          })}
         </div>
       ) : null}
       {stationProgress?.next || stationProgress?.from ? (
         /* 站也換算成里程，所以「還有多遠」就是兩個里程相減 */
         <div className="whitespace-nowrap text-status-success">
           {stationProgress.from
-            ? `離 ${stationProgress.from.stationName} ${(stationProgress.distanceFromM ?? 0).toFixed(0)} m`
-            : '起點'}
+            ? tr('mapFenceExt.vehicleOverlay.distanceFromStation', {
+                station: stationProgress.from.stationName,
+                meters: (stationProgress.distanceFromM ?? 0).toFixed(0),
+              })
+            : tr('mapFenceExt.vehicleOverlay.originLabel')}
           {' · '}
           {stationProgress.next
-            ? `下一站 ${stationProgress.next.stationName} ${(stationProgress.distanceToNextM ?? 0).toFixed(0)} m`
-            : '本段無下一站'}
+            ? tr('mapFenceExt.vehicleOverlay.nextStation', {
+                station: stationProgress.next.stationName,
+                meters: (stationProgress.distanceToNextM ?? 0).toFixed(0),
+              })
+            : tr('mapFenceExt.vehicleOverlay.noNextStation')}
         </div>
       ) : null}
     </div>
@@ -235,6 +256,12 @@ function MapVehicleAnchorDebugMark({
       <div className="absolute left-1/2 top-1/2 h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full border border-black/60 bg-fuchsia-300" />
     </div>
   );
+}
+
+/** 通訊中斷的車：畫成灰色半透明，表示停在最後一次回報的位置（BUG-051） */
+function withOfflineFilter(filter: string | undefined, offline: boolean): string | undefined {
+  if (!offline) return filter;
+  return [filter, 'grayscale(1) opacity(0.45)'].filter(Boolean).join(' ');
 }
 
 const NO_VEHICLES: AreaVehicleLive[] = [];
@@ -282,6 +309,8 @@ export function MapAreaVehicleOverlay({
   /** 每張訂單的有序站序（訂單 id → 站代號）：建任務路徑，判位時只在合法的分支之間決定 */
   orderStationsById?: Record<string, readonly string[]>;
 }) {
+  const { t: tr } = useTranslation();
+  const online = useVehicleOnline();
   const vehiclesFromContext = useContext(MapAreaVehiclesContext);
   const vehicles = vehiclesProp ?? vehiclesFromContext ?? NO_VEHICLES;
   const roofConfig = useMemo(() => resolveRoofIndicatorConfig(roofIndicator), [roofIndicator]);
@@ -1003,7 +1032,7 @@ export function MapAreaVehicleOverlay({
           <div
             key={`${vehicle.areaId}:${vehicle.vehicleId}:exit`}
             className="pointer-events-none absolute flex items-center rounded px-2 py-[2px] tabular-nums leading-none"
-            title="出廠任務已開始、還在場內：畫在所屬分區出入口（不代表實際位置與間距）"
+            title={tr('mapFenceExt.vehicleOverlay.yardExitStagingTitle')}
             style={{
               left: badgeCenterX,
               top: badgeTopY,
@@ -1016,7 +1045,7 @@ export function MapAreaVehicleOverlay({
             }}
           >
             {exitStage.stage.label}
-            {exitStage.count > 1 ? `（${exitStage.index + 1}/${exitStage.count}）` : ''}
+            {exitStage.count > 1 ? ` (${exitStage.index + 1}/${exitStage.count})` : ''}
           </div>
         ) : null;
         const fixTrackId = placement.placement.trackId;
@@ -1094,7 +1123,9 @@ export function MapAreaVehicleOverlay({
               transform: 'translate(-50%, -100%)',
             }}
           >
-            {investigated ? '調查' : '選取'} · {vehicle.vehicleId}
+            {investigated
+              ? tr('mapFenceExt.vehicleOverlay.investigatedBadge')
+              : tr('mapFenceExt.vehicleOverlay.selectedBadge')} · {vehicle.vehicleId}
           </div>
         ) : null;
 
@@ -1108,7 +1139,7 @@ export function MapAreaVehicleOverlay({
               {cellBadge}
               {selectedBadge}
               <div
-                style={{ ...style, overflow: 'visible', pointerEvents: 'none', filter: highlightFilter }}
+                style={{ ...style, overflow: 'visible', pointerEvents: 'none', filter: withOfflineFilter(highlightFilter, online?.get(vehicle.vehicleId) === false) }}
               >
                 <div className="pointer-events-none">
                   {/*
@@ -1152,7 +1183,7 @@ export function MapAreaVehicleOverlay({
               vehicleId={vehicle.vehicleId}
               bgColor={bgColor}
               showLabel={showLabels}
-              style={{ ...style, filter: highlightFilter }}
+              style={{ ...style, filter: withOfflineFilter(highlightFilter, online?.get(vehicle.vehicleId) === false) }}
             />
           </div>
         );

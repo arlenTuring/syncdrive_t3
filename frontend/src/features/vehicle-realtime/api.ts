@@ -1,3 +1,4 @@
+import i18n from '../../i18n';
 import { resolveBrowserApiBaseUrl } from '../../lib/browserApiBase';
 import type { VehicleSnapshotResponse } from './types';
 
@@ -26,8 +27,8 @@ export async function fetchVehicleSnapshot(
   );
   if (!response.ok) {
     const body = await response.json().catch(() => null) as { message?: string | string[] } | null;
-    const message = Array.isArray(body?.message) ? body.message.join('、') : body?.message;
-    throw new Error(message || `載具快照讀取失敗（HTTP ${response.status}）`);
+    const message = Array.isArray(body?.message) ? body.message.join(i18n.t('common.listSeparator')) : body?.message;
+    throw new Error(message || i18n.t('vehicleRealtime.snapshotLoadFailed', { status: response.status }));
   }
   return response.json() as Promise<VehicleSnapshotResponse>;
 }

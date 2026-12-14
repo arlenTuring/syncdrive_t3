@@ -1,5 +1,17 @@
+import i18n from "../../i18n";
+import { enFleetMap } from "../../i18n/locales/sections/fleetMap.en";
+import { zhFleetMap } from "../../i18n/locales/sections/fleetMap.zh";
 import { zonedInputToIso } from "../replay-core/time";
 import type { InvestigatedVehicle, RangeResolution, ShiftResolution } from "./api";
+
+function validationText(key: keyof typeof zhFleetMap.vehicleRunHistory.validation): string {
+  const full = `vehicleRunHistory.validation.${key}`;
+  if (i18n.exists(full)) return i18n.t(full);
+  const table = i18n.language?.startsWith("en")
+    ? enFleetMap.vehicleRunHistory.validation
+    : zhFleetMap.vehicleRunHistory.validation;
+  return table[key];
+}
 
 /** 一次最多查 12 小時（與後端一致） */
 export const MAX_RANGE_MS = 12 * 60 * 60_000;
@@ -18,15 +30,15 @@ export type RangeCheck =
 
 /** 待查詢條件能不能送出：一定要有調查載具，時間區間要合法 */
 export function checkRangeDraft(draft: RangeDraft, now = Date.now()): RangeCheck {
-  if (!draft.vehicleId) return { ok: false, error: "請選擇調查載具" };
+  if (!draft.vehicleId) return { ok: false, error: validationText("selectVehicle") };
   const fromIso = zonedInputToIso(draft.from, draft.timeZone);
   const toIso = zonedInputToIso(draft.to, draft.timeZone);
-  if (!fromIso || !toIso) return { ok: false, error: "請輸入完整的開始與結束日期時間" };
+  if (!fromIso || !toIso) return { ok: false, error: validationText("completeDateTime") };
   const fromMs = Date.parse(fromIso);
   const toMs = Date.parse(toIso);
-  if (toMs <= fromMs) return { ok: false, error: "結束時間必須晚於開始時間" };
-  if (toMs - fromMs > MAX_RANGE_MS) return { ok: false, error: "一次最多查 12 小時，請縮短區間" };
-  if (fromMs > now) return { ok: false, error: "開始時間在未來，沒有歷史資料" };
+  if (toMs <= fromMs) return { ok: false, error: validationText("endAfterStart") };
+  if (toMs - fromMs > MAX_RANGE_MS) return { ok: false, error: validationText("maxRange12h") };
+  if (fromMs > now) return { ok: false, error: validationText("startInFuture") };
   return { ok: true, vehicleId: draft.vehicleId, fromIso, toIso };
 }
 

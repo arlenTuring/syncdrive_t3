@@ -1,4 +1,6 @@
-import { useSyncExternalStore } from 'react';
+import { useMemo, useSyncExternalStore } from 'react';
+import { useTranslation } from 'react-i18next';
+import { i18n } from '../../../components/ensureAuthLogsI18n';
 
 export type DemoAccountId = 'supervisor' | 'employee';
 
@@ -9,8 +11,8 @@ export type DemoAccount = {
 };
 
 export const DEMO_ACCOUNTS: DemoAccount[] = [
-  { id: 'supervisor', name: 'Luna', title: '主管' },
-  { id: 'employee', name: 'Arlen', title: '一般員工' },
+  { id: 'supervisor', name: 'Luna', get title() { return i18n.t('authAccess.shell.demoSupervisorTitle'); } },
+  { id: 'employee', name: 'Arlen', get title() { return i18n.t('authAccess.shell.demoEmployeeTitle'); } },
 ];
 
 const STORAGE_KEY = 'syncdrive_vtms_demo_account';
@@ -54,6 +56,18 @@ export function subscribeDemoAccount(onStoreChange: () => void): () => void {
 }
 
 export function useDemoAccount(): [DemoAccount, (id: DemoAccountId) => void] {
-  const account = useSyncExternalStore(subscribeDemoAccount, getDemoAccount, getDemoAccount);
-  return [account, setDemoAccountId];
+  const { t, i18n: activeI18n } = useTranslation();
+  const base = useSyncExternalStore(subscribeDemoAccount, getDemoAccount, getDemoAccount);
+  const localized = useMemo<DemoAccount>(
+    () => ({
+      id: base.id,
+      name: base.name,
+      title: base.id === 'employee'
+        ? t('authAccess.shell.demoEmployeeTitle')
+        : t('authAccess.shell.demoSupervisorTitle'),
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [base.id, base.name, t, activeI18n.language],
+  );
+  return [localized, setDemoAccountId];
 }

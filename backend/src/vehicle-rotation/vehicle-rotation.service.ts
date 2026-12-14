@@ -453,6 +453,7 @@ export class VehicleRotationService implements OnModuleInit, OnModuleDestroy {
     try {
       await this.refreshMileage();
       mileage = Date.now() - started;
+      await this.purgeTestRuns();
       await this.autoGenerate();
       await this.expireUnconfirmed();
       const monitorStart = Date.now();
@@ -543,8 +544,32 @@ export class VehicleRotationService implements OnModuleInit, OnModuleDestroy {
     return { rules, deployedAt };
   }
 
+  /**
+   * 加速或重播測試留下的輪替項目與報告：回到實際時間（或換了另一次測試）就清掉，不留到正式營運（BUG-065／066）。
+   * 測試進行中只留同一次測試自己的。
+   */
+  private async purgeTestRuns(): Promise<void> {
+    const run = this.clock.testRun();
+    const items: unknown[] = await this.dataSource.query(
+      'DELETE FROM vehicle_rotation_items WHERE clock_run IS NOT NULL AND clock_run IS DISTINCT FROM $1::text RETURNING operating_day',
+      [run],
+    );
+    const reports: unknown[] = await this.dataSource.query(
+      'DELETE FROM vehicle_rotation_reports WHERE clock_run IS NOT NULL AND clock_run IS DISTINCT FROM $1::text RETURNING operating_day',
+      [run],
+    );
+    const removed = rowsOf(items);
+    if (removed > 0 || rowsOf(reports) > 0) {
+      this.invalidatePlans();
+      this.logger.log(`清除測試時鐘留下的輪替資料：項目 ${removed} 筆、報告 ${rowsOf(reports)} 筆`);
+    }
+  }
+
   private async hasReport(day: string): Promise<boolean> {
-    const rows = await this.dataSource.query('SELECT 1 FROM vehicle_rotation_reports WHERE operating_day = $1', [day]);
+    const rows = await this.dataSource.query(
+      'SELECT 1 FROM vehicle_rotation_reports WHERE operating_day = $1 AND (clock_run IS NULL OR clock_run = $2::text)',
+      [day, this.clock.testRun()],
+    );
     return rows.length > 0;
   }
 
@@ -605,7 +630,7 @@ export class VehicleRotationService implements OnModuleInit, OnModuleDestroy {
       `SELECT v.vehicle_code, v.initial_mileage_km, r.hold, r.last_rotation_km, r.driven_km,
               (SELECT MAX(i.operating_day) FROM vehicle_rotation_items i
                 WHERE i.outgoing = v.vehicle_code AND i.status IN ('confirmed', 'done')
-                  AND i.operating_day <= $1) AS rotated_out_day,
+                  AND i.operating_day <= $1 AND (i.clock_run IS NULL OR i.clock_run = $2::text)) AS rotated_out_day,
               m.telemetry_payload->'energy'->>'battery_level' AS battery,
               (SELECT MAX(o.completed_at) FROM operation_orders o
                 WHERE o.vehicle_code = v.vehicle_code AND o.line_kind = 'MAINLINE' AND o.status = 'END') AS last_service_at
@@ -615,7 +640,7 @@ export class VehicleRotationService implements OnModuleInit, OnModuleDestroy {
        WHERE v.is_active = true AND v.service_enabled = true
        ORDER BY v.vehicle_code`,
       // 只看今天以前的換下紀錄：別的時鐘（測試用的模擬日期）留下的未來日期，不能讓每台車永遠都算「今天剛換下」
-      [this.day()],
+      [this.day(), this.clock.testRun()],
     );
     const rowOf = rowsAtDayEnd(tasks);
     return rows.flatMap((row) => {
@@ -639,8 +664,13 @@ export class VehicleRotationService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
+  /** 輪替項目：測試時鐘寫的（clock_run）只在同一次測試裡看得到，正式營運不採用（BUG-065／066） */
   private async items(where: string, params: unknown[]): Promise<ItemRow[]> {
-    return this.dataSource.query(`SELECT * FROM vehicle_rotation_items WHERE ${where} ORDER BY created_at`, params);
+    return this.dataSource.query(
+      `SELECT * FROM vehicle_rotation_items WHERE (${where}) AND (clock_run IS NULL OR clock_run = $${params.length + 1}::text)
+       ORDER BY created_at`,
+      [...params, this.clock.testRun()],
+    );
   }
 
   /**
@@ -651,6 +681,21 @@ export class VehicleRotationService implements OnModuleInit, OnModuleDestroy {
    */
   private generating: Promise<void> = Promise.resolve();
 
+  /**
+   * 畫面或 API 要求「立刻產出報告」：只接受今天與明天兩個營運日（BUG-035）。
+   * 輪替只排今明兩天，再遠的日子產出的報告會擋住之後真正的輪替。系統內部重排不經過這裡。
+   */
+  async generateRequested(day?: string): Promise<void> {
+    const today = this.day();
+    const target = day ?? today;
+    if (!isOperatingDay(target)) throw new BadRequestException(`營運日不對（格式要 YYYY-MM-DD，且是存在的日期）：${target}`);
+    const tomorrow = new Date(Date.parse(`${today}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+    if (target !== today && target !== tomorrow) {
+      throw new BadRequestException(`輪替報告只能產出今天（${today}）或明天（${tomorrow}）的營運日：${target}`);
+    }
+    return this.generate(target);
+  }
+
   async generate(day = this.day()): Promise<void> {
     const run = this.generating.then(() => this.generateNow(day));
     this.generating = run.catch(() => undefined);
@@ -658,7 +703,7 @@ export class VehicleRotationService implements OnModuleInit, OnModuleDestroy {
   }
 
   private async generateNow(day: string): Promise<void> {
-    if (!isOperatingDay(day)) throw new BadRequestException(`營運日格式不對：${day}`);
+    if (!isOperatingDay(day)) throw new BadRequestException(`營運日不對（格式要 YYYY-MM-DD，且是存在的日期）：${day}`);
     const plan = await this.planFor(day, true);
     const start = operatingDayStart(day);
     if (!plan || start == null) throw new ConflictException(`${day} 沒有可用的班表`);
@@ -732,8 +777,8 @@ export class VehicleRotationService implements OnModuleInit, OnModuleDestroy {
         await manager.query(
           `INSERT INTO vehicle_rotation_items
              (id, operating_day, effective_day, outgoing, incoming, status, shunt_order, shunts,
-              cancelled_order_ids, created_at, confirmed_at, confirmed_by, history)
-           VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8::jsonb,$9::jsonb,$10,$11,$12,$13::jsonb)`,
+              cancelled_order_ids, created_at, confirmed_at, confirmed_by, history, clock_run)
+           VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8::jsonb,$9::jsonb,$10,$11,$12,$13::jsonb,$14)`,
           [
             randomUUID(), day, nextDay(day), order.outgoing, order.incoming,
             confirmed ? 'confirmed' : 'pending',
@@ -741,13 +786,15 @@ export class VehicleRotationService implements OnModuleInit, OnModuleDestroy {
             JSON.stringify([...new Set([...order.window.cancelled.map((task) => task.order_id), ...cards.cancelled])]),
             now, confirmed ? now : null, confirmed ? '自動執行' : null,
             JSON.stringify(confirmed ? [{ at: this.now(), kind: 'confirm', text: '自動執行確認' }] : []),
+            this.clock.testRun(),
           ],
         );
       }
       await manager.query(
-        `INSERT INTO vehicle_rotation_reports (operating_day, blocked, generated_at) VALUES ($1, $2::jsonb, $3)
-         ON CONFLICT (operating_day) DO UPDATE SET blocked = EXCLUDED.blocked, generated_at = EXCLUDED.generated_at`,
-        [day, JSON.stringify(report.blocked), now],
+        `INSERT INTO vehicle_rotation_reports (operating_day, blocked, generated_at, clock_run) VALUES ($1, $2::jsonb, $3, $4)
+         ON CONFLICT (operating_day) DO UPDATE SET blocked = EXCLUDED.blocked, generated_at = EXCLUDED.generated_at,
+           clock_run = EXCLUDED.clock_run`,
+        [day, JSON.stringify(report.blocked), now, this.clock.testRun()],
       );
     });
     this.invalidatePlans();
@@ -813,7 +860,7 @@ export class VehicleRotationService implements OnModuleInit, OnModuleDestroy {
 
   /** 過了換手開始時間還沒確認的項目再也不能確認，系統自動略過，不留給人處理 */
   private async expireUnconfirmed(): Promise<void> {
-    const rows: ItemRow[] = await this.dataSource.query(`SELECT * FROM vehicle_rotation_items WHERE status = 'pending'`);
+    const rows = await this.items(`status = 'pending'`, []);
     const now = this.now();
     const today = this.day();
     for (const item of rows) {
@@ -1492,7 +1539,7 @@ export class VehicleRotationService implements OnModuleInit, OnModuleDestroy {
   private async sendCancels(run: Run): Promise<void> {
     for (const [orderId, { retire }] of run.cancels) {
       try {
-        await this.orders.requestCancel(orderId, { retireFaulted: retire });
+        await this.orders.requestCancel(orderId, { retireFaulted: retire, source: 'rotation' });
       } catch (error) {
         this.logger.warn(`要求取消 ${orderId} 失敗（下次檢查再試）：${(error as Error).message}`);
       }
@@ -1513,7 +1560,7 @@ export class VehicleRotationService implements OnModuleInit, OnModuleDestroy {
           const waited = blocker.cancelRequestedAt == null ? null : Date.now() - blocker.cancelRequestedAt;
           if (waited == null || waited > CANCEL_RESEND_MS) {
             await this.orders
-              .requestCancel(blocker.orderId, { resend: waited != null })
+              .requestCancel(blocker.orderId, { resend: waited != null, source: 'rotation' })
               .catch((error: Error) => this.logger.warn(`追取消 ${blocker.orderId} 失敗：${error.message}`));
           }
         }
@@ -1588,7 +1635,7 @@ export class VehicleRotationService implements OnModuleInit, OnModuleDestroy {
     if (now < shunt.departAt - RELEASE_LEAD_MS) return;
     const own = run.legs.map((leg) => leg.orderId);
     for (const orderId of await this.store.yardOrdersBefore(run.item.incoming, shunt.departAt, own, run.item.shunt_order.window.row)) {
-      await this.orders.requestCancel(orderId).catch((error: Error) => {
+      await this.orders.requestCancel(orderId, { source: 'rotation' }).catch((error: Error) => {
         this.logger.warn(`結束接替車訂單 ${orderId} 失敗：${error.message}`);
       });
     }
@@ -1707,7 +1754,8 @@ export class VehicleRotationService implements OnModuleInit, OnModuleDestroy {
     const day = this.day();
     const { rules, deployedAt } = await this.rules();
     const [report] = await this.dataSource.query(
-      'SELECT blocked, generated_at FROM vehicle_rotation_reports WHERE operating_day = $1', [day],
+      'SELECT blocked, generated_at FROM vehicle_rotation_reports WHERE operating_day = $1 AND (clock_run IS NULL OR clock_run = $2::text)',
+      [day, this.clock.testRun()],
     );
     const rows = await this.items(
       `operating_day = $1 OR status = 'confirmed' OR (status = 'aborted' AND recovery_state = 'running')
@@ -1724,17 +1772,19 @@ export class VehicleRotationService implements OnModuleInit, OnModuleDestroy {
     for (const row of rows) {
       const car = cars.find((entry) => entry.code === row.incoming);
       const takeover = row.status === 'confirmed' || row.status === 'done' ? await this.takeover(row).catch(() => null) : null;
+      const steps = this.steps(row, states, takeover);
+      const failed = doneButShuntFailed(row.status, steps);
       items.push({
         id: row.id,
         operating_day: row.operating_day,
         effective_day: row.effective_day,
-        status: row.status,
+        status: failed ? 'failed' : row.status,
         recovery_state: row.recovery_state ?? 'none',
-        fault: row.fault,
+        fault: failed ? shuntFailedText(row, steps) : row.fault,
         order: row.shunt_order,
         confirmed_by: row.confirmed_by,
         incoming_status: car ? this.carView(car, tasks, now) : null,
-        steps: this.steps(row, states, takeover),
+        steps,
         recovery: this.recoveryView(row, states),
         history: (row.history ?? []).slice(-30),
       });
@@ -1809,7 +1859,9 @@ export class VehicleRotationService implements OnModuleInit, OnModuleDestroy {
   async records(): Promise<Record<string, unknown>> {
     const rows: ItemRow[] = await this.dataSource.query(
       `SELECT * FROM vehicle_rotation_items WHERE status IN ('done', 'skipped', 'aborted')
+         AND (clock_run IS NULL OR clock_run = $1::text)
        ORDER BY finished_at DESC LIMIT 200`,
+      [this.clock.testRun()],
     );
     return {
       items: rows.map((row) => ({
@@ -1848,6 +1900,20 @@ function parseRules(input: unknown): RotationRules {
  * UPDATE … RETURNING 改到幾筆。TypeORM 的 postgres 驅動對 UPDATE 回 [rows, count]，
  * 測試替身可能直接回 rows：兩種都認。
  */
+/**
+ * 紀錄是「已完成」，調車單卻異常結束（逾時沒開始、故障）：輪替實際上沒有完成，畫面不能再寫「已完成」（BUG-066）。
+ * 承接班次那一步不算：它由接替車的班次判斷。被換車沒回格位、原地待命（warn）是設計好的結果，也不算。
+ */
+export function doneButShuntFailed(status: string, steps: ReadonlyArray<{ key: string; status: string }>): boolean {
+  return status === 'done' && steps.some((step) => step.key !== 'takeover' && step.status === 'fault');
+}
+
+function shuntFailedText(row: ItemRow, steps: ReadonlyArray<{ key: string; label: string; status: string }>): string {
+  const failed = steps.filter((step) => step.key !== 'takeover' && step.status === 'fault').map((step) => `「${step.label}」`);
+  return `輪替失敗：${failed.join('、')}的調車單沒有完成，${row.outgoing}、${row.incoming} 實際沒有換好。`
+    + '計畫仍照換車後的車號排，請先確認兩台車目前的位置';
+}
+
 function rowsOf(result: unknown[]): number {
   if (result.length === 2 && Array.isArray(result[0]) && typeof result[1] === 'number') return result[1];
   return result.length;

@@ -109,8 +109,16 @@ export function ShiftListPage({
         setOpenMenuId(null);
       }
     };
+    // Esc 也要能關掉選單（BUG-023）
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpenMenuId(null);
+    };
     document.addEventListener('mousedown', onDocClick);
-    return () => document.removeEventListener('mousedown', onDocClick);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDocClick);
+      document.removeEventListener('keydown', onKey);
+    };
   }, [openMenuId]);
 
 
@@ -241,7 +249,7 @@ export function ShiftListPage({
             ) : items.length === 0 ? (
               <tr>
                 <td colSpan={7} className="py-16 text-center text-text-quaternary">
-                  {t('shiftList.empty')}
+                  {error ? t('common.listUnavailable') : t('shiftList.empty')}
                 </td>
               </tr>
             ) : (

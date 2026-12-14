@@ -1,6 +1,7 @@
 /**
  * 班表部署管理的初始值：讀到真資料前顯示空白，不放示範數字（2026-11-22：畫面曾一直顯示寫死的 92.3%、313 班、2027.05.01 降級事件）。
  */
+import { zhOperations } from '../../i18n/locales/sections/operations.zh';
 import type {
   CurrentModeData,
   DataStatsData,
@@ -25,7 +26,7 @@ export const FALLBACK_STATS: DataStatsData = {
 };
 
 export const FALLBACK_SCHEDULE: ExecutingScheduleData = {
-  scheduleMeta: '目前沒有使用中的班表',
+  scheduleMeta: zhOperations.shiftDeploymentExt.canonicalStatus.noActiveSchedule,
   statusLabel: '',
   scheduleName: '—',
   reviewerName: '—',

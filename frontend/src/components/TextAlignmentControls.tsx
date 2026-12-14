@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import './ensureAuthLogsI18n';
 import {
   AlignCenter,
   AlignLeft,
@@ -57,18 +59,21 @@ export function TextAlignmentControls({
   onHorizontalChange,
   onVerticalChange,
   disabled = false,
-  horizontalLabel = '橫向對齊',
-  verticalLabel = '縱向對齊',
+  horizontalLabel,
+  verticalLabel,
 }: Props) {
+  const { t } = useTranslation();
+  const resolvedHorizontalLabel = horizontalLabel ?? t('datePicker.ui.horizontalAlign');
+  const resolvedVerticalLabel = verticalLabel ?? t('datePicker.ui.verticalAlign');
   return (
     <div className="space-y-2">
       <div>
-        <p className="mb-1.5 text-caption-2 text-text-quaternary">{horizontalLabel}</p>
+        <p className="mb-1.5 text-caption-2 text-text-quaternary">{resolvedHorizontalLabel}</p>
         <div className="flex gap-1">
           <AlignButton
             active={horizontal === 'left'}
             disabled={disabled}
-            title="靠左"
+            title={t('datePicker.ui.alignLeft')}
             onClick={() => onHorizontalChange('left')}
           >
             <AlignLeft size={15} strokeWidth={2} />
@@ -76,7 +81,7 @@ export function TextAlignmentControls({
           <AlignButton
             active={horizontal === 'center'}
             disabled={disabled}
-            title="置中"
+            title={t('datePicker.ui.alignCenter')}
             onClick={() => onHorizontalChange('center')}
           >
             <AlignCenter size={15} strokeWidth={2} />
@@ -84,7 +89,7 @@ export function TextAlignmentControls({
           <AlignButton
             active={horizontal === 'right'}
             disabled={disabled}
-            title="靠右"
+            title={t('datePicker.ui.alignRight')}
             onClick={() => onHorizontalChange('right')}
           >
             <AlignRight size={15} strokeWidth={2} />
@@ -92,12 +97,12 @@ export function TextAlignmentControls({
         </div>
       </div>
       <div>
-        <p className="mb-1.5 text-caption-2 text-text-quaternary">{verticalLabel}</p>
+        <p className="mb-1.5 text-caption-2 text-text-quaternary">{resolvedVerticalLabel}</p>
         <div className="flex gap-1">
           <AlignButton
             active={vertical === 'top'}
             disabled={disabled}
-            title="靠上"
+            title={t('datePicker.ui.alignTop')}
             onClick={() => onVerticalChange('top')}
           >
             <AlignVerticalJustifyStart size={15} strokeWidth={2} />
@@ -105,7 +110,7 @@ export function TextAlignmentControls({
           <AlignButton
             active={vertical === 'center'}
             disabled={disabled}
-            title="置中"
+            title={t('datePicker.ui.alignCenter')}
             onClick={() => onVerticalChange('center')}
           >
             <AlignVerticalJustifyCenter size={15} strokeWidth={2} />
@@ -113,7 +118,7 @@ export function TextAlignmentControls({
           <AlignButton
             active={vertical === 'bottom'}
             disabled={disabled}
-            title="靠下"
+            title={t('datePicker.ui.alignBottom')}
             onClick={() => onVerticalChange('bottom')}
           >
             <AlignVerticalJustifyEnd size={15} strokeWidth={2} />

@@ -426,3 +426,12 @@ describe('靠站緩衝：站點與緩衝分開解析、系統增加量不丟', (
     expect(stops[2]!.dwellSeconds).toBeLessThan(20 + 5 + 120);
   });
 });
+
+describe('班次時刻查詢的時段參數（BUG-049）', () => {
+  it('格式錯誤回 400，不默默改成整天', () => {
+    expect(() => parseTimeRangeQuery({ from: 'abc' })).toThrow('from 要是時間');
+  });
+  it('起點晚於終點照跨夜解讀，不對調', () => {
+    expect(parseTimeRangeQuery({ from: '23:00', to: '01:00' })).toEqual({ fromSecond: 23 * 3600, toSecond: 3600, wraps: true });
+  });
+});

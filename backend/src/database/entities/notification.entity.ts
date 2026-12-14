@@ -13,6 +13,7 @@ export enum NotificationLevel {
 @Entity('notifications')
 @Index('IDX_NOTIFICATION_TIME', ['createdAt'])
 @Index('IDX_NOTIFICATION_TARGET', ['targetAccountId'])
+@Index('uq_notifications_dedupe', ['dedupeKey'], { unique: true })
 export class Notification {
   @PrimaryGeneratedColumn('uuid')
   id: string;
@@ -36,6 +37,10 @@ export class Notification {
 
   @Column({ type: 'jsonb', nullable: true })
   payload: any;
+
+  // 同一件事只通知一次（例如運行班表偏差紀錄 rsl:<id>、故障事件 evt:<id>）
+  @Column({ name: 'dedupe_key', type: 'text', nullable: true })
+  dedupeKey: string | null;
 
   // 已讀時間；未讀為 null
   @Column({ name: 'read_at', type: 'bigint', nullable: true, transformer: { to: (v: number) => v, from: (v: string) => (v == null ? null : Number(v)) } })

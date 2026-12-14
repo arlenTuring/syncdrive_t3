@@ -16,6 +16,9 @@ export class TimetableMetaDto {
   @ApiProperty({ example: 'OS-DRAFT-MSEEXIN9', description: '這份班表的識別碼' })
   shift_id!: string;
 
+  @ApiProperty({ required: false, nullable: true, example: '2026-12-13', description: '班次時刻 API 才有：order_status 等實際狀態是哪一個營運日' })
+  live_operating_day?: string | null;
+
   @ApiProperty({ example: '模擬正線' })
   name!: string;
 
@@ -148,6 +151,24 @@ export class TimetableTripDto {
   stations!: TimetableTripStationDto[];
 }
 
+/** 班次時刻 API 的每一筆，另外附上今天（營運日）的實際狀態 */
+export class TimetableLiveTripDto extends TimetableTripDto {
+  @ApiProperty({ nullable: true, example: '261213-ST0138', description: '今天對應的訂單編號；還沒下單為 null' })
+  order_id!: string | null;
+
+  @ApiProperty({ nullable: true, example: 'PMS09', description: '今天實際執行（或被指派）的車號；改派後是新的車' })
+  vehicle_code!: string | null;
+
+  @ApiProperty({
+    example: 'cancelled',
+    enum: ['not_issued', 'pending', 'running', 'completed', 'cancelled', 'reassigned', 'expired', 'faulted'],
+    description:
+      '今天的實際狀態：not_issued 尚未下單、pending 待執行、running 執行中、completed 完成、'
+      + 'cancelled 中心取消、reassigned 換車取消（由其他車接手）、expired 逾時未執行、faulted 故障結束',
+  })
+  order_status!: string;
+}
+
 export class TimetableTripsResponseDto {
   @ApiProperty({ type: TimetableMetaDto })
   meta!: TimetableMetaDto;
@@ -158,8 +179,8 @@ export class TimetableTripsResponseDto {
   @ApiProperty({ example: 26 })
   trip_count!: number;
 
-  @ApiProperty({ type: [TimetableTripDto] })
-  trips!: TimetableTripDto[];
+  @ApiProperty({ type: [TimetableLiveTripDto] })
+  trips!: TimetableLiveTripDto[];
 }
 
 // ── 站點計畫 ETA ────────────────────────────────────────────

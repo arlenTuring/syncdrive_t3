@@ -1,28 +1,39 @@
+import i18n from '../../../i18n';
 import { resolveDashboardIconUrl } from '../../dashboard/constants/iconLibrary';
 import type { RouteActionIconRule } from '../../dashboard/types';
 
 export interface VehicleBehaviorActionDef {
   code: string;
-  label: string;
+  readonly label: string;
   iconFile: string;
 }
 
-/** 與 public/vehicle-editor/behaviors/ 內 SVG 一一對應 */
-export const VEHICLE_BEHAVIOR_ACTION_CATALOG: VehicleBehaviorActionDef[] = [
-  { code: 'enter', label: '進站', iconFile: 'behaviors/enter.svg' },
-  { code: 'exit', label: '出站', iconFile: 'behaviors/exit.svg' },
-  { code: 'music', label: '音樂', iconFile: 'behaviors/music.svg' },
-  { code: 'door_open', label: '開門', iconFile: 'behaviors/door_open.svg' },
-  { code: 'door_close', label: '關門', iconFile: 'behaviors/door_close.svg' },
-  { code: 'signal', label: '號誌', iconFile: 'behaviors/traffic_light.svg' },
-  { code: 'alert', label: '告警', iconFile: 'behaviors/warning.svg' },
-  { code: 'dispatch', label: '調度', iconFile: 'behaviors/dispatch.svg' },
-  { code: 'charging', label: '充電', iconFile: 'behaviors/charging.svg' },
-  { code: 'wash', label: '洗車', iconFile: 'behaviors/wash.svg' },
-  { code: 'maintenance', label: '保養', iconFile: 'behaviors/maintain.svg' },
-  { code: 'repair', label: '維修', iconFile: 'behaviors/repair.svg' },
-  { code: 'parking', label: '臨停', iconFile: 'behaviors/park.svg' },
+const CATALOG_ITEMS: ReadonlyArray<{ code: string; iconFile: string }> = [
+  { code: 'enter', iconFile: 'behaviors/enter.svg' },
+  { code: 'exit', iconFile: 'behaviors/exit.svg' },
+  { code: 'music', iconFile: 'behaviors/music.svg' },
+  { code: 'door_open', iconFile: 'behaviors/door_open.svg' },
+  { code: 'door_close', iconFile: 'behaviors/door_close.svg' },
+  { code: 'signal', iconFile: 'behaviors/traffic_light.svg' },
+  { code: 'alert', iconFile: 'behaviors/warning.svg' },
+  { code: 'dispatch', iconFile: 'behaviors/dispatch.svg' },
+  { code: 'charging', iconFile: 'behaviors/charging.svg' },
+  { code: 'wash', iconFile: 'behaviors/wash.svg' },
+  { code: 'maintenance', iconFile: 'behaviors/maintain.svg' },
+  { code: 'repair', iconFile: 'behaviors/repair.svg' },
+  { code: 'parking', iconFile: 'behaviors/park.svg' },
 ];
+
+/** 與 public/vehicle-editor/behaviors/ 內 SVG 一一對應 */
+export const VEHICLE_BEHAVIOR_ACTION_CATALOG: VehicleBehaviorActionDef[] = CATALOG_ITEMS.map(
+  ({ code, iconFile }) => ({
+    code,
+    iconFile,
+    get label() {
+      return i18n.t(`shiftRecords.capabilityModal.legend.${code}`);
+    },
+  }),
+);
 
 const LEGACY_ICON_TO_BEHAVIOR: Record<string, string> = {
   'music.png': 'behaviors/music.svg',

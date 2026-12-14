@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ArrowLeft, Bus, Copy, Download, Pencil, Redo2, Save, Undo2, Upload } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import i18n from '../../i18n';
 import { VariableProvider } from '../dashboard/VariableContext';
 import { ComponentPalette } from './ComponentPalette';
 import { VehiclePreviewTestPanel } from './components/VehiclePreviewTestPanel';
@@ -23,9 +24,11 @@ function isTextEditingTarget(target: EventTarget | null): boolean {
 
 /** 引用說明（刪除被擋下時列給使用者看） */
 export function describeVehicleModelReference(ref: VehicleModelReference): string {
-  if (ref.kind === 'default') return '系統預設模型';
-  if (ref.kind === 'map') return `地圖 ${ref.mapId}`;
-  return `儀表板「${ref.planeName}」${ref.label ? `的「${ref.label}」` : ''}`;
+  if (ref.kind === 'default') return i18n.t('mapFenceExt.vehicleEditorExt.refDefault');
+  if (ref.kind === 'map') return i18n.t('mapFenceExt.vehicleEditorExt.refMap', { mapId: ref.mapId });
+  return ref.label
+    ? i18n.t('mapFenceExt.vehicleEditorExt.refDashboardWithLabel', { plane: ref.planeName, label: ref.label })
+    : i18n.t('mapFenceExt.vehicleEditorExt.refDashboard', { plane: ref.planeName });
 }
 
 /**
@@ -120,10 +123,10 @@ export default function VehicleEditor({
     } catch (error) {
       if (error instanceof VehicleDefinitionConflictError && error.references?.length) {
         setListMessage(
-          `${error.message}：${error.references.map(describeVehicleModelReference).join('、')}`,
+          `${error.message}：${error.references.map(describeVehicleModelReference).join(t('common.listSeparator'))}`,
         );
       } else {
-        setListMessage(error instanceof Error ? error.message : '刪除失敗');
+        setListMessage(error instanceof Error ? error.message : t('mapFenceExt.vehicleEditorExt.deleteFailed'));
       }
     }
   };
@@ -300,13 +303,13 @@ export default function VehicleEditor({
                 <span>
                   {listMessage ??
                     (loadState === 'loading'
-                      ? '讀取後端模型中…（讀到之前不能修改）'
-                      : '連不上後端：只顯示此瀏覽器的快取，不能修改')}
+                      ? t('mapFenceExt.vehicleEditorExt.loadingServerReadOnly')
+                      : t('mapFenceExt.vehicleEditorExt.offlineReadOnly'))}
                 </span>
                 {loadState === 'offline' ? (
-                  <Button hierarchy="subordinate" variant="text" onPress={() => void reloadFromServer()}>重試</Button>
+                  <Button hierarchy="subordinate" variant="text" onPress={() => void reloadFromServer()}>{t('common.retry')}</Button>
                 ) : listMessage ? (
-                  <Button hierarchy="subordinate" variant="tonal" onPress={() => setListMessage(null)}>關閉</Button>
+                  <Button hierarchy="subordinate" variant="tonal" onPress={() => setListMessage(null)}>{t('common.close')}</Button>
                 ) : null}
               </div>
             ) : null
@@ -384,7 +387,7 @@ export default function VehicleEditor({
                 <IconButton hierarchy="subordinate" variant="outlined" onPress={redo} disabled={!canRedo} title={t('vehicleEditor.editor.redoTitle')} label={t('vehicleEditor.editor.redoTitle')} icon={<Redo2 />} />
               </>
             )}
-            <Button hierarchy={isEditMode ? 'superior' : 'subordinate'} variant={isEditMode ? 'filled' : 'outlined'} leadingIcon={<Pencil />} disabled={readOnly || syncState[activeVehicle.id]?.status === 'conflict'} title={readOnly ? '後端模型還沒讀到，不能修改' : undefined} onPress={toggleEditMode}>{isEditMode ? t('vehicleEditor.editor.editing') : t('vehicleEditor.editor.edit')}</Button>
+            <Button hierarchy={isEditMode ? 'superior' : 'subordinate'} variant={isEditMode ? 'filled' : 'outlined'} leadingIcon={<Pencil />} disabled={readOnly || syncState[activeVehicle.id]?.status === 'conflict'} title={readOnly ? t('mapFenceExt.vehicleEditorExt.notLoadedReadOnlyTitle') : undefined} onPress={toggleEditMode}>{isEditMode ? t('vehicleEditor.editor.editing') : t('vehicleEditor.editor.edit')}</Button>
             <Button hierarchy="subordinate" variant="outlined" onPress={handleSaveFeedback} leadingIcon={<Save />}>{saveStatus === 'ok' ? t('vehicleEditor.editor.autoSaved') : t('vehicleEditor.editor.save')}</Button>
           </div>
         </header>
@@ -469,18 +472,30 @@ function SyncBadge({
   unsaved: boolean;
   onTakeServer: () => void;
 }) {
+  const { t } = useTranslation();
   if (state?.status === 'conflict') {
     return (
       <span className="flex items-center gap-2 rounded-md bg-status-error-light px-2 py-1 text-body-xs text-status-error-emphasis">
         {state.message}
-        <Button hierarchy="subordinate" variant="text" onPress={onTakeServer}>{state.current ? '改用伺服器版本' : '移除本機副本'}</Button>
+        <Button hierarchy="subordinate" variant="text" onPress={onTakeServer}>
+          {state.current
+            ? t('mapFenceExt.vehicleEditorExt.takeServerVersion')
+            : t('mapFenceExt.vehicleEditorExt.removeLocalCopy')}
+        </Button>
       </span>
     );
   }
   if (state?.status === 'error')
-    return <span className="rounded-md bg-status-error-light px-2 py-1 text-body-xs text-status-error-emphasis">未存到後端：{state.message}</span>;
-  if (state?.status === 'saving') return <span className="text-body-xs text-text-quaternary">儲存中…</span>;
-  if (state?.status === 'saved') return <span className="text-body-xs text-status-success">已存到後端</span>;
-  if (unsaved) return <span className="text-body-xs text-status-warning">尚未存到後端</span>;
+    return (
+      <span className="rounded-md bg-status-error-light px-2 py-1 text-body-xs text-status-error-emphasis">
+        {t('mapFenceExt.vehicleEditorExt.unsavedError', { message: state.message })}
+      </span>
+    );
+  if (state?.status === 'saving')
+    return <span className="text-body-xs text-text-quaternary">{t('mapFenceExt.vehicleEditorExt.saving')}</span>;
+  if (state?.status === 'saved')
+    return <span className="text-body-xs text-status-success">{t('mapFenceExt.vehicleEditorExt.savedToServer')}</span>;
+  if (unsaved)
+    return <span className="text-body-xs text-status-warning">{t('mapFenceExt.vehicleEditorExt.notSavedYet')}</span>;
   return null;
 }

@@ -93,10 +93,12 @@ function CreateStepSidebar({
   maxReachedStep,
   draft,
   nameUniqueOk,
+  isEditing = false,
   onBack,
   onDiscard,
   onStepClick,
 }: {
+  isEditing?: boolean;
   currentStep: CreateMaintenanceTaskStep;
   maxReachedStep: CreateMaintenanceTaskStep;
   draft: MaintenanceTaskCreateDraft;
@@ -112,7 +114,7 @@ function CreateStepSidebar({
         <Button hierarchy="subordinate" variant="text" className="mb-4" leadingIcon={<ArrowLeft />} onPress={onBack}>{t('maintenanceTasks.createWizard.backToPlatform')}</Button>
         <div className="flex items-center gap-2 text-body-s-bold text-text-primary">
           <ClipboardList className="size-4 text-violet-400" />
-          {t('maintenanceTasks.createWizard.title')}
+          {isEditing ? t('maintenanceTasks.createWizard.editTitle') : t('maintenanceTasks.createWizard.title')}
         </div>
       </div>
 
@@ -289,6 +291,8 @@ export function CreateMaintenanceTaskPage({
    * 晚回來的舊內容會蓋掉剛存好的完成狀態。
    */
   const saveQueue = useRef<Promise<unknown>>(Promise.resolve());
+  /** 目前畫面內容對應的後端版本；別人先存過時後端回 409，不覆蓋（BUG-075） */
+  const revisionRef = useRef<string | undefined>(undefined);
   const persistDraft = useCallback(async (snapshot?: MaintenanceTaskCreateDraft): Promise<string | null> => {
     const currentDraft = snapshot ?? draftRef.current;
     const payload = {
@@ -298,10 +302,12 @@ export function CreateMaintenanceTaskPage({
     const run = async () => {
       const existingId = savedTaskIdRef.current ?? editTaskId;
       if (existingId) {
-        await updateMaintenanceTaskDraft(existingId, payload);
+        const updated = await updateMaintenanceTaskDraft(existingId, { ...payload, expected_revision: revisionRef.current });
+        revisionRef.current = updated.revision ?? revisionRef.current;
         return existingId;
       }
       const created = await createMaintenanceTaskDraft(payload);
+      revisionRef.current = created.revision;
       setSavedTaskId(created.task_id);
       savedTaskIdRef.current = created.task_id;
       onSavedDraft?.();
@@ -365,6 +371,7 @@ export function CreateMaintenanceTaskPage({
       .then((detail) => {
         if (cancelled) return;
         skipAutoSaveOnce.current = true;
+        revisionRef.current = detail.revision;
         setDraft(buildMaintenanceTaskDraftFromStored(detail.name, detail.body ?? {}));
         setSavedTaskId(detail.task_id);
         savedTaskIdRef.current = detail.task_id;
@@ -521,7 +528,7 @@ export function CreateMaintenanceTaskPage({
     if (!previewReachedBottom || loading || loadError || completing) return;
     const incomplete = firstIncompleteStep(draftRef.current);
     if (incomplete) {
-      setSaveError(`第 ${incomplete.step} 步：${incomplete.reason}`);
+      setSaveError(t('wizardsExt.maintenanceTasks.stepErrorPrefix', { step: incomplete.step, reason: incomplete.reason }));
       return;
     }
     setCompleting(true);
@@ -547,17 +554,17 @@ export function CreateMaintenanceTaskPage({
       onBack();
     } catch (e) {
       setAutoSaveStatus('error');
-      setSaveError(`完成建立沒有存進去：${e instanceof Error ? e.message : String(e)}`);
+      setSaveError(t('wizardsExt.maintenanceTasks.completeSaveFailed', { error: e instanceof Error ? e.message : String(e) }));
     } finally {
       setCompleting(false);
     }
-  }, [completing, loadError, loading, onBack, onSavedDraft, persistDraft, previewReachedBottom]);
+  }, [completing, loadError, loading, onBack, onSavedDraft, persistDraft, previewReachedBottom, t]);
 
   /** 目前這一步不能前進的原因（顯示在下一步按鈕旁，不只是把按鈕變灰） */
   const currentStepReason =
     draft.currentStep < MAINTENANCE_STEP_COUNT && !loading && !loadError && !canGoNext
       ? draft.currentStep === 1 && nameUniqueState === 'duplicate'
-        ? '名稱已存在，請換一個'
+        ? t('wizardsExt.maintenanceTasks.nameExistsShort')
         : createMaintenanceTaskStepIncompleteReason(draft.currentStep, draft, {
             nameUniqueOk: nameUniqueState !== 'duplicate',
           })
@@ -581,6 +588,7 @@ export function CreateMaintenanceTaskPage({
         maxReachedStep={draft.maxReachedStep}
         draft={draft}
         nameUniqueOk={nameUniqueOk}
+        isEditing={isEditing}
         onBack={handleBack}
         onDiscard={() => void handleDiscard()}
         onStepClick={(step) => {

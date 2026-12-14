@@ -158,7 +158,7 @@ export function ChipMultiSelectField({
   label,
   selectedIds,
   options,
-  placeholder = '請選擇',
+  placeholder,
   onChange,
 }: {
   label: string
@@ -167,8 +167,10 @@ export function ChipMultiSelectField({
   placeholder?: string
   onChange: (ids: string[]) => void
 }) {
+  const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
+  const effectivePlaceholder = placeholder ?? t('systemFoundationExt.form.pleaseSelect', { defaultValue: '請選擇' })
 
   useEffect(() => {
     if (!open) return
@@ -192,7 +194,7 @@ export function ChipMultiSelectField({
         >
           <div className="flex min-w-0 flex-1 flex-wrap gap-1.5">
             {selected.length === 0 ? (
-              <span className="text-body-s text-text-quaternary">{placeholder}</span>
+              <span className="text-body-s text-text-quaternary">{effectivePlaceholder}</span>
             ) : (
               selected.map((item) => (
                 <span
@@ -202,7 +204,7 @@ export function ChipMultiSelectField({
                 >
                   <UserRound className="size-3.5 text-text-tertiary" />
                   {item.name}
-                  <IconButton size="small" hierarchy="subordinate" variant="standard" className="ml-0.5" label={`移除 ${item.name}`} onPress={(e) => {
+                  <IconButton size="small" hierarchy="subordinate" variant="standard" className="ml-0.5" label={t('systemFoundationExt.form.removeItem', { name: item.name, defaultValue: `移除 ${item.name}` })} onPress={(e) => {
            e.stopPropagation()
            onChange(selectedIds.filter((id) => id !== item.id))
           }} icon={<X />} />

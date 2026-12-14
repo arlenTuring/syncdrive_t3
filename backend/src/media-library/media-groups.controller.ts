@@ -1,5 +1,6 @@
-import { AuditAction } from '../audit/audit-action.decorator';
-import { Body, Controller, Delete, Get, Param, Patch, Post, Put, Query } from '@nestjs/common';
+import { AuditAction, rememberAuditName } from '../audit/audit-action.decorator';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Put, Query, Req } from '@nestjs/common';
+import type { Request } from 'express';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { RequirePermission } from '../access-control/access.guard';
 import { MediaGroupsService } from './media-groups.service';
@@ -86,7 +87,8 @@ export class MediaGroupsController {
   @Delete(':id')
   @RequirePermission('media.groups.delete')
   @ApiOperation({ summary: '刪除分組（有直接引用時拒絕；不刪媒體）' })
-  remove(@Param('id') id: string, @Query('expected_version') expectedVersion?: string) {
+  async remove(@Param('id') id: string, @Req() request: Request, @Query('expected_version') expectedVersion?: string) {
+    await rememberAuditName(request, () => this.groups.get(id));
     return this.groups.remove(id, expectedVersion);
   }
 }

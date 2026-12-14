@@ -1,3 +1,4 @@
+import i18n from '../../i18n';
 import { resolveBrowserApiBaseUrl } from '../../lib/browserApiBase';
 
 export type OrderCategory = 'running' | 'pending' | 'fault' | 'completed' | 'cancelled';
@@ -11,6 +12,8 @@ export type OrderRecord = {
   category: OrderCategory;
   status: string;
   status_hint: string | null;
+  /** 完成比計畫結束晚一分鐘以上的延誤分鐘；沒延誤是 null */
+  delay_minutes?: number | null;
   planned_start: number | null;
   planned_end: number | null;
   actual_start: number | null;
@@ -39,7 +42,7 @@ const base = () => `${resolveBrowserApiBaseUrl()}/syncdrive-api/order/schedule/r
 async function json<T>(url: string, signal?: AbortSignal): Promise<T> {
   const response = await fetch(url, { signal, headers: { Accept: 'application/json' } });
   const body = await response.json().catch(() => ({})) as { message?: string | string[] };
-  if (!response.ok) throw new Error(Array.isArray(body.message) ? body.message.join('、') : body.message || `HTTP ${response.status}`);
+  if (!response.ok) throw new Error(Array.isArray(body.message) ? body.message.join(i18n.t('common.listSeparator')) : body.message || `HTTP ${response.status}`);
   return body as T;
 }
 

@@ -19,6 +19,8 @@ import { SystemSetting } from '../database/entities/system-setting.entity';
 import { OperatingClockService } from '../operating-day/operating-clock.service';
 import { SystemFoundationSettingsService } from '../system-health/system-foundation-settings.service';
 import { DegradedReplayRecorder } from '../degraded-replay/degraded-replay.recorder';
+import { CommandService } from '../command/command.service';
+import { CommandType } from '../database/entities/command-log.entity';
 import type {
   AdjustExecutionDto,
   CreateDegradedOperationPlanDto,
@@ -86,6 +88,7 @@ export class DegradedOperationService implements OnModuleInit, OnModuleDestroy {
     private readonly foundation: SystemFoundationSettingsService,
     private readonly replayRecorder: DegradedReplayRecorder,
     @Optional() private readonly invalidation?: DatasourceInvalidationService,
+    @Optional() private readonly commands?: CommandService,
   ) {}
 
   /** 營運狀態變了（交易確定之後才發，畫面重查時讀得到新狀態） */
@@ -138,6 +141,7 @@ export class DegradedOperationService implements OnModuleInit, OnModuleDestroy {
   }
 
   async create(input: CreateDegradedOperationPlanDto, operator = 'unknown') {
+    await this.foundation.assertWithinVehicleMaxSpeed('限速', input.speed_limit_kmh);
     return this.dataSource.transaction(async (manager) => {
       const now = String(Date.now());
       const plan = manager.create(DegradedOperationPlan, {
@@ -166,6 +170,7 @@ export class DegradedOperationService implements OnModuleInit, OnModuleDestroy {
     input: UpdateDegradedOperationPlanDto,
     operator = 'unknown',
   ) {
+    await this.foundation.assertWithinVehicleMaxSpeed('限速', input.speed_limit_kmh);
     return this.dataSource.transaction(async (manager) => {
       const plan = await manager.findOne(DegradedOperationPlan, {
         where: { id },
@@ -226,6 +231,7 @@ export class DegradedOperationService implements OnModuleInit, OnModuleDestroy {
           )
         : operatingNow;
     const immediate = scheduledFor <= operatingNow;
+    await this.foundation.assertWithinVehicleMaxSpeed('限速', input.speed_limit_kmh);
     const defaultSpeed = (await this.foundation.get()).globalParams
       .defaultVehicleSpeedLimitKmh;
 
@@ -254,7 +260,7 @@ export class DegradedOperationService implements OnModuleInit, OnModuleDestroy {
         level: input.level,
         speedLimitKmh: input.speed_limit_kmh,
         operatorId: this.operator(operator),
-        controlStatus: 'not_dispatched',
+        controlStatus: immediate ? 'dispatching' : 'not_dispatched',
         executionStatus: immediate ? 'active' : 'scheduled',
         scheduleMode: immediate ? 'immediate' : 'scheduled',
         scheduledForOperating: immediate ? null : String(scheduledFor),
@@ -268,13 +274,7 @@ export class DegradedOperationService implements OnModuleInit, OnModuleDestroy {
         errorReason: null,
         idempotencyKey: input.idempotency_key,
         version: 1,
-        commandTracking: [
-          {
-            at: realNow,
-            result: 'not_dispatched',
-            reason: CONTROL_UNAVAILABLE,
-          },
-        ],
+        commandTracking: [],
         createdAt: String(realNow),
         updatedAt: String(realNow),
       });
@@ -294,24 +294,17 @@ export class DegradedOperationService implements OnModuleInit, OnModuleDestroy {
         after: this.executionResponse(execution),
         operatingAt: operatingNow,
       });
-      await this.addEvent(manager, {
-        action: 'control_not_dispatched',
-        operator,
-        executionId: execution.id,
-        after: { reason: CONTROL_UNAVAILABLE },
-        result: 'rejected',
-        operatingAt: operatingNow,
-      });
-      return this.executionResponse(
-        execution,
-        immediate
-          ? '管理端已進入降級狀態；車端控制契約尚未接通，未下發任何指令。'
-          : '降級預約已保存，將由後端營運時鐘啟用。',
-      );
+      return this.executionResponse(execution, '降級預約已保存，將由後端營運時鐘啟用，屆時下發車端限速。');
     });
     this.notifyOperationStatus();
-    // 交易確定後才開始保存回放資料：交易失敗的那一筆不會留下保存紀錄
-    if (started) await this.startReplay(started);
+    // 交易確定後才下發車端限速、開始保存回放資料：交易失敗的那一筆不會留下指令或保存紀錄
+    if (started) {
+      const execution = started as DegradedOperationExecution;
+      const tracking = await this.dispatchSpeedLimit(execution.speedLimitKmh, 'apply');
+      const saved = await this.recordDispatch(execution.id, tracking, operator, operatingNow);
+      await this.startReplay(execution);
+      if (saved) return this.executionResponse(saved, dispatchMessage(tracking, '已進入降級狀態'));
+    }
     return response;
   }
 
@@ -347,6 +340,7 @@ export class DegradedOperationService implements OnModuleInit, OnModuleDestroy {
   }
 
   async adjust(id: string, input: AdjustExecutionDto, operator = 'unknown') {
+    await this.foundation.assertWithinVehicleMaxSpeed('限速', input.speed_limit_kmh);
     return this.dataSource.transaction(async (manager) => {
       const execution = await this.lockExecution(
         manager,
@@ -357,15 +351,7 @@ export class DegradedOperationService implements OnModuleInit, OnModuleDestroy {
       const before = this.executionResponse(execution);
       execution.level = input.level;
       execution.speedLimitKmh = input.speed_limit_kmh;
-      execution.controlStatus = 'not_dispatched';
-      execution.commandTracking = [
-        ...execution.commandTracking,
-        {
-          at: Date.now(),
-          result: 'not_dispatched',
-          reason: CONTROL_UNAVAILABLE,
-        },
-      ];
+      execution.controlStatus = 'dispatching';
       execution.version += 1;
       execution.updatedAt = String(Date.now());
       await manager.save(execution);
@@ -376,17 +362,11 @@ export class DegradedOperationService implements OnModuleInit, OnModuleDestroy {
         before,
         after: this.executionResponse(execution),
       });
-      await this.addEvent(manager, {
-        action: 'control_not_dispatched',
-        operator,
-        executionId: id,
-        result: 'rejected',
-        after: { reason: CONTROL_UNAVAILABLE },
-      });
-      return this.executionResponse(
-        execution,
-        '參數已保存；車端控制尚未下發。',
-      );
+      return execution;
+    }).then(async (execution) => {
+      const tracking = await this.dispatchSpeedLimit(execution.speedLimitKmh, 'apply');
+      const saved = await this.recordDispatch(execution.id, tracking, operator);
+      return this.executionResponse(saved ?? execution, dispatchMessage(tracking, '參數已保存'));
     });
   }
 
@@ -430,11 +410,6 @@ export class DegradedOperationService implements OnModuleInit, OnModuleDestroy {
         input.version,
         'active',
       );
-      if (execution.controlStatus === 'applied') {
-        throw new ConflictException(
-          '車端恢復控制契約尚未接通，為避免假恢復，降級狀態保持不變',
-        );
-      }
       const before = this.executionResponse(execution);
       execution.executionStatus = 'ended';
       execution.restoreChecks = {
@@ -455,12 +430,14 @@ export class DegradedOperationService implements OnModuleInit, OnModuleDestroy {
         after: this.executionResponse(execution),
         operatingAt: Number(execution.endedAtOperating),
       });
-      return this.executionResponse(
-        execution,
-        '管理端降級狀態已解除；本次未曾下發車端限制，未清除其他速限。',
-      );
+      return this.executionResponse(execution, '降級狀態已解除');
     });
     this.notifyOperationStatus();
+    // 解除後把各車速限恢復成系統基礎設定的預設車速
+    const restoreKmh = Number(response.restore_speed_limit_kmh);
+    const tracking = await this.dispatchSpeedLimit(restoreKmh, 'restore');
+    const saved = await this.recordDispatch(id, tracking, operator, Number(response.ended_at_operating), 'restored');
+    if (saved) Object.assign(response, this.executionResponse(saved, dispatchMessage(tracking, '降級狀態已解除，恢復預設車速')));
     await this.replayRecorder.stop(id, {
       real: Number(response.ended_at_real),
       operating: Number(response.ended_at_operating),
@@ -611,18 +588,7 @@ export class DegradedOperationService implements OnModuleInit, OnModuleDestroy {
       execution.startedAtReal = String(realNow);
       execution.version += 1;
       execution.updatedAt = String(realNow);
-      execution.commandTracking = [
-        ...execution.commandTracking,
-        {
-          at: realNow,
-          result: 'not_dispatched',
-          reason: CONTROL_UNAVAILABLE,
-          schedule_delay_ms: Math.max(
-            0,
-            operatingNow - Number(execution.scheduledForOperating),
-          ),
-        },
-      ];
+      execution.controlStatus = 'dispatching';
       await manager.save(execution);
       await this.writeState(manager, {
         mode: 'degraded',
@@ -640,6 +606,11 @@ export class DegradedOperationService implements OnModuleInit, OnModuleDestroy {
     });
     if (activated) {
       this.notifyOperationStatus();
+      const tracking = await this.dispatchSpeedLimit(activated.speedLimitKmh, 'apply');
+      await this.recordDispatch(activated.id, {
+        ...tracking,
+        schedule_delay_ms: Math.max(0, operatingNow - Number(activated.scheduledForOperating)),
+      }, 'system', operatingNow);
       await this.startReplay(activated);
     }
   }
@@ -658,16 +629,20 @@ export class DegradedOperationService implements OnModuleInit, OnModuleDestroy {
     version: number,
     status: string,
   ) {
+    // 鎖住這一列直到交易結束：兩人同時按解除時，後到的會讀到已更新的版本而被擋下（BUG-080）
     const execution = await manager.findOne(DegradedOperationExecution, {
       where: { id },
+      lock: { mode: 'pessimistic_write' },
     });
     if (!execution) throw new NotFoundException(`降級執行 '${id}' 不存在`);
     if (execution.version !== version)
       throw new ConflictException('執行資料已被其他使用者更新，請重新載入');
-    if (execution.executionStatus !== status)
+    if (execution.executionStatus !== status) {
+      const label: Record<string, string> = { active: '執行中', ended: '已解除', scheduled: '待執行', cancelled: '已取消' };
       throw new ConflictException(
-        `目前狀態不可執行此操作：${execution.executionStatus}`,
+        `目前狀態不可執行此操作：${label[execution.executionStatus] ?? execution.executionStatus}`,
       );
+    }
     return execution;
   }
 
@@ -718,6 +693,65 @@ export class DegradedOperationService implements OnModuleInit, OnModuleDestroy {
     return state.mode === 'degraded'
       ? { ...state, mode: 'degraded' }
       : { ...state, mode: 'normal' };
+  }
+
+  /**
+   * 對所有啟用中的車下 SET_SPEED_LIMIT（動態控制與特殊事件協議 §3，limit_mps，單位 m/s）。
+   * 「已下發」＝指令已送出並寫入指令紀錄；車端回 ack 才算收到（command_logs.is_acked）。
+   */
+  private async dispatchSpeedLimit(kmh: number, purpose: 'apply' | 'restore'): Promise<SpeedLimitDispatch> {
+    const at = Date.now();
+    const base = { at, purpose, limit_kmh: kmh, vehicles: [] as string[], command_ids: [] as string[], failed_vehicles: [] as string[] };
+    if (!this.commands) return { ...base, result: 'not_dispatched', reason: CONTROL_UNAVAILABLE };
+    if (!Number.isFinite(kmh) || kmh <= 0) return { ...base, result: 'not_dispatched', reason: 'invalid_speed_limit' };
+    const rows: Array<{ vehicle_code: string }> = await this.dataSource.query(
+      'SELECT vehicle_code FROM vehicles WHERE is_active = true ORDER BY vehicle_code',
+    );
+    const vehicles = rows.map((row) => row.vehicle_code);
+    if (vehicles.length === 0) return { ...base, result: 'not_dispatched', reason: 'no_active_vehicles' };
+    const limitMps = Math.round((kmh / 3.6) * 100) / 100;
+    const commandIds: string[] = [];
+    const failed: string[] = [];
+    for (const code of vehicles) {
+      try {
+        const log = await this.commands.executeCommand({
+          vehicle_code: code,
+          action: CommandType.SET_SPEED_LIMIT,
+          params: { limit_mps: limitMps },
+        });
+        commandIds.push(log.commandId);
+      } catch {
+        failed.push(code);
+      }
+    }
+    const result = failed.length === 0 ? 'dispatched' : commandIds.length > 0 ? 'partial' : 'failed';
+    return { ...base, vehicles, command_ids: commandIds, failed_vehicles: failed, result };
+  }
+
+  /** 把下發結果寫回執行紀錄（不動 version：使用者手上的版本號照樣能接著解除或調整） */
+  private async recordDispatch(
+    executionId: string,
+    tracking: SpeedLimitDispatch & Record<string, unknown>,
+    operator: string,
+    operatingAt?: number,
+    appliedStatus = 'applied',
+  ): Promise<DegradedOperationExecution | null> {
+    const execution = await this.executions.findOne({ where: { id: executionId } });
+    if (!execution) return null;
+    execution.controlStatus = tracking.result === 'dispatched' ? appliedStatus : tracking.result;
+    execution.commandTracking = [...(execution.commandTracking ?? []), tracking];
+    await this.dataSource.transaction(async (manager) => {
+      await manager.save(execution);
+      await this.addEvent(manager, {
+        action: tracking.result === 'dispatched' ? 'control_dispatched' : 'control_not_dispatched',
+        operator,
+        executionId,
+        result: tracking.result === 'dispatched' ? 'success' : 'rejected',
+        after: tracking,
+        operatingAt,
+      });
+    });
+    return execution;
   }
 
   private async addEvent(
@@ -873,4 +907,25 @@ function zonedEpoch(
     value += wanted - shown;
   }
   return value;
+}
+
+type SpeedLimitDispatch = {
+  at: number;
+  purpose: 'apply' | 'restore';
+  limit_kmh: number;
+  vehicles: string[];
+  command_ids: string[];
+  failed_vehicles: string[];
+  result: 'dispatched' | 'partial' | 'failed' | 'not_dispatched';
+  reason?: string;
+};
+
+function dispatchMessage(tracking: SpeedLimitDispatch, head: string): string {
+  const speed = `${tracking.limit_kmh} km/h`;
+  if (tracking.result === 'dispatched') return `${head}；已對 ${tracking.vehicles.length} 台車下發速限 ${speed}。`;
+  if (tracking.result === 'partial') {
+    return `${head}；速限 ${speed} 已下發 ${tracking.command_ids.length} 台，${tracking.failed_vehicles.join('、')} 下發失敗。`;
+  }
+  if (tracking.reason === 'no_active_vehicles') return `${head}；目前沒有啟用中的車輛，未下發速限。`;
+  return `${head}；車端速限下發失敗。`;
 }

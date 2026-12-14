@@ -1,3 +1,7 @@
+import i18n from '../../../i18n';
+import { enFleetMap } from '../../../i18n/locales/sections/fleetMap.en';
+import { zhFleetMap } from '../../../i18n/locales/sections/fleetMap.zh';
+
 /**
  * 時間模板「建議車輛數」：理論下限 vs 實務建議。
  *
@@ -16,6 +20,24 @@ export type FleetRowRecommend = {
   tips: string[];
 };
 
+function tipText(
+  key: keyof typeof zhFleetMap.wizardsExt.timeTemplates.fleetTips,
+  params?: Record<string, string | number>,
+): string {
+  const full = `wizardsExt.timeTemplates.fleetTips.${key}`;
+  if (i18n.exists(full)) return i18n.t(full, params);
+  const table = i18n.language?.startsWith('en')
+    ? enFleetMap.wizardsExt.timeTemplates.fleetTips
+    : zhFleetMap.wizardsExt.timeTemplates.fleetTips;
+  let out: string = table[key];
+  if (params) {
+    for (const [k, v] of Object.entries(params)) {
+      out = out.replaceAll(`{{${k}}}`, String(v));
+    }
+  }
+  return out;
+}
+
 export function recommendFleetRowCount(args: {
   /** 完整交路一輪秒數（去＋回＋…，含折返空檔近似即可） */
   cycleSeconds: number;
@@ -29,8 +51,12 @@ export function recommendFleetRowCount(args: {
 
   const theoreticalMin = Math.max(1, Math.ceil(cycle / headway));
   const tips: string[] = [
-    `理論下限　ceil(交路週期 ${Math.round(cycle)}s ÷ 班距 ${Math.round(headway)}s)＝${theoreticalMin} 列`,
-    '交路週期請填完整一輪，勿只填單線；否則建議車數會偏低。',
+    tipText('theoretical', {
+      cycle: Math.round(cycle),
+      headway: Math.round(headway),
+      min: theoreticalMin,
+    }),
+    tipText('fullCycleNote'),
   ];
 
   let recommended = theoreticalMin;
@@ -40,17 +66,22 @@ export function recommendFleetRowCount(args: {
     if (intervalSec < shortThreshold) {
       recommended = theoreticalMin + 1;
       tips.push(
-        `此時段約 ${Math.round(intervalSec)}s，短於週期＋班距（${Math.round(shortThreshold)}s）：`
-          + `建議至少 ${recommended} 列，較好吸收延遲與整輪收尾。`,
+        tipText('shortInterval', {
+          interval: Math.round(intervalSec),
+          threshold: Math.round(shortThreshold),
+          recommended,
+        }),
       );
     } else {
       tips.push(
-        `此時段約 ${Math.round(intervalSec)}s，長度足以跑完一輪；列數仍須 ≥ ${theoreticalMin}，`
-          + '整備占窗時實際可用載客列會更少，可再加列備援。',
+        tipText('longInterval', {
+          interval: Math.round(intervalSec),
+          min: theoreticalMin,
+        }),
       );
     }
   } else {
-    tips.push('整備／行檢占窗會讓「可用載客列」少於總列數，尖峰可多排 1～2 列。');
+    tips.push(tipText('peakSpare'));
   }
 
   return { theoreticalMin, recommended, tips };

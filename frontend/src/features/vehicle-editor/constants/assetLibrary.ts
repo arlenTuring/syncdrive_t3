@@ -1,3 +1,4 @@
+import i18n from '../../../i18n';
 import { VEHICLE_BEHAVIOR_ACTION_CATALOG } from './behaviorActionCatalog';
 import { DEFAULT_BODY_IMAGE, DEFAULT_LIGHT_IMAGE } from './palette';
 
@@ -9,7 +10,7 @@ export interface VehiclePresetAsset {
   id: string;
   category: VehicleAssetCategory;
   file: string;
-  label: string;
+  readonly label: string;
 }
 
 export const VEHICLE_BODY_FILE = DEFAULT_BODY_IMAGE;
@@ -20,13 +21,17 @@ export const VEHICLE_PRESET_ASSETS: VehiclePresetAsset[] = [
     id: 'light-beam',
     category: 'light',
     file: DEFAULT_LIGHT_IMAGE,
-    label: '車燈光束',
+    get label() {
+      return i18n.t('mapFenceExt.vehicleEditorExt.lightBeam');
+    },
   },
   ...VEHICLE_BEHAVIOR_ACTION_CATALOG.map((a) => ({
     id: `behavior-${a.code}`,
     category: 'behavior' as const,
     file: a.iconFile,
-    label: a.label,
+    get label() {
+      return a.label;
+    },
   })),
 ];
 

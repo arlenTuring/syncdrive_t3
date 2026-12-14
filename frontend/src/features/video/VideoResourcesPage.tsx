@@ -1,10 +1,11 @@
 import { ChevronDown, ChevronUp, ChevronsUpDown, Pencil, Plus, RotateCw, Save, Search, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useAuth } from '../access-control/AuthContext';
 import { subscribeDatasourceInvalidation } from '../dashboard/utils/datasourceInvalidationBus';
 import { SiteMultiSelect } from '../../components/SiteMultiSelect';
 import { Toast } from '../media-groups/dialogs';
-import { videoApi, type SourceOption, type SourceSort, type StorageStatus, type VideoSourceItem } from './api';
+import { translateVideoBackendText, videoApi, type SourceOption, type SourceSort, type StorageStatus, type VideoSourceItem } from './api';
 import { SourceDialog } from './SourceDialog';
 import { onlineBadge, recordingBadge } from './status';
 import { StorageDialog } from './StorageDialog';
@@ -39,6 +40,7 @@ function SortHeader({ label, active, desc, onSort }: { label: string; active: bo
  * - 來源連線逐筆設定；攝影機允許網段是部署設定，不在此頁修改。
  */
 export function VideoResourcesPage() {
+  const { t } = useTranslation();
   const auth = useAuth();
   const canConfigure = auth.can('events.video.configure');
   const canManageRecording = auth.can('events.video.recording-manage');
@@ -166,38 +168,38 @@ export function VideoResourcesPage() {
     <div className="flex h-full min-h-0 flex-col gap-5 p-4 text-text-primary">
       <div className="flex flex-wrap items-center gap-3">
         <SiteMultiSelect
-          ariaLabel="選擇影像來源"
-          allLabel="選擇影像來源"
+          ariaLabel={t('video.resources.selectSourceLabel')}
+          allLabel={t('video.resources.selectSourceLabel')}
           values={draftIds}
           options={filterOptions}
           onChange={setDraftIds}
           hideAllOption
           maxSelections={200}
-          filterPlaceholder="搜尋影像來源"
-          emptyLabel="還沒有影像來源"
-          triggerLabel={draftNames.length ? draftNames.join('、') : undefined}
+          filterPlaceholder={t('video.resources.searchSourcesPlaceholder')}
+          emptyLabel={t('video.resources.noVideoSources')}
+          triggerLabel={draftNames.length ? draftNames.join(t('common.listSeparator')) : undefined}
           className="w-[15.5rem]"
         />
-        <IconButton label="搜尋" icon={<Search />} disabled={sameIds(draftIds, appliedIds)} onPress={search} />
-        <Button variant="outlined" leadingIcon={<RotateCw />} disabled={!draftIds.length && !appliedIds.length} onPress={reset}>重置</Button>
+        <IconButton label={t('video.resources.searchLabel')} icon={<Search />} disabled={sameIds(draftIds, appliedIds)} onPress={search} />
+        <Button variant="outlined" leadingIcon={<RotateCw />} disabled={!draftIds.length && !appliedIds.length} onPress={reset}>{t('video.resources.reset')}</Button>
         <div className="ml-auto flex flex-wrap items-center gap-3">
           <Button hierarchy={storage?.paused ? 'danger' : 'superior'} variant="outlined" leadingIcon={<Save />} onPress={() => void openStorage()}>
-            {storage?.paused ? `錄影暫停：${storage.paused.reason}` : '錄影儲存狀態'}
+            {storage?.paused ? t('video.resources.recordingPausedBtn', { reason: translateVideoBackendText(storage.paused.reason) }) : t('video.resources.recordingStorageStatusBtn')}
           </Button>
           <Button leadingIcon={<Plus />} onPress={() => auth.require('events.video.configure') && setDialog({ source: null })}>
-            新增來源
+            {t('video.resources.addSourceBtn')}
           </Button>
         </div>
       </div>
       {!canList ? (
-        <div className="flex flex-1 items-center justify-center text-body-s text-text-tertiary">權限不足</div>
+        <div className="flex flex-1 items-center justify-center text-body-s text-text-tertiary">{t('video.forbidden')}</div>
       ) : (
         <>
-          {sourceQuery.refreshing ? <div role="status" className="text-body-xs text-text-theme">背景更新中，仍顯示目前資料…</div> : null}
+          {sourceQuery.refreshing ? <div role="status" className="text-body-xs text-text-theme">{t('video.resources.backgroundRefreshing')}</div> : null}
           {sourceQuery.backgroundError ? (
             <div role="alert" className="rounded-lg border border-status-warning-light bg-status-warning-light px-3 py-2 text-body-xs text-status-warning">
-              背景更新失敗，已保留目前資料：{sourceQuery.backgroundError}
-              <Button variant="text" className="ml-2" onPress={refresh}>重試</Button>
+              {t('video.resources.backgroundRefreshFailed', { error: sourceQuery.backgroundError })}
+              <Button variant="text" className="ml-2" onPress={refresh}>{t('video.resources.retry')}</Button>
             </div>
           ) : null}
           <div className="flex min-h-0 flex-1 flex-col overflow-auto">
@@ -212,30 +214,31 @@ export function VideoResourcesPage() {
               </colgroup>
               <thead className="sticky top-0 z-10 bg-surface-sub-background text-text-tertiary">
                 <tr className="border-b border-border-quaternary">
-                  <th className={th} aria-sort={sort.key === 'name' ? (sort.desc ? 'descending' : 'ascending') : undefined}><SortHeader label="影像名稱" active={sort.key === 'name'} desc={sort.desc} onSort={() => toggleSort('name')} /></th>
-                  <th className={th}>來源標籤</th>
-                  <th className={th}>載具/位置</th>
-                  <th className={th}>啟用狀態</th>
-                  <th className={th} aria-sort={sort.key === 'status' ? (sort.desc ? 'descending' : 'ascending') : undefined}><SortHeader label="連線狀態" active={sort.key === 'status'} desc={sort.desc} onSort={() => toggleSort('status')} /></th>
-                  <th className={th}>操作</th>
+                  <th className={th} aria-sort={sort.key === 'name' ? (sort.desc ? 'descending' : 'ascending') : undefined}><SortHeader label={t('video.resources.columns.name')} active={sort.key === 'name'} desc={sort.desc} onSort={() => toggleSort('name')} /></th>
+                  <th className={th}>{t('video.resources.columns.tags')}</th>
+                  <th className={th}>{t('video.resources.columns.vehicleLocation')}</th>
+                  <th className={th}>{t('video.resources.columns.enabled')}</th>
+                  <th className={th} aria-sort={sort.key === 'status' ? (sort.desc ? 'descending' : 'ascending') : undefined}><SortHeader label={t('video.resources.columns.connection')} active={sort.key === 'status'} desc={sort.desc} onSort={() => toggleSort('status')} /></th>
+                  <th className={th}>{t('video.resources.columns.actions')}</th>
                 </tr>
               </thead>
               <tbody>
                 {items.map((s) => {
                   const online = onlineBadge(s);
                   const rec = recordingBadge(s);
-                  const statusTip = [s.actualStatus.reason, `錄影：${rec.text}`, s.connection?.maskedUrl].filter(Boolean).join('\n');
+                  const listSep = t('common.listSeparator');
+                  const statusTip = [s.actualStatus.reason ? translateVideoBackendText(s.actualStatus.reason) : '', t('video.resources.recordingTipPrefix', { status: rec.text }), s.connection?.maskedUrl].filter(Boolean).join('\n');
                   return (
                     <tr key={s.id} className={cn('border-b border-border-quaternary', highlight === s.id && 'bg-surface-theme-light')}>
                       <td className="px-5 py-3"><span className="block truncate" title={s.name}>{s.name}</span></td>
-                      <td className="px-5 py-3"><span className="block truncate" title={s.tags.join('、')}>{s.tags.length ? s.tags.join('、') : <span className="text-text-disabled">—</span>}</span></td>
+                      <td className="px-5 py-3"><span className="block truncate" title={s.tags.join(listSep)}>{s.tags.length ? s.tags.join(listSep) : <span className="text-text-disabled">—</span>}</span></td>
                       <td className="px-5 py-3"><span className="block truncate">{[s.vehicleCode, s.location].filter(Boolean).join('・') || <span className="text-text-disabled">—</span>}</span></td>
-                      <td className="px-5 py-3"><Badge size="md" tone={s.enabled ? 'theme' : 'neutral'}>{s.enabled ? '啟用' : '未啟用'}</Badge></td>
+                      <td className="px-5 py-3"><Badge size="md" tone={s.enabled ? 'theme' : 'neutral'}>{s.enabled ? t('video.resources.enabledBadge') : t('video.resources.disabledBadge')}</Badge></td>
                       <td className="px-5 py-3"><span title={statusTip}><Badge size="md" tone={ONLINE_TONE[online.tone]}>{online.text}</Badge></span></td>
                       <td className="px-5 py-2">
                         <div className="flex items-center gap-1">
-                          <IconButton size="small" hierarchy="subordinate" variant="standard" label={`編輯 ${s.name}`} icon={<Pencil />} onPress={() => auth.require('events.video.configure') && setDialog({ source: s })} />
-                          <IconButton size="small" hierarchy="subordinate" variant="standard" label={`刪除 ${s.name}`} icon={<Trash2 />} onPress={() => void askDelete(s)} />
+                          <IconButton size="small" hierarchy="subordinate" variant="standard" label={t('video.resources.editSourceAria', { name: s.name })} icon={<Pencil />} onPress={() => auth.require('events.video.configure') && setDialog({ source: s })} />
+                          <IconButton size="small" hierarchy="subordinate" variant="standard" label={t('video.resources.deleteSourceAria', { name: s.name })} icon={<Trash2 />} onPress={() => void askDelete(s)} />
                         </div>
                       </td>
                     </tr>
@@ -246,14 +249,14 @@ export function VideoResourcesPage() {
             {sourceQuery.initialError ? (
               <div role="alert" className="py-14 text-center text-body-s text-status-error-emphasis">
                 {sourceQuery.initialError}
-                <Button variant="text" className="ml-3" onPress={refresh}>重試</Button>
+                <Button variant="text" className="ml-3" onPress={refresh}>{t('video.resources.retry')}</Button>
               </div>
             ) : !items.length && sourceQuery.initialLoading ? (
-              <div className="py-14 text-center text-body-s text-text-quaternary">載入中…</div>
+              <div className="py-14 text-center text-body-s text-text-quaternary">{t('video.resources.loading')}</div>
             ) : !items.length ? (
               <div className="flex flex-1 flex-col items-center justify-center gap-2 py-14 text-center text-text-secondary">
                 <p className="text-headline-4">( ¯ㄴ¯ )ง</p>
-                <p className="text-body-m">{filtered ? '沒有符合的影像來源' : '尚未新增影像來源'}</p>
+                <p className="text-body-m">{filtered ? t('video.resources.noMatchingSources') : t('video.resources.emptySources')}</p>
               </div>
             ) : null}
           </div>
@@ -271,49 +274,54 @@ export function VideoResourcesPage() {
             setDialog(null);
             if (isNew) {
               setItems((list) => [saved, ...list.filter((x) => x.id !== saved.id)]);
-              setTotal((t) => t + 1);
+              setTotal((prev) => prev + 1);
               setHighlight(saved.id);
             } else replaceItem(saved);
             void refreshOptions();
-            notify(isNew ? `已新增「${saved.name}」${saved.recordingEnabled ? '，啟用後由伺服器持續錄影' : ''}` : `已儲存「${saved.name}」`, 'success');
+            notify(
+              isNew
+                ? (saved.recordingEnabled ? t('video.resources.addedSourceRecordingNotice', { name: saved.name }) : t('video.resources.addedSourceNotice', { name: saved.name }))
+                : t('video.resources.savedSourceNotice', { name: saved.name }),
+              'success',
+            );
           }}
         />
       ) : null}
       {deleting ? (
         <Dialog
-          title="刪除影像來源"
+          title={t('video.resources.deleteSourceTitle')}
           onClose={() => setDeleting(null)}
           footer={
             <>
-              <Button hierarchy="subordinate" variant="standard" onPress={() => setDeleting(null)}>取消</Button>
+              <Button hierarchy="subordinate" variant="standard" onPress={() => setDeleting(null)}>{t('video.resources.cancel')}</Button>
               <Button
                 hierarchy="danger"
                 onPress={() => {
                   const d = deleting;
                   setDeleting(null);
                   void videoApi.deleteSource(d.source.id, d.source.version).then(
-                    () => { notify(`已刪除「${d.source.name}」；已錄的影片仍可在歷史影像紀錄查詢`, 'success'); refresh(); void refreshOptions(); },
+                    () => { notify(t('video.resources.deletedSourceNotice', { name: d.source.name }), 'success'); refresh(); void refreshOptions(); },
                     (reason: Error) => notify(reason.message, 'error'),
                   );
                 }}
               >
-                刪除
+                {t('video.resources.delete')}
               </Button>
             </>
           }
         >
           <div className="space-y-2 text-body-s text-text-secondary">
-            <p>確定刪除「{deleting.source.name}」？</p>
+            <p>{t('video.resources.deleteSourceConfirm', { name: deleting.source.name })}</p>
             <ul className="list-disc space-y-1 pl-5 text-text-tertiary">
-              <li>{deleting.impact.tabs ? `${deleting.impact.tabs} 個監控分頁（${deleting.impact.tiles} 個視窗）引用這個來源：視窗保留位置，顯示「來源已刪除」，可重新選擇。` : '沒有監控分頁引用這個來源。'}</li>
-              <li>{deleting.impact.stopsRecording ? '會停止這個來源的錄影（完成目前片段）。' : '這個來源目前沒有錄影。'}</li>
-              <li>已錄的影片與稽核紀錄保留，仍可從「歷史影像紀錄」查詢；刪除影片需要另外的權限。</li>
+              <li>{deleting.impact.tabs ? t('video.resources.deleteImpactTabsUsed', { tabs: deleting.impact.tabs, tiles: deleting.impact.tiles }) : t('video.resources.deleteImpactNoTabs')}</li>
+              <li>{deleting.impact.stopsRecording ? t('video.resources.deleteImpactStopsRecording') : t('video.resources.deleteImpactNotRecording')}</li>
+              <li>{t('video.resources.deleteImpactHistoryKept')}</li>
             </ul>
           </div>
         </Dialog>
       ) : null}
       {storageOpen && storage ? (
-        <StorageDialog status={storage} timeZone="Asia/Taipei" onClose={() => setStorageOpen(false)} onChanged={(next) => { setStorage(next); notify('已儲存錄影設定', 'success'); }} />
+        <StorageDialog status={storage} timeZone="Asia/Taipei" onClose={() => setStorageOpen(false)} onChanged={(next) => { setStorage(next); notify(t('video.resources.savedRecordingSettingsNotice'), 'success'); }} />
       ) : null}
       {notice ? <Toast key={notice.id} text={notice.text} tone={notice.tone} /> : null}
     </div>

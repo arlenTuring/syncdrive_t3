@@ -92,6 +92,45 @@ describe('degraded operation', () => {
     expect((await harness.service.getOperationStatus()).mode).toBe('degraded');
   });
 
+  it('限速超過全域參數的車輛最高設計車速就擋（BUG-036）', async () => {
+    const harness = createHarness(Date.parse('2026-10-10T02:15:30Z'));
+    await expect(
+      harness.service.execute({
+        name: '測試降級', description: '', level: 3, speed_limit_kmh: 45,
+        schedule_mode: 'immediate', time_zone: 'Asia/Taipei', idempotency_key: 'too-fast',
+      }, 'tester'),
+    ).rejects.toThrow('限速最多 40 km/h');
+    expect(harness.executions.size).toBe(0);
+  });
+
+  it('下發車端限速，解除時恢復預設車速（BUG-063）', async () => {
+    const harness = createHarness(Date.parse('2026-10-10T02:15:30Z'), { vehicles: ['PMS01', 'PMS02'] });
+    const started = await harness.service.execute(
+      {
+        name: '故障降級',
+        level: 3,
+        speed_limit_kmh: 30,
+        schedule_mode: 'immediate',
+        time_zone: 'Asia/Taipei',
+        idempotency_key: 'bug-063',
+      },
+      'tester',
+    );
+    expect(started).toMatchObject({ execution_status: 'active', control_status: 'applied' });
+    expect(started.message).toContain('已對 2 台車下發速限 30 km/h');
+    expect(harness.commands!.sent).toEqual([
+      { vehicle_code: 'PMS01', action: 'SET_SPEED_LIMIT', params: { limit_mps: 8.33 } },
+      { vehicle_code: 'PMS02', action: 'SET_SPEED_LIMIT', params: { limit_mps: 8.33 } },
+    ]);
+    const restored = await harness.service.restore(started.execution_id, {
+      personnel_and_vehicles_cleared: true,
+      alarms_cleared: true,
+      version: started.version,
+    } as never, 'tester');
+    expect(restored).toMatchObject({ execution_status: 'ended', control_status: 'restored' });
+    expect(harness.commands!.sent.slice(2).map((c) => c.params.limit_mps)).toEqual([11.11, 11.11]);
+  });
+
   it('persists a future schedule and a restarted service activates it once when due', async () => {
     const harness = createHarness(Date.parse('2026-10-10T02:15:30Z'));
     const scheduled = await harness.service.execute(
@@ -213,7 +252,17 @@ describe('degraded operation content and replay lifecycle', () => {
   });
 });
 
-function createHarness(initialNow: number) {
+function createHarness(initialNow: number, options: { vehicles?: string[] } = {}) {
+  const sent: Array<{ vehicle_code: string; action: string; params: { limit_mps: number } }> = [];
+  const commands = options.vehicles
+    ? {
+        sent,
+        executeCommand: async (dto: { vehicle_code: string; action: string; params: { limit_mps: number } }) => {
+          sent.push(dto);
+          return { commandId: `CMD-${sent.length}` };
+        },
+      }
+    : undefined;
   let now = initialNow;
   const plans = new Map<string, DegradedOperationPlan>();
   const executions = new Map<string, DegradedOperationExecution>();
@@ -293,13 +342,17 @@ function createHarness(initialNow: number) {
     },
   };
   const dataSource = {
+    query: async () => (options.vehicles ?? []).map((vehicle_code) => ({ vehicle_code })),
     transaction: async <T>(
       callback: (transactionManager: typeof manager) => Promise<T>,
     ) => callback(manager),
   };
   const clock = { now: () => now };
   const foundation = {
-    get: async () => ({ globalParams: { defaultVehicleSpeedLimitKmh: 40 } }),
+    get: async () => ({ globalParams: { vehicleMaxSpeedKmh: 40, defaultVehicleSpeedLimitKmh: 40 } }),
+    assertWithinVehicleMaxSpeed: async (label: string, value: unknown) => {
+      if (value != null && Number(value) > 40) throw new BadRequestException(`${label}最多 40 km/h（全域參數的車輛最高設計車速）`);
+    },
   };
   const replayRecorder = {
     started: [] as string[],
@@ -322,9 +375,12 @@ function createHarness(initialNow: number) {
       clock as never,
       foundation as never,
       replayRecorder as never,
+      undefined,
+      commands as never,
     );
   return {
     service: recreateService(),
+    commands,
     recreateService,
     replayRecorder,
     executions,

@@ -110,7 +110,7 @@ export function VehicleList({
           <table className="t3-table w-full text-left text-body-s">
             <thead>
               <tr className="border-b border-border-quaternary bg-surface-sub-background text-caption-2 uppercase text-text-quaternary">
-                <th className="px-4 py-3">預覽</th>
+                <th className="px-4 py-3">{t('mapFenceExt.vehicleEditorExt.colPreview')}</th>
                 <th className="px-4 py-3">{t('vehicleEditor.list.colName')}</th>
                 <th className="hidden px-4 py-3 sm:table-cell">{t('vehicleEditor.list.colCanvas')}</th>
                 <th className="hidden px-4 py-3 md:table-cell">{t('vehicleEditor.list.colElements')}</th>

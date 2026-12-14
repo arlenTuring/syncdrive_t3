@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import type { SlotGridWidget as SlotGridType, SlotStatusColorRule } from '../types';
 import { useWidgetData } from './useWidgetData';
 import { WidgetEditPreviewOutline } from '../components/EditPreviewChrome';
@@ -9,6 +10,7 @@ import {
   widgetHasDataBinding,
 } from '../utils/widgetEditPreview';
 import { FONT_FAMILY_PRIMARY } from '../../../styles/tokens';
+import { translateDashboardText } from '../utils/translateDashboardDisplay';
 
 interface Props {
   widget: SlotGridType;
@@ -48,7 +50,9 @@ export const MAINTENANCE_SLOT_STATUS_RULES: SlotStatusColorRule[] = [
 ];
 
 export function SlotGridWidget({ widget }: Props) {
+  const { t, i18n } = useTranslation();
   const isEditMode = useIsEditMode();
+  const tr = (s: string) => (!isEditMode ? translateDashboardText(s, i18n.language) : s);
   const hasBinding = widgetHasDataBinding(widget);
   const sqlData = useWidgetData({
     dataSourceId: widget.dataSourceId,
@@ -103,7 +107,7 @@ export function SlotGridWidget({ widget }: Props) {
           }}
         >
           <div style={{ width: 8, height: 8, borderRadius: '50%', background: '#00B8DB' }} />
-          {widget.title}
+          {tr(widget.title)}
         </div>
       )}
 
@@ -119,13 +123,17 @@ export function SlotGridWidget({ widget }: Props) {
         }}
       >
         {items.map((item, idx) => {
-          const label = String(item[widget.nameField] ?? (isCompactRow ? '0' : `格位 ${idx + 1}`));
+          const fallbackSlot = isCompactRow
+            ? '0'
+            : t('dashboardExt.widgetChrome.slotFallback', { n: idx + 1, defaultValue: `格位 ${idx + 1}` });
+          const rawLabel = String(item[widget.nameField] ?? fallbackSlot);
+          const label = tr(rawLabel);
           const status = String(item[widget.statusField] ?? 'AVAILABLE');
           const { bg, text } = resolveSlotColors(status, widget);
 
           return (
             <div
-              key={`${status}-${idx}-${label}`}
+              key={`${status}-${idx}-${rawLabel}`}
               style={{
                 flex: isCompactRow ? '1 1 0' : undefined,
                 minWidth: isCompactRow ? 12 : widget.slotWidth,
@@ -138,9 +146,7 @@ export function SlotGridWidget({ widget }: Props) {
                 justifyContent: 'center',
                 fontSize: slotFs,
                 fontWeight: isCompactRow ? 500 : 700,
-                fontFamily: isCompactRow
-                  ? FONT_FAMILY_PRIMARY
-                  : FONT_FAMILY_PRIMARY,
+                fontFamily: FONT_FAMILY_PRIMARY,
                 background: bg,
                 color: text,
                 border: status === 'AVAILABLE' && !widget.statusColorRules?.length
@@ -157,7 +163,9 @@ export function SlotGridWidget({ widget }: Props) {
 
         {items.length === 0 && !sqlData.loading && !isEditPreview && (
           <div style={{ fontSize: emptyFs, color: 'rgba(255,255,255,0.2)', fontStyle: 'italic', alignSelf: 'center' }}>
-            {sqlData.error ? '資料載入失敗' : '等待格位資料…'}
+            {sqlData.error
+              ? t('dashboardExt.widgetChrome.loadFailed', { defaultValue: '資料載入失敗' })
+              : t('dashboardExt.widgetChrome.waitingSlotData', { defaultValue: '等待格位資料…' })}
           </div>
         )}
       </div>

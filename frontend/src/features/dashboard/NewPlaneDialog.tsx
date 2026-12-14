@@ -87,6 +87,16 @@ export function NewPlaneDialog({ onConfirm, onCancel }: Props) {
           <p className="text-text-quaternary text-body-xs mt-1.5">{t('dashboard.newPlane.aspectRatio')}<span className="text-text-theme font-mono">{ratio}</span></p>
         </div>
 
+        {/* 建立按不下去時直接說缺什麼（BUG-055） */}
+        {!name.trim() || width < 320 || height < 240 ? (
+          <p className="mt-4 text-body-xs text-status-warning">
+            {!name.trim()
+              ? t('dashboardExt.newPlane.missingName', { defaultValue: '請填寫平面名稱' })
+              : width < 320
+                ? t('dashboardExt.newPlane.minWidth', { defaultValue: '寬度至少 320' })
+                : t('dashboardExt.newPlane.minHeight', { defaultValue: '高度至少 240' })}
+          </p>
+        ) : null}
         {/* Actions */}
         <div className="flex gap-2 mt-6">
           <Button hierarchy="subordinate" variant="outlined" className="flex-1" onPress={onCancel} type="submit">{t('common.cancel')}</Button>

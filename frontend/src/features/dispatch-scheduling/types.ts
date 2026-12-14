@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next';
 import type { StatusTagStyle } from '../../components/StatusTag';
 
 export type DispatchPriorityKey = 'emergency' | 'maintenance' | 'general';
@@ -43,37 +44,34 @@ export type DispatchListItem = {
   stations?: DispatchStationStop[];
 };
 
-export const PRIORITY_LABEL: Record<DispatchPriorityKey, string> = {
-  emergency: '緊急派遣',
-  maintenance: '維修派遣',
-  general: '一般調度',
-};
-
-export const STATUS_LABEL: Record<DispatchStatusKey, string> = {
-  running: '執行中',
-  pending: '待執行',
-  pending_approval: '待核准',
-  completed: '已完成',
-  rejected: '已駁回',
-  withdrawn: '已撤銷',
-};
-
-export const PRIORITY_OPTIONS: Array<{ value: DispatchPriorityKey | 'all'; label: string }> = [
-  { value: 'all', label: '選擇優先等級' },
-  { value: 'emergency', label: PRIORITY_LABEL.emergency },
-  { value: 'maintenance', label: PRIORITY_LABEL.maintenance },
-  { value: 'general', label: PRIORITY_LABEL.general },
+export const DISPATCH_PRIORITIES: readonly DispatchPriorityKey[] = [
+  'emergency',
+  'maintenance',
+  'general',
 ];
 
-export const STATUS_OPTIONS: Array<{ value: DispatchStatusKey | 'all'; label: string }> = [
-  { value: 'all', label: '選擇派遣狀態' },
-  { value: 'running', label: STATUS_LABEL.running },
-  { value: 'pending', label: STATUS_LABEL.pending },
-  { value: 'pending_approval', label: STATUS_LABEL.pending_approval },
-  { value: 'completed', label: STATUS_LABEL.completed },
-  { value: 'rejected', label: STATUS_LABEL.rejected },
-  { value: 'withdrawn', label: STATUS_LABEL.withdrawn },
+export const DISPATCH_STATUSES: readonly DispatchStatusKey[] = [
+  'running',
+  'pending',
+  'pending_approval',
+  'completed',
+  'rejected',
+  'withdrawn',
 ];
+
+export function getPriorityOptions(t: TFunction): Array<{ value: DispatchPriorityKey | 'all'; label: string }> {
+  return [
+    { value: 'all', label: t('dispatchScheduling.selectPriority') },
+    ...DISPATCH_PRIORITIES.map((key) => ({ value: key, label: t(`dispatchScheduling.priority.${key}`) })),
+  ];
+}
+
+export function getStatusOptions(t: TFunction): Array<{ value: DispatchStatusKey | 'all'; label: string }> {
+  return [
+    { value: 'all', label: t('dispatchScheduling.selectStatus') },
+    ...DISPATCH_STATUSES.map((key) => ({ value: key, label: t(`dispatchScheduling.status.${key}`) })),
+  ];
+}
 
 export const DISPATCH_STATUS_TAG_STYLE: Record<DispatchStatusKey, StatusTagStyle> = {
   running: {
@@ -81,8 +79,8 @@ export const DISPATCH_STATUS_TAG_STYLE: Record<DispatchStatusKey, StatusTagStyle
     dot: 'bg-link-theme-filled',
   },
   pending: {
-    container: 'bg-[rgba(153,161,175,0.2)]',
-    dot: 'bg-[#99A1AF]',
+    container: 'bg-status-inactive-light',
+    dot: 'bg-status-inactive',
   },
   pending_approval: {
     container: 'bg-status-warning-light',
@@ -97,8 +95,8 @@ export const DISPATCH_STATUS_TAG_STYLE: Record<DispatchStatusKey, StatusTagStyle
     dot: 'bg-status-error',
   },
   withdrawn: {
-    container: 'bg-[rgba(153,161,175,0.2)]',
-    dot: 'bg-[#99A1AF]',
+    container: 'bg-status-inactive-light',
+    dot: 'bg-status-inactive',
   },
 };
 

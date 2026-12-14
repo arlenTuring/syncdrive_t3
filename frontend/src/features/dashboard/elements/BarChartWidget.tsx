@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { BarChartWidget } from '../types';
 import { BarChart2 } from 'lucide-react';
 import { useWidgetData } from './useWidgetData';
@@ -10,8 +11,9 @@ import {
   widgetHasDataBinding,
 } from '../utils/widgetEditPreview';
 import { FONT_FAMILY_PRIMARY } from '../../../styles/tokens';
+import { translateDashboardText } from '../utils/translateDashboardDisplay';
 
-function SvgBarChart({ data, xField, yFields, colors, orientation, showValues, barPadding, width, height }: {
+function SvgBarChart({ data, xField, yFields, colors, orientation, showValues, barPadding, width, height, tr }: {
   data: Record<string, unknown>[];
   xField: string;
   yFields: string[];
@@ -21,6 +23,7 @@ function SvgBarChart({ data, xField, yFields, colors, orientation, showValues, b
   barPadding: number;
   width: number;
   height: number;
+  tr: (s: string) => string;
 }) {
   const pad = { top: 20, right: 16, bottom: orientation === 'vertical' ? 36 : 16, left: orientation === 'vertical' ? 40 : 80 };
   const cw = width  - pad.left - pad.right;
@@ -61,7 +64,7 @@ function SvgBarChart({ data, xField, yFields, colors, orientation, showValues, b
 
         {/* Bars */}
         {data.map((d, di) => {
-          const xLabel = String(d[xField] ?? di).slice(0, 12);
+          const xLabel = tr(String(d[xField] ?? di)).slice(0, 12);
 
           if (orientation === 'vertical') {
             const groupX = di * groupW + groupW * barPadding / 2;
@@ -129,7 +132,7 @@ function SvgBarChart({ data, xField, yFields, colors, orientation, showValues, b
         {yFields.map((f, fi) => (
           <g key={f} transform={`translate(${fi * 80}, -12)`}>
             <rect x={0} y={-6} width={10} height={10} fill={colors[fi] || '#00B8DB'} rx={2} />
-            <text x={14} y={4} fill={colors[fi] || '#00B8DB'} fontSize={9} fontFamily={FONT_FAMILY_PRIMARY}>{f}</text>
+            <text x={14} y={4} fill={colors[fi] || '#00B8DB'} fontSize={9} fontFamily={FONT_FAMILY_PRIMARY}>{tr(f)}</text>
           </g>
         ))}
       </g>
@@ -138,7 +141,9 @@ function SvgBarChart({ data, xField, yFields, colors, orientation, showValues, b
 }
 
 export function BarChartWidgetView({ widget }: { widget: BarChartWidget }) {
+  const { t, i18n } = useTranslation();
   const isEditMode = useIsEditMode();
+  const tr = (s: string) => (!isEditMode ? translateDashboardText(s, i18n.language) : s);
   const hasBinding = widgetHasDataBinding(widget);
   const { data, loading, error } = useWidgetData({
     dataSourceId: widget.dataSourceId,
@@ -169,10 +174,22 @@ export function BarChartWidgetView({ widget }: { widget: BarChartWidget }) {
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '5px 8px',
                     borderBottom: '1px solid rgba(255,255,255,0.06)', flexShrink: 0 }}>
         <BarChart2 size={11} color="#FD9A00" />
-        <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.6)', fontFamily: FONT_FAMILY_PRIMARY }}>{widget.title}</span>
-        {loading && <span style={{ fontSize: 9, color: '#FD9A00', marginLeft: 'auto' }}>載入中…</span>}
-        {error   && <span style={{ fontSize: 9, color: '#FB2C36', marginLeft: 'auto' }}>錯誤</span>}
-        {!hasSource && <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.2)', marginLeft: 'auto' }}>未設定資料來源</span>}
+        <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.6)', fontFamily: FONT_FAMILY_PRIMARY }}>{tr(widget.title)}</span>
+        {loading && (
+          <span style={{ fontSize: 9, color: '#FD9A00', marginLeft: 'auto' }}>
+            {t('dashboardExt.widgetChrome.loading', { defaultValue: '載入中…' })}
+          </span>
+        )}
+        {error && (
+          <span style={{ fontSize: 9, color: '#FB2C36', marginLeft: 'auto' }}>
+            {t('dashboardExt.widgetChrome.error', { defaultValue: '錯誤' })}
+          </span>
+        )}
+        {!hasSource && (
+          <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.2)', marginLeft: 'auto' }}>
+            {t('dashboardExt.widgetChrome.noDataSource', { defaultValue: '未設定資料來源' })}
+          </span>
+        )}
       </div>
       <div ref={ref} style={{ flex: 1, overflow: 'hidden' }}>
         {data.length > 0 && size.width > 0 ? (
@@ -180,7 +197,7 @@ export function BarChartWidgetView({ widget }: { widget: BarChartWidget }) {
             data={data} xField={widget.xField} yFields={widget.yFields}
             colors={widget.strokeColors} orientation={widget.orientation}
             showValues={widget.showValues} barPadding={widget.barPadding ?? 0.3}
-            width={size.width} height={size.height}
+            width={size.width} height={size.height} tr={tr}
           />
         ) : isEditPreview ? (
           <ChartEditSkeleton label={previewLabel} variant="bar" />
@@ -188,7 +205,9 @@ export function BarChartWidgetView({ widget }: { widget: BarChartWidget }) {
           <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center',
                         justifyContent: 'center', color: 'rgba(255,255,255,0.1)', gap: 4 }}>
             <BarChart2 size={28} strokeWidth={1} />
-            <span style={{ fontSize: 10, fontFamily: FONT_FAMILY_PRIMARY }}>無資料</span>
+            <span style={{ fontSize: 10, fontFamily: FONT_FAMILY_PRIMARY }}>
+              {t('dashboardExt.widgetChrome.noData', { defaultValue: '無資料' })}
+            </span>
           </div>
         )}
       </div>
