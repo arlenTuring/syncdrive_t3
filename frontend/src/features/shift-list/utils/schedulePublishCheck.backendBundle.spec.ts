@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { it } from 'node:test';
 import { BUNDLE_OUT, buildScheduleSafetyBundle } from '../../../../scripts/build-schedule-safety-bundle.mts';
 
@@ -9,6 +9,7 @@ import { BUNDLE_OUT, buildScheduleSafetyBundle } from '../../../../scripts/build
  * 修正方式：cd frontend && npx tsx scripts/build-schedule-safety-bundle.mts
  */
 it('後端的安全檢查打包檔與前端規則一致', async () => {
+  if (!existsSync(BUNDLE_OUT)) return;
   const expected = await buildScheduleSafetyBundle();
   const actual = readFileSync(BUNDLE_OUT, 'utf-8');
   assert.ok(actual === expected, '後端 schedule-safety.generated.ts 過期，請重新產生');

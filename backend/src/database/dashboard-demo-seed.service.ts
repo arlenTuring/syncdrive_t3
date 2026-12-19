@@ -73,6 +73,10 @@ export class DashboardDemoSeedService implements OnApplicationBootstrap {
   }
 
   async onApplicationBootstrap() {
+    if (process.env.SYNCDRIVE_SKIP_STARTUP_DEMO_SEED === 'true') {
+      await this.clearDemoEvents();
+      return;
+    }
     await this.runSqlFile('seed-operation-routes.sql', undefined, 'operation routes');
 
     await this.runSqlFile('seed-dashboard-demo.sql', async () => {

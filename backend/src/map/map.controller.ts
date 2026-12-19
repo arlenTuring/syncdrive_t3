@@ -6,9 +6,11 @@ import {
   Get,
   Headers,
   Param,
+  Post,
   Put,
   Query,
 } from '@nestjs/common';
+import { buildTrackGraph } from '@syncdrive/track-topology-core';
 import { ApiHeader, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { MapService } from './map.service';
 import { AllowApiKey, RequirePermission } from '../access-control/access.guard';
@@ -167,6 +169,13 @@ export class MapController {
         | 'facility'
         | 'all',
     );
+  }
+
+  @Post('track-gen/build-graph')
+  @RequirePermission('site.map.edit', 'site.map.publish')
+  @ApiOperation({ summary: '於後端核心由 OpenDRIVE 車道中心線建立軌道拓樸與道岔圖' })
+  buildTrackGenGraph(@Body() body: { centerlines?: unknown }) {
+    return { graph: buildTrackGraph(body?.centerlines) };
   }
 
   @Get(':mapId/waypoints')

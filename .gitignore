@@ -24,6 +24,15 @@ sh-thd-*
 # ── 建置產物 ────────────────────────────
 frontend/dist/
 backend/dist/
+dist-releases/
+USB-安裝包/
+tools/.offline-cache/
+installer/dist/
+installer/dist-bin/
+# 核心演算法原始碼不進公開倉庫（只提交打包好的 backend/vendor、frontend/vendor）
+packages-private/
+# Office 開檔時的暫存鎖定檔
+~$*
 coverage/
 backend/coverage/
 

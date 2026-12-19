@@ -8,7 +8,14 @@ import {
   Patch,
   Post,
   Query,
+  Req,
+  Res,
 } from '@nestjs/common';
+import type { Request, Response } from 'express';
+import {
+  ScheduleEngineRunnerService,
+  type ScheduleEngineProgress,
+} from './schedule-engine.runner';
 import {
   ApiNotFoundResponse,
   ApiOkResponse,
@@ -30,10 +37,15 @@ import { DispatchEngineService } from '../dispatch/dispatch-engine.service';
 import { OperatingClockService } from '../operating-day/operating-clock.service';
 import { AllowApiKey, RequirePermission } from '../access-control/access.guard';
 
+export const ENGINE_PROGRESS_HEARTBEAT_MS = 20_000;
+
 @ApiTags('Operation Shifts')
 @Controller('syncdrive-api/operation-shift')
 @RequirePermission('schedule.shift-list.view')
 export class OperationShiftController {
+  /** 定時重送最後一次進度的間隔（毫秒）；供單元測試覆寫以縮短等待時間 */
+  engineHeartbeatMs = ENGINE_PROGRESS_HEARTBEAT_MS;
+
   constructor(
     private readonly operationShiftService: OperationShiftService,
     private readonly moduleRef: ModuleRef,
@@ -242,6 +254,73 @@ export class OperationShiftController {
       body: body?.body ?? {},
       expectedRevision: body?.expected_revision,
     });
+  }
+
+  @Post('engine/generate')
+  @RequirePermission('schedule.shift-list.create', 'schedule.shift-list.edit')
+  @ApiOperation({ summary: '於後端背景執行緒執行排班引擎並以 NDJSON 串流回傳進度與結果' })
+  async runScheduleEngine(
+    @Body() body: { input?: unknown },
+    @Req() req: Request,
+    @Res() res: Response,
+  ) {
+    res.setHeader('Content-Type', 'application/x-ndjson; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.setHeader('X-Accel-Buffering', 'no');
+    res.flushHeaders?.();
+
+    const abort = new AbortController();
+    let lastProgress: ScheduleEngineProgress = {
+      stage: 'normalize',
+      message: '整理輸入、派車',
+      fraction: 0,
+    };
+    let heartbeatTimer: NodeJS.Timeout | null = null;
+    const stopHeartbeat = () => {
+      if (heartbeatTimer !== null) {
+        clearInterval(heartbeatTimer);
+        heartbeatTimer = null;
+      }
+    };
+    const onClose = () => {
+      stopHeartbeat();
+      if (!res.writableEnded) abort.abort();
+    };
+    req.on('close', onClose);
+
+    const writeLine = (payload: Record<string, unknown>) => {
+      if (!res.writableEnded && !abort.signal.aborted) {
+        res.write(`${JSON.stringify(payload)}\n`);
+      }
+    };
+
+    writeLine({ type: 'progress', progress: lastProgress });
+    heartbeatTimer = setInterval(() => {
+      writeLine({ type: 'progress', progress: lastProgress });
+    }, this.engineHeartbeatMs);
+
+    try {
+      const runner = this.moduleRef.get(ScheduleEngineRunnerService, { strict: false });
+      const result = await runner.generate(body?.input, {
+        signal: abort.signal,
+        onProgress: (progress) => {
+          lastProgress = progress;
+          writeLine({ type: 'progress', progress });
+        },
+      });
+      writeLine({ type: 'result', result });
+    } catch (error) {
+      if (!abort.signal.aborted) {
+        writeLine({
+          type: 'error',
+          message: error instanceof Error ? error.message : String(error),
+        });
+      }
+    } finally {
+      stopHeartbeat();
+      req.off('close', onClose);
+      if (!res.writableEnded) res.end();
+    }
   }
 
   @AuditAction('SHIFT_DELETE')

@@ -1,0 +1,22 @@
+import { type ReactNode } from 'react';
+import '../../ensureAuthLogsI18n';
+import type { FieldStyle } from '../variants';
+export declare function InputNumber({ value, onChange, min, max, step, unit, disabled, fieldStyle, label, ariaLabel, required, grouped, placeholder, fluid, className, id, name, }: {
+    value: number | null;
+    onChange: (value: number | null) => void;
+    min?: number;
+    max?: number;
+    step?: number;
+    unit?: ReactNode;
+    disabled?: boolean;
+    fieldStyle?: FieldStyle;
+    label?: ReactNode;
+    ariaLabel?: string;
+    required?: boolean;
+    grouped?: boolean;
+    placeholder?: string;
+    fluid?: boolean;
+    className?: string;
+    id?: string;
+    name?: string;
+}): import("react/jsx-runtime").JSX.Element;

@@ -1,0 +1,1 @@
+var e="syncdrive-vehicle-traj-entry:";function n(t){try{let r=localStorage.getItem(`${e}${t}`);return r&&r.length>0?r:null}catch{return null}}function o(t,r){try{localStorage.setItem(`${e}${t}`,r)}catch{}}function c(t){try{localStorage.removeItem(`${e}${t}`)}catch{}}export{c as clearStoredTrajectoryEntryId,n as getStoredTrajectoryEntryId,o as setStoredTrajectoryEntryId};

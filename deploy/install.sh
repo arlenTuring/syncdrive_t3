@@ -101,10 +101,9 @@ BOOT_ARGS=()
   || die "安裝失敗。上面的訊息是原因；修正後可重跑本指令，做過的步驟會自動跳過。"
 
 # ── 2. 種子資料 ─────────────────────────────────────────────
-if [ "$NO_SEED" = false ] && [ -f "$ROOT/deploy/seed/seed.dump" ]; then
-  step "匯入起始資料（班表、時間模板、地圖）"
-  # 後端要先起來才連得到資料庫
-  sleep 20
+if [ "$NO_SEED" = false ] && { [ -f "$ROOT/deploy/seed/data.sql" ] || [ -f "$ROOT/deploy/seed/seed.dump" ]; }; then
+  step "匯入起始資料（班表、時間模板、地圖、內建提示音）"
+  sleep 10
   ./deploy/seed-restore.sh || warn "種子匯入未完成，可稍後單獨執行 ./deploy/seed-restore.sh"
   docker restart syncdrive_backend >/dev/null 2>&1 || true
 else
@@ -139,11 +138,11 @@ $(bold "安裝完成")
              帳號 $(read_env EXTERNAL_AUTH_USER) / 密碼 $(read_env EXTERNAL_AUTH_PASSWORD)
              API 金鑰 $(read_env VTMS_API_KEY)
 
-  MQTT       ${IP}:1883　帳密見 deploy/mqtt-credentials.txt
+  MQTT       ${IP}:8883（雙向 TLS 客戶端憑證，由 POST /syncdrive-api/auth/token 即時簽發）
 
 $(bold "接下來")
 
-  1. 防火牆：對外只需開 80（限我方網段）、3100（廠商）、1883（車端）。
+  1. 防火牆：對外只需開 80（限我方網段）、3100（廠商）、8883（車端 TLS）、8189/udp（WebRTC 影像）。
      資料庫 5432 與 Redis 6379 只綁 127.0.0.1，不要對外開。
   2. 上面這些密碼是<strong>這台機器專屬</strong>的，每次全新安裝都會重新產生。
   3. 完整說明見 deploy/README.md 與內部文件站的《系統帳號與金鑰》。

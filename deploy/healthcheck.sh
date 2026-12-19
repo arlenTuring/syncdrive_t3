@@ -99,13 +99,32 @@ check "內部 API 未登入必須被拒" "$INTERNAL/syncdrive-api/operation-shif
 check "內部 Swagger"        "$INTERNAL/api/docs"                                200
 check "文件站"              "$INTERNAL/docs/"                                   200
 
+if docker ps >/dev/null 2>&1; then DOCKER="docker"; else DOCKER="sudo docker"; fi
+HAS_TIMETABLE_SHIFT="$($DOCKER exec -i syncdrive_postgres sh -c 'psql -X -q -At -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <<'SQL' 2>/dev/null || echo t
+SELECT EXISTS (
+  SELECT 1 FROM operation_shifts
+  WHERE jsonb_typeof(body->'scheduleOutput'->'plan'->'timelines') = 'array'
+    AND jsonb_array_length(body->'scheduleOutput'->'plan'->'timelines') > 0
+);
+SQL
+)"
+HAS_PUBLISHED_MAP="$($DOCKER exec -i syncdrive_postgres sh -c 'psql -X -q -At -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <<'SQL' 2>/dev/null || echo t
+SELECT EXISTS (SELECT 1 FROM maps);
+SQL
+)"
+
 echo "對外（${EXTERNAL}）"
 check "對外入口頁"          "$EXTERNAL/"                                        200
 check "對外文件站"          "$EXTERNAL/docs/"                                   200
 check "對外 Swagger"        "$EXTERNAL/api/docs/public"                         200
 if [ -n "$API_KEY" ]; then
-  check "班表班次"            "$EXTERNAL/syncdrive-api/operation-shift/timetable/trips"       200 "$API_KEY"
-  check "班表站點 ETA"        "$EXTERNAL/syncdrive-api/operation-shift/timetable/station-etas" 200 "$API_KEY"
+  if [ "$HAS_TIMETABLE_SHIFT" = "f" ]; then
+    check "班表班次（空庫尚無班表回 404）"      "$EXTERNAL/syncdrive-api/operation-shift/timetable/trips"       404 "$API_KEY"
+    check "班表站點 ETA（空庫尚無班表回 404）"  "$EXTERNAL/syncdrive-api/operation-shift/timetable/station-etas" 404 "$API_KEY"
+  else
+    check "班表班次"            "$EXTERNAL/syncdrive-api/operation-shift/timetable/trips"       200 "$API_KEY"
+    check "班表站點 ETA"        "$EXTERNAL/syncdrive-api/operation-shift/timetable/station-etas" 200 "$API_KEY"
+  fi
   check "即時 ETA：依站"      "$EXTERNAL/syncdrive-api/vehicles/eta/by-station"    200 "$API_KEY"
   check "即時 ETA：依車"      "$EXTERNAL/syncdrive-api/vehicles/eta/by-vehicle"    200 "$API_KEY"
   # 訂單查詢：用不存在的 id，正確回應是 404。但「路由沒對外開放」也是 404，
@@ -209,6 +228,10 @@ SQL
 }
 check_runtime "Migration 與必要欄位已就緒" schema_ready
 active_map_ready() {
+  if [ "$HAS_PUBLISHED_MAP" = "f" ]; then
+    $DOCKER exec syncdrive_backend node -e 'require("/app/scripts/map-published-store.js");'
+    return
+  fi
   $DOCKER exec syncdrive_backend node -e '
     const s=require("/app/scripts/map-published-store.js"); const id=s.getActiveMapId();
     const hit=s.readPublishedEntry(id); if(!hit?.mapDocument) process.exit(1);
@@ -302,8 +325,12 @@ cert_days() {
     printf '  \033[1;33m—\033[0m %-46s 讀不到\n' "$label"
     return
   fi
-  local left
-  left=$(( ( $(date -d "$end" +%s 2>/dev/null || echo 0) - $(date +%s) ) / 86400 ))
+  local left end_ts
+  end_ts="$(date -d "$end" +%s 2>/dev/null || true)"
+  if [ -z "$end_ts" ] || [ "$end_ts" = "0" ]; then
+    end_ts="$($DOCKER exec syncdrive_backend node -e 'const t=Date.parse(process.argv[1]);process.stdout.write(Number.isFinite(t)?String(Math.floor(t/1000)):"0")' "$end" 2>/dev/null || echo 0)"
+  fi
+  left=$(( ( ${end_ts:-0} - $(date +%s) ) / 86400 ))
   if [ "$left" -ge "$CERT_MIN_DAYS" ]; then
     printf '  \033[1;32m✓\033[0m %-46s 剩 %s 天\n' "$label" "$left"
     pass=$((pass + 1))

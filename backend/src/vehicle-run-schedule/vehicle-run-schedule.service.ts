@@ -27,7 +27,7 @@ import {
   type RotationLegInput,
   type RunCard,
   type RunScheduleSettings,
-} from './run-schedule.model';
+} from '@syncdrive/dispatch-rotation-core';
 
 const SETTINGS_KEY = 'vehicle_run_schedule.settings';
 const TICK_MS = 60_000;

@@ -1,0 +1,11 @@
+export declare const CLOCK_ALIGN_SECONDS = 10;
+export declare const STATION_ARRIVAL_MAX_AVG_STRETCH = 1.3;
+export declare const DAY_END_SECOND: number;
+export declare function snapUpToClockAlignSeconds(seconds: number, gridSeconds?: number): number;
+export declare function snapDownToClockAlignSeconds(seconds: number, gridSeconds?: number): number;
+export declare function isClockAlignedSeconds(seconds: number, gridSeconds?: number): boolean;
+export declare function minuteToSecond(minute: number): number;
+export declare function secondToMinute(second: number): number;
+export declare function formatSecondToHms(totalSeconds: number): string;
+export declare function parseClockToSecond(raw: string | undefined | null): number | null;
+export declare function formatMinuteToHmCompact(startMinute: number): string;

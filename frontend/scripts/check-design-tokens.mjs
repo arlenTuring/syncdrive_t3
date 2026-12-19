@@ -25,6 +25,7 @@ import { join, relative } from 'node:path';
 
 const ROOT = new URL('..', import.meta.url).pathname;
 const SRC = join(ROOT, 'src');
+const INSTALLER_UI = join(ROOT, '..', 'installer', 'ui');
 const BASELINE = join(ROOT, 'design-tokens.baseline.json');
 
 /** 不檢查：token 定義本身、測試 */
@@ -41,6 +42,7 @@ const PALETTE = new RegExp(`\\b(?:bg|text|border|ring|fill|stroke|from|via|to|ou
 function walk(dir) {
   const out = [];
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (entry.name === 'node_modules' || entry.name === 'dist') continue;
     const full = join(dir, entry.name);
     if (entry.isDirectory()) out.push(...walk(full));
     else if (/\.(tsx?|css)$/.test(entry.name)) out.push(full);
@@ -50,25 +52,32 @@ function walk(dir) {
 
 function scan() {
   const result = {};
-  for (const file of walk(SRC)) {
-    const rel = relative(SRC, file);
-    if (SKIP.some((pattern) => pattern.test(rel))) continue;
-    // CSS：token 檔與全域樣式不查色碼（token 定義就在這裡）
-    if (rel.endsWith('.css')) continue;
-    const text = readFileSync(file, 'utf8');
-    const counts = {};
-    for (const [kind, pattern] of Object.entries(HARD)) {
-      const n = (text.match(pattern) ?? []).length;
-      if (n) counts[kind] = n;
+  const roots = [{ base: SRC, prefix: '' }];
+  if (existsSync(INSTALLER_UI)) {
+    roots.push({ base: INSTALLER_UI, prefix: 'installer/ui/' });
+  }
+  for (const { base, prefix } of roots) {
+    for (const file of walk(base)) {
+      const localRel = relative(base, file);
+      const rel = `${prefix}${localRel}`;
+      if (SKIP.some((pattern) => pattern.test(localRel))) continue;
+      // CSS：token 檔與全域樣式不查色碼（token 定義就在這裡）
+      if (rel.endsWith('.css')) continue;
+      const text = readFileSync(file, 'utf8');
+      const counts = {};
+      for (const [kind, pattern] of Object.entries(HARD)) {
+        const n = (text.match(pattern) ?? []).length;
+        if (n) counts[kind] = n;
+      }
+      const palette = (text.match(PALETTE) ?? []).length;
+      if (palette) counts.palette = palette;
+      // components/ui 本身就是用原生 <button> 實作的
+      const rawButtons = localRel.startsWith('components/ui/') ? 0 : (text.match(/<button\b/g) ?? []).length;
+      if (rawButtons) counts.button = rawButtons;
+      const rawSelection = localRel.startsWith('components/ui/') ? 0 : (text.match(/type="(?:checkbox|radio)"|role="switch"/g) ?? []).length;
+      if (rawSelection) counts.selection = rawSelection;
+      if (Object.keys(counts).length) result[rel] = counts;
     }
-    const palette = (text.match(PALETTE) ?? []).length;
-    if (palette) counts.palette = palette;
-    // components/ui 本身就是用原生 <button> 實作的
-    const rawButtons = rel.startsWith('components/ui/') ? 0 : (text.match(/<button\b/g) ?? []).length;
-    if (rawButtons) counts.button = rawButtons;
-    const rawSelection = rel.startsWith('components/ui/') ? 0 : (text.match(/type="(?:checkbox|radio)"|role="switch"/g) ?? []).length;
-    if (rawSelection) counts.selection = rawSelection;
-    if (Object.keys(counts).length) result[rel] = counts;
   }
   return result;
 }

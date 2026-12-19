@@ -1,0 +1,35 @@
+import { type ReactNode } from 'react';
+import '../../ensureAuthLogsI18n';
+import { type DialogSize } from '../variants';
+export type DialogTone = 'info' | 'success' | 'error' | 'warning';
+export type DialogProps = {
+    title: ReactNode;
+    icon?: ReactNode;
+    description?: ReactNode;
+    onClose: () => void;
+    footer?: ReactNode;
+    size?: DialogSize;
+    busy?: boolean;
+    closeOnBackdrop?: boolean;
+    hideClose?: boolean;
+    headerless?: boolean;
+    layer?: 'dialog' | 'system';
+    initialFocusRef?: React.RefObject<HTMLElement | null>;
+    role?: 'dialog' | 'alertdialog';
+    children?: ReactNode;
+    bodyClassName?: string;
+    padded?: boolean;
+    widthClassName?: string;
+    heightClassName?: string;
+    onSubmit?: (event: React.FormEvent<HTMLFormElement>) => void;
+    tone?: DialogTone;
+};
+export declare function DialogEventActions({ tone, cancelLabel, confirmLabel, onCancel, onConfirm, confirmRef, }: {
+    tone: DialogTone;
+    cancelLabel?: ReactNode;
+    confirmLabel: ReactNode;
+    onCancel?: () => void;
+    onConfirm: () => void;
+    confirmRef?: React.Ref<HTMLButtonElement>;
+}): import("react/jsx-runtime").JSX.Element;
+export declare function Dialog({ title, icon, description, onClose, footer, size, busy, closeOnBackdrop, hideClose, headerless, layer, initialFocusRef, role, children, bodyClassName, padded, widthClassName, heightClassName, onSubmit, tone, }: DialogProps): import("react").ReactPortal;

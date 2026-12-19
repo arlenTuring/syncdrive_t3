@@ -19,7 +19,8 @@ import { build, type Plugin } from 'esbuild';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const frontendRoot = resolve(here, '..');
-export const BUNDLE_OUT = resolve(frontendRoot, '../backend/src/operation-shift/safety/schedule-safety.generated.ts');
+const privateFrontendRoot = resolve(frontendRoot, '../packages-private/frontend-core');
+export const BUNDLE_OUT = resolve(frontendRoot, '../packages-private/schedule-safety-core/src/schedule-safety.generated.ts');
 
 const HEADER = [
   '// @ts-nocheck',
@@ -36,13 +37,40 @@ const HEADER = [
 const stubI18n: Plugin = {
   name: 'stub-i18n',
   setup(pluginBuild) {
-    pluginBuild.onResolve({ filter: /(^|\/)i18n$/ }, (args) => {
-      if (!args.importer.includes('/src/')) return undefined;
+    pluginBuild.onResolve({ filter: /(^|\/)i18n$|^i18next$/ }, (args) => {
+      if (!args.importer.includes('/src/') && !args.importer.includes('/vendor/')) return undefined;
       return { path: 'i18n-stub', namespace: 'stub' };
     });
     pluginBuild.onLoad({ filter: /.*/, namespace: 'stub' }, () => ({
-      contents: 'const i18n = { t: (key) => key }; export default i18n;',
-      loader: 'js',
+      contents: `import zhTW from ${JSON.stringify(resolve(frontendRoot, 'src/i18n/locales/zh-TW.ts'))};
+const lookup = (key) => {
+  let cur = zhTW;
+  for (const part of String(key).split('.')) {
+    if (!cur || typeof cur !== 'object') return undefined;
+    cur = cur[part];
+  }
+  return typeof cur === 'string' ? cur : undefined;
+};
+const interp = (str, opts) => (!opts || typeof opts !== 'object') ? str : str.replace(/\\{\\{(\\w+)\\}\\}/g, (_, k) => opts[k] !== undefined ? String(opts[k]) : '{{' + k + '}}');
+const i18n = {
+  language: 'zh-TW',
+  resolvedLanguage: 'zh-TW',
+  isInitialized: true,
+  exists: (key) => lookup(key) !== undefined,
+  addResourceBundle: () => {},
+  hasResourceBundle: () => true,
+  on: () => {},
+  off: () => {},
+  t: (key, opts) => {
+    const found = lookup(key);
+    if (found !== undefined) return interp(found, opts);
+    if (opts && typeof opts.defaultValue === 'string') return interp(opts.defaultValue, opts);
+    return String(key);
+  },
+};
+export default i18n;`,
+      resolveDir: frontendRoot,
+      loader: 'ts',
     }));
   },
 };
@@ -56,14 +84,14 @@ const projectModulesSideEffectFree: Plugin = {
   setup(pluginBuild) {
     pluginBuild.onResolve({ filter: /^\./ }, async (args) => {
       if (args.pluginData?.skipSideEffectFree) return undefined;
-      if (!args.resolveDir.includes('/frontend/src') && !args.importer.includes('schedule-safety-entry')) return undefined;
+      if (!args.resolveDir.includes('/frontend-core/src') && !args.importer.includes('schedule-safety-entry')) return undefined;
       const resolved = await pluginBuild.resolve(args.path, {
         resolveDir: args.resolveDir,
         kind: args.kind,
         importer: args.importer,
         pluginData: { skipSideEffectFree: true },
       });
-      if (resolved.errors.length > 0 || !resolved.path.includes('/frontend/src/')) return undefined;
+      if (resolved.errors.length > 0 || !resolved.path.includes('/frontend-core/src/')) return undefined;
       return { path: resolved.path, sideEffects: false };
     });
   },
@@ -81,7 +109,7 @@ export async function buildScheduleSafetyBundle(): Promise<string> {
 } from './src/features/shift-list/utils/schedulePublishCheck';
 export { PUBLISH_BLOCKING_CODES } from './src/features/shift-list/utils/scheduleAcceptance';
 `,
-      resolveDir: frontendRoot,
+      resolveDir: privateFrontendRoot,
       sourcefile: 'schedule-safety-entry.ts',
       loader: 'ts',
     },

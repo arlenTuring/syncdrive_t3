@@ -12,44 +12,60 @@ import { randomUUID } from 'crypto';
 import { monitorEventLoopDelay, type IntervalHistogram } from 'perf_hooks';
 import { DataSource } from 'typeorm';
 import { DispatchEngineService } from '../dispatch/dispatch-engine.service';
-import { buildOrderId, type DispatchPoint, type PlannedDispatch } from '../dispatch/dispatch.plan';
-import { handoverDoneAt } from '../dispatch/rotation.overlay';
+import { buildOrderId, type PlannedDispatch } from '../dispatch/dispatch.plan';
 import { OperatingClockService } from '../operating-day/operating-clock.service';
 import { OrderService } from '../order/order.service';
 import {
-  isOperatingDay,
-  localMidnight,
-  operatingDayOf,
-  operatingDayStart,
-} from '../operating-day/operating-day';
-import {
   buildDailyReport,
+  buildShuntsForOrder,
   DEFAULT_ROTATION_RULES,
-  nextRotationKm,
-  rowPositionAt,
-  rowStateAt,
-  takeoverBlockers,
-  type FleetCar,
-  type HoldState,
-  type PlanTask,
-  type RotationRules,
-  type ShuntOrder,
-} from './rotation.model';
-import {
+  doneButShuntFailed,
+  formatShuntFailedText,
+  handoverCards,
+  handoverDoneAt,
+  holdLeg,
+  isAbandonedUnstarted,
   isActive,
   isClosed,
+  isOperatingDay,
   legFailure,
+  localMidnight,
+  nextRotationKm,
   normalizeLegs,
+  operatingDayOf,
+  operatingDayStart,
   pendingBlockers,
+  retimedDispatch as retimed,
+  rowAtDayEnd,
+  rowPositionAt,
+  rowsAtDayEnd,
+  rowStateAt,
+  shuntTripCode,
+  takeoverBlockers,
+  toPlanTask,
+  validateRotationRules,
+  type FleetCar,
   type HistoryEntry,
+  type HoldState,
   type LegRole,
   type OrderState,
+  type PlanTask,
+  type RotationRules,
   type ShuntLeg,
-} from './rotation.recovery';
-import { indexStates, RotationRuntimeStore, type ActiveOrder, type ItemRow, type RuntimePatch } from './rotation.store';
-import { isUnstartedExpired } from '../order/unstarted-expiry';
+  type ShuntOrder,
+} from '@syncdrive/dispatch-rotation-core';
+import { indexStates, RotationRuntimeStore, type ItemRow, type RuntimePatch } from './rotation.store';
 
-export type { ShuntLeg } from './rotation.recovery';
+export {
+  doneButShuntFailed,
+  handoverCards,
+  holdLeg,
+  isAbandonedUnstarted,
+  rowAtDayEnd,
+  rowsAtDayEnd,
+  shuntTripCode,
+  type ShuntLeg,
+} from '@syncdrive/dispatch-rotation-core';
 
 type StepStatus = 'waiting' | 'running' | 'done' | 'fault' | 'warn';
 
@@ -90,259 +106,6 @@ const DAY_MS = 86_400_000;
 const GENERATE_LEAD_MS = RELEASE_LEAD_MS + 60_000;
 
 const nextDay = (day: string) => operatingDayOf((operatingDayStart(day) ?? 0) + DAY_MS + 3_600_000);
-
-/** 調車訂單的班次代號：同一列同一天唯一（只是顯示用，監看一律用訂單編號對應） */
-export const shuntTripCode = (day: string, row: number, side: 'A' | 'B' | 'C') =>
-  `RT${day.slice(5).replace('-', '')}R${row}${side}`;
-
-function toPlanTask(item: PlannedDispatch): PlanTask {
-  return {
-    order_id: item.orderId,
-    trip_code: item.tripCode,
-    vehicle_code: item.vehicleCode,
-    timeline_row: item.timelineRow,
-    depart_at: item.departAt,
-    arrive_at: item.arriveAt,
-    kind: item.kind,
-    origin: item.origin?.name ?? '',
-    destination: item.destination?.name ?? '',
-    maintenance: item.maintenance ? { maintenance_task_type: item.maintenance.taskType } : null,
-    stops: item.stations.map((station) => ({ name: station.stationName, arriveAt: station.arriveAt, departAt: station.departAt })),
-  };
-}
-
-/** 這個名字在計畫裡的點位（站或設施），調車訂單的起訖點要用完整資料 */
-function pointNamed(planned: readonly PlannedDispatch[], name: string): DispatchPoint | null {
-  for (const item of planned) {
-    if (item.origin?.name === name) return item.origin;
-    if (item.destination?.name === name) return item.destination;
-  }
-  return null;
-}
-
-function shuntDispatch(args: {
-  planned: readonly PlannedDispatch[];
-  tripCode: string;
-  vehicleCode: string;
-  row: number;
-  from: string;
-  to: string;
-  departAt: number;
-  arriveAt: number;
-  label: string;
-}): PlannedDispatch {
-  const { planned, tripCode, vehicleCode, row, from, to, departAt, arriveAt, label } = args;
-  const origin = pointNamed(planned, from);
-  const destination = pointNamed(planned, to);
-  if (!origin || !destination) throw new Error(`班表裡找不到調車點位：${from} → ${to}`);
-  const yardEnd = origin.kind === 'facility' ? origin : destination;
-  return {
-    kind: 'movement',
-    maintenance: {
-      yardSlotId: yardEnd.kind === 'facility' ? yardEnd.name.toUpperCase() : '',
-      typeLabel: '調度',
-      typeBg: '#422006',
-      typeColor: '#FD9A00',
-      taskType: 'dispatch',
-      charging: null,
-    },
-    orderId: buildOrderId(tripCode, departAt),
-    tripCode,
-    planBlockId: null,
-    vehicleCode,
-    timelineRow: row,
-    taskType: 'dispatch',
-    cardLabel: label,
-    routeCode: null,
-    routeName: label,
-    transitionPurpose: destination.kind === 'station' ? 'yard_exit' : 'yard_entry',
-    servicePurpose: null,
-    transitionFacility: yardEnd.name,
-    departAt,
-    arriveAt,
-    origin: { ...origin, arriveAt: null, departAt },
-    destination: { ...destination, arriveAt, departAt: null },
-    stations: [],
-  };
-}
-
-/**
- * 換手前後的卡怎麼處理。原則：一張卡從頭到尾由一台車做，不拆給兩台車；輪替只加自己的卡（調車、停放等下一張），
- * 目的寫清楚。卡歸誰看它開始的時刻：換手完成（handoverAt）之前是原本的車、之後是對調後的車（見
- * dispatch/rotation.overlay 的 assignByHandover），不看 00:00，換手當天與生效日都一樣。
- *
- * - 換手前就開始、換手時還沒結束的卡：照計畫由原本的車做；那台車要開去做輪替調車時，監看收掉它手上的單
- *   （卡提早結束，剩下的時間沒有別台車接著做）。
- * - 車已經動身去做輪替、換手還沒完成時才開始的卡：那台車不在原位，做不了。停著的卡（待命、暫停；接替運用
- *   的整備也算）取消；要開動的卡就是時間排不下，今天不換。
- *   被換車從「離開」那段出發起算，接替車從「進場」那段出發起算。
- * - 換手完成之後才開始的卡：整張由對調後的車做，不用改。
- *
- * 兩個運用的卡都要看：被換車那條（ownRow）與接替運用（spareRow），換手當天與隔天的計畫一起看。
- */
-export function handoverCards(args: {
-  planned: readonly PlannedDispatch[];
-  nextPlanned: readonly PlannedDispatch[];
-  order: ShuntOrder;
-  spareRow: number | undefined;
-  /** 被換車開始做輪替調車的時刻（「離開」那段出發） */
-  outgoingFrom: number;
-  /** 接替車開始做輪替調車的時刻（「進場」那段出發） */
-  incomingFrom: number;
-  handoverAt: number;
-}): { blocking: string | null; cancelled: string[]; ownNext: PlannedDispatch | null; spareNext: PlannedDispatch | null } {
-  const { order, spareRow, outgoingFrom, incomingFrom, handoverAt } = args;
-  const row = order.window.row;
-  // 輪替原本就要取代的那幾張（例如收班進場那一趟，改成開去接替車的格位）
-  const replaced = new Set(order.window.cancelled.map((task) => task.order_id));
-  const cards = [...args.planned, ...args.nextPlanned]
-    .filter((item) => !/^RT\d/.test(item.tripCode))
-    .sort((a, b) => a.departAt - b.departAt);
-  const stationary = (item: PlannedDispatch) => item.origin?.name === item.destination?.name;
-  const cancelled: string[] = [];
-  let blocking: string | null = null;
-  for (const item of cards) {
-    if (item.timelineRow === row && item.departAt >= outgoingFrom && item.departAt < handoverAt) {
-      if (replaced.has(item.orderId) || stationary(item)) cancelled.push(item.orderId);
-      else blocking ??= `第 ${row} 運用的 ${item.tripCode} 在對調完成前就要開始`;
-    } else if (spareRow != null && item.timelineRow === spareRow && item.departAt >= incomingFrom && item.departAt < handoverAt) {
-      if (item.kind === 'maintenance' || stationary(item)) cancelled.push(item.orderId);
-      else blocking ??= `${item.tripCode} 在回到格位之前就要開始`;
-    }
-  }
-  const nextOf = (target: number | undefined) =>
-    target == null ? null : cards.find((item) => item.timelineRow === target && item.departAt >= handoverAt) ?? null;
-  return { blocking, cancelled, ownNext: nextOf(row), spareNext: nextOf(spareRow) };
-}
-
-/**
- * 輪替調車做完、到下一張卡開始之前，車停在那裡等：發一張輪替自己的暫停卡（目的：停放等下一張卡），
- * 不拿別的卡的剩餘時間來用。每張卡都要是訂單：停著沒有單的車，主系統不知道那一格有車
- * （2026-11-29 PMS09 在 M2 沒單 10 分鐘，T11 紅燈卡 331 秒；2026-11-22 模擬器重開把沒單的 PMS02 亂放）。
- *
- * role：接替車的用 stay（最後一段到位後發），被換車的用 rest（「離開」那段完成後發）。
- * until 是那台車下一張卡開始的時刻（生效日沒有下一張卡就到生效日結束）；停不到 10 秒就不發。
- */
-export function holdLeg(args: {
-  after: PlannedDispatch;
-  vehicleCode: string;
-  row: number;
-  until: number | null;
-  day: string;
-  role: 'stay' | 'rest';
-}): ShuntLeg | null {
-  const { after, vehicleCode, row, until, day, role } = args;
-  const departAt = after.arriveAt;
-  if (until == null || !(until - departAt >= 10_000) || !after.destination) return null;
-  const point = { ...after.destination };
-  const atStation = point.kind === 'station';
-  const tripCode = `${after.tripCode.replace(/[A-C]\d*$/, '')}${role === 'stay' ? 'W' : 'X'}`;
-  return {
-    kind: 'maintenance',
-    maintenance: atStation
-      ? null
-      : { yardSlotId: point.name.toUpperCase(), typeLabel: '暫停', typeBg: '#422006', typeColor: '#FD9A00', taskType: 'idle', charging: null },
-    orderId: buildOrderId(tripCode, departAt),
-    tripCode,
-    planBlockId: null,
-    vehicleCode,
-    timelineRow: row,
-    taskType: atStation ? 'idle' : 'maintenance',
-    cardLabel: `輪替停放 ${point.name}`,
-    routeCode: null,
-    routeName: `輪替停放 ${point.name}`,
-    transitionPurpose: 'hold',
-    servicePurpose: null,
-    transitionFacility: point.name,
-    ...(atStation ? { stationHold: true } : {}),
-    departAt,
-    arriveAt: until,
-    origin: { ...point, arriveAt: null, departAt },
-    destination: { ...point, arriveAt: until, departAt: null },
-    stations: [],
-    role,
-    phase: 'hold',
-    attempt: 1,
-    planDay: day,
-    planDepartAt: departAt,
-  };
-}
-
-/**
- * 停放對調的三段調車（見 rotation.model 的 parkSwapWindow）：
- * 接替車 → 空格位（在計畫裡，由派遣照時間發）、被換車 → 接替車的格位（接替車到空格位後由監看發）、
- * 接替車 → 被換車的格位（被換車停進去後由監看發）。
- */
-/**
- * 車在當天結束時擔任哪一列：看它最後一張卡，不看第一張。前一天的輪替換手落在午夜之後時，
- * 那台車當天開頭還在原本那一列（例如備用列的待命），換手之後才是新的一列；輪替在收班後做，要看後者。
- * （2026-12-06 第 2 輪：PMS05 前一晚剛換上第 4 運用，被當成還在第 9 運用的備用車，PMS11 開去 M3 撞上停在那裡的 PMS04）
- */
-export function rowAtDayEnd(planned: readonly PlannedDispatch[], vehicleCode: string): number | undefined {
-  let last: PlannedDispatch | undefined;
-  for (const item of planned) {
-    if (item.vehicleCode !== vehicleCode || /^RT\d/.test(item.tripCode)) continue;
-    if (!last || item.departAt >= last.departAt) last = item;
-  }
-  return last?.timelineRow;
-}
-
-/**
- * 每台車當天結束時擔任哪一列：看它當天最後一張卡；有沒有載客只看那一列。
- * 一列到當天結束只有一台車：前一天的輪替換手在生效日凌晨完成時，被換車只做了那一列開頭幾張卡，
- * 之後整列是接替車的。兩台車最後一張卡落在同一列時，最後做的那台才是這一列的車，
- * 被換車當天已經不擔任任何列，不能再當成那一列的車去換
- * （2026-12-07 第 4 輪：PMS02 只做了第 3 列 00:11 以前的卡，被當成第 3 列換下，接替車開去 E1 撞上 PMS01）。
- */
-export function rowsAtDayEnd(tasks: readonly PlanTask[]): Map<string, { row: number; passenger: boolean }> {
-  const lastOf = new Map<string, PlanTask>();
-  for (const task of tasks) {
-    if (!task.vehicle_code) continue;
-    const last = lastOf.get(task.vehicle_code);
-    if (!last || task.depart_at >= last.depart_at) lastOf.set(task.vehicle_code, task);
-  }
-  const holder = new Map<number, PlanTask>();
-  for (const last of lastOf.values()) {
-    const current = holder.get(last.timeline_row);
-    if (!current || last.depart_at > current.depart_at) holder.set(last.timeline_row, last);
-  }
-  const rowOf = new Map<string, { row: number; passenger: boolean }>();
-  for (const [code, last] of lastOf) {
-    if (holder.get(last.timeline_row)?.vehicle_code !== code) continue;
-    rowOf.set(code, {
-      row: last.timeline_row,
-      passenger: tasks.some((task) => task.vehicle_code === code && task.timeline_row === last.timeline_row && task.kind === 'passenger'),
-    });
-  }
-  return rowOf;
-}
-
-function parkShunts(day: string, order: ShuntOrder, planned: readonly PlannedDispatch[]): ShuntLeg[] {
-  const park = order.window.park!;
-  const row = order.window.row;
-  const incomingRow = rowAtDayEnd(planned, order.incoming) ?? row;
-  const [legIn, legOut, legFinal] = park.legs;
-  const leg = (side: 'A' | 'B' | 'C', part: typeof legIn, vehicleCode: string, legRow: number, label: string) =>
-    shuntDispatch({
-      planned, tripCode: shuntTripCode(day, row, side), vehicleCode, row: legRow,
-      from: part.from, to: part.to, departAt: part.departAt, arriveAt: part.departAt + part.ms, label,
-    });
-  return [
-    { ...leg('A', legIn, order.incoming, incomingRow, '輪替對調'), role: 'in', phase: 'planned', attempt: 1 },
-    { ...leg('B', legOut, order.outgoing, row, '輪替回場'), role: 'out', phase: 'hold', attempt: 1 },
-    { ...leg('C', legFinal, order.incoming, row, '輪替接替'), role: 'final', phase: 'hold', attempt: 1 },
-  ];
-}
-
-function retimed(leg: PlannedDispatch, departAt: number): Pick<PlannedDispatch, 'departAt' | 'arriveAt' | 'origin' | 'destination'> {
-  const arriveAt = departAt + (leg.arriveAt - leg.departAt);
-  return {
-    departAt,
-    arriveAt,
-    origin: leg.origin && { ...leg.origin, departAt },
-    destination: leg.destination && { ...leg.destination, arriveAt },
-  };
-}
 
 /** served＝真的看到接替車開始那一班（不是因為那一列沒有任務而不用等） */
 type Takeover = { done: boolean; detail: string; at: number | null; served?: boolean };
@@ -803,35 +566,7 @@ export class VehicleRotationService implements OnModuleInit, OnModuleDestroy {
 
   /** 訂單的兩趟調車，跟畫面上的調車單同一份時間 */
   private shuntsFor(day: string, order: ShuntOrder, planned: readonly PlannedDispatch[]): ShuntLeg[] {
-    const row = order.window.row;
-    if (order.window.park) return parkShunts(day, order, planned);
-    const change = (key: string) => order.changes.find((item) => item.key === key)!;
-    const [inFrom, inTo] = change('add-incoming').route.split(' → ');
-    const [outFrom, outTo] = change('add-outgoing').route.split(' → ');
-    const inAt = change('add-incoming').at;
-    const outAt = change('add-outgoing').at;
-    const incomingRow = rowAtDayEnd(planned, order.incoming) ?? row;
-    return [
-      {
-        ...shuntDispatch({
-          planned, tripCode: shuntTripCode(day, row, 'A'), vehicleCode: order.incoming, row: incomingRow,
-          from: inFrom, to: inTo, departAt: inAt, arriveAt: inAt + order.window.moveInMs, label: '輪替接替',
-        }),
-        role: 'in',
-        phase: 'planned',
-        attempt: 1,
-      },
-      {
-        ...shuntDispatch({
-          planned, tripCode: shuntTripCode(day, row, 'B'), vehicleCode: order.outgoing, row,
-          from: outFrom, to: outTo, departAt: outAt,
-          arriveAt: outAt + (change('add-outgoing').durationMs ?? Math.max(60_000, order.window.moveInMs)), label: '輪替回場',
-        }),
-        role: 'out',
-        phase: 'hold',
-        attempt: 1,
-      },
-    ];
+    return buildShuntsForOrder(day, order, planned);
   }
 
   private async findItem(id: string): Promise<ItemRow> {
@@ -1882,47 +1617,18 @@ export class VehicleRotationService implements OnModuleInit, OnModuleDestroy {
 }
 
 function parseRules(input: unknown): RotationRules {
-  const value = (input ?? {}) as Partial<RotationRules>;
-  const isTime = (text: unknown): text is string => typeof text === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(text);
-  const intervalKm = Number(value.intervalKm);
-  if (!Number.isFinite(intervalKm) || intervalKm < 1) throw new BadRequestException('里程基數至少要 1 公里');
-  const rows = Array.isArray(value.takeoverRows)
-    ? [...new Set(value.takeoverRows.map(Number).filter((row) => Number.isInteger(row) && row >= 1))].sort((a, b) => a - b)
-    : [];
-  if (rows.length === 0) throw new BadRequestException('至少要加入一條可接替的運用');
-  if (!isTime(value.windowStart) || !isTime(value.windowEnd)) throw new BadRequestException('期望執行時段格式不對');
-  if (value.mode !== 'confirm' && value.mode !== 'auto') throw new BadRequestException('執行方式不對');
-  if (!isTime(value.reportBy)) throw new BadRequestException('報告產出時間格式不對');
-  return { intervalKm, takeoverRows: rows, windowStart: value.windowStart, windowEnd: value.windowEnd, mode: value.mode, reportBy: value.reportBy };
-}
-
-/**
- * UPDATE … RETURNING 改到幾筆。TypeORM 的 postgres 驅動對 UPDATE 回 [rows, count]，
- * 測試替身可能直接回 rows：兩種都認。
- */
-/**
- * 紀錄是「已完成」，調車單卻異常結束（逾時沒開始、故障）：輪替實際上沒有完成，畫面不能再寫「已完成」（BUG-066）。
- * 承接班次那一步不算：它由接替車的班次判斷。被換車沒回格位、原地待命（warn）是設計好的結果，也不算。
- */
-export function doneButShuntFailed(status: string, steps: ReadonlyArray<{ key: string; status: string }>): boolean {
-  return status === 'done' && steps.some((step) => step.key !== 'takeover' && step.status === 'fault');
+  try {
+    return validateRotationRules(input);
+  } catch (error) {
+    throw new BadRequestException((error as Error).message);
+  }
 }
 
 function shuntFailedText(row: ItemRow, steps: ReadonlyArray<{ key: string; label: string; status: string }>): string {
-  const failed = steps.filter((step) => step.key !== 'takeover' && step.status === 'fault').map((step) => `「${step.label}」`);
-  return `輪替失敗：${failed.join('、')}的調車單沒有完成，${row.outgoing}、${row.incoming} 實際沒有換好。`
-    + '計畫仍照換車後的車號排，請先確認兩台車目前的位置';
+  return formatShuntFailedText(row, steps);
 }
 
 function rowsOf(result: unknown[]): number {
   if (result.length === 2 && Array.isArray(result[0]) && typeof result[1] === 'number') return result[1];
   return result.length;
-}
-
-/** 已下發、車端始終沒開始、計畫結束早就過了的單：車端已經略過它（規則見 unstarted-expiry.ts） */
-export function isAbandonedUnstarted(
-  order: Pick<ActiveOrder, 'status' | 'startedAt' | 'plannedEnd'>,
-  operatingNow: number,
-): boolean {
-  return order.status === 'PENDING' && order.startedAt == null && isUnstartedExpired(order.plannedEnd, operatingNow);
 }

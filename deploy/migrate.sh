@@ -12,8 +12,9 @@ case "${1:-}" in
   --validate) MODE=validate ;;
   --plan) MODE=plan ;;
   --verify) MODE=verify ;;
+  --reapply) MODE=reapply ;;
   "") ;;
-  *) echo "用法：$0 [--validate|--plan|--verify]" >&2; exit 2 ;;
+  *) echo "用法：$0 [--validate|--plan|--verify|--reapply]" >&2; exit 2 ;;
 esac
 
 hash_file() {
@@ -177,7 +178,7 @@ validate_order "$ORDER_FILE"
 [ "$MODE" = validate ] && { echo "Migration 順序與清單驗證通過"; exit 0; }
 
 ledger_exists=false
-if [ "$MODE" = run ]; then
+if [ "$MODE" = run ] || [ "$MODE" = reapply ]; then
   psql_in <<'SQL'
 CREATE TABLE IF NOT EXISTS syncdrive_schema_migrations (
   migration_id varchar(200) PRIMARY KEY,
@@ -212,11 +213,15 @@ while IFS= read -r relative || [ -n "$relative" ]; do
       echo "檔案：  $checksum" >&2
       exit 1
     }
-    printf '  = %s\n' "$relative"
-    continue
+    if [ "$MODE" != reapply ]; then
+      printf '  = %s\n' "$relative"
+      continue
+    fi
+    printf '  ↻ %s\n' "$relative"
+  else
+    pending=$((pending + 1))
+    printf '  + %s\n' "$relative"
   fi
-  pending=$((pending + 1))
-  printf '  + %s\n' "$relative"
   [ "$MODE" = plan ] && continue
   [ "$MODE" = verify ] && { echo "尚有未執行 Migration：$relative" >&2; exit 1; }
   if grep -Eq '^[[:space:]]*(BEGIN|START[[:space:]]+TRANSACTION)[[:space:]]*;' "$file"; then
@@ -225,14 +230,14 @@ while IFS= read -r relative || [ -n "$relative" ]; do
       echo "Migration 失敗：$relative" >&2
       exit 1
     fi
-    psql_in <<<"INSERT INTO syncdrive_schema_migrations(migration_id, checksum) VALUES ('$escaped', '$checksum');"
-  elif ! { cat "$file"; printf "\nINSERT INTO syncdrive_schema_migrations(migration_id, checksum) VALUES ('%s', '%s');\n" "$escaped" "$checksum"; } | psql_in_transaction; then
+    psql_in <<<"INSERT INTO syncdrive_schema_migrations(migration_id, checksum) VALUES ('$escaped', '$checksum') ON CONFLICT (migration_id) DO NOTHING;"
+  elif ! { cat "$file"; printf "\nINSERT INTO syncdrive_schema_migrations(migration_id, checksum) VALUES ('%s', '%s') ON CONFLICT (migration_id) DO NOTHING;\n" "$escaped" "$checksum"; } | psql_in_transaction; then
     echo "Migration 失敗：$relative" >&2
     exit 1
   fi
 done < "$ORDER_FILE"
 
-if { [ "$MODE" = run ] || [ "$MODE" = verify ]; } \
+if { [ "$MODE" = run ] || [ "$MODE" = reapply ] || [ "$MODE" = verify ]; } \
   && [ "$ORDER_FILE" = "$ROOT/deploy/migrations/order.txt" ]; then
   verify_required_schema
 fi

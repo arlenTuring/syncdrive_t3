@@ -6,11 +6,14 @@
 #
 # 分兩段：builder 裝完整依賴並編譯，runner 只帶執行期需要的東西。
 # 這樣產出的映像不含 TypeScript 編譯器與測試框架，也不會把原始碼帶上正式機。
+# 注意：backend/vendor/*/bin/ 內的 Linux 版封裝核心是針對 Node 20（V8 11.3）打包的；
+# 升級 Node 主版本前，必須先更新打包基底並執行 `node tools/build-private-packages.mjs` 重新打包核心，否則後端無法啟動。
 FROM node:20-alpine@sha256:fb4cd12c85ee03686f6af5362a0b0d56d50c58a04632e6c0fb8363f609372293 AS builder
 WORKDIR /app
 
-# 先只複製 manifest：只要依賴沒變，這一層就能重用，改程式碼不必重裝
+# 先只複製 manifest 與封裝核心套件：只要依賴沒變，這一層就能重用，改程式碼不必重裝
 COPY backend/package*.json ./
+COPY backend/vendor ./vendor
 RUN npm ci
 
 COPY backend/ ./
@@ -41,7 +44,7 @@ ENV NODE_ENV=production
 # 退回 UTC，班表 05:05 的班次於是等到台北 13:05 才發訂單，而且不報任何錯。
 # 資料備份用 pg_dump。主版本要跟資料庫（PostgreSQL 15）一樣，否則資料庫容器內的
 # pg_restore 讀不了新版格式；Alpine 3.23 已不收 15，所以這個套件從 3.22 取。
-RUN apk add --no-cache tzdata ffmpeg \
+RUN apk add --no-cache tzdata ffmpeg curl openssl \
   && apk add --no-cache \
     --repository=https://dl-cdn.alpinelinux.org/alpine/v3.22/community \
     --repository=https://dl-cdn.alpinelinux.org/alpine/v3.22/main \
@@ -51,6 +54,7 @@ RUN apk add --no-cache tzdata ffmpeg \
 
 # scripts/ 要帶上：map.service 等模組會在執行期載入其中的產圖腳本
 COPY --from=vmaf /usr/local/bin/vmaf /usr/local/bin/vmaf
+COPY --from=builder /app/vendor ./vendor
 COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/scripts ./scripts
@@ -62,4 +66,4 @@ USER node
 # 3000 內部（只在 docker 網路內，由 nginx 代理）、3100 對外（發布到主機）
 EXPOSE 3000 3100
 
-CMD ["node", "dist/main.js"]
+CMD ["node", "--no-flush-bytecode", "dist/main.js"]

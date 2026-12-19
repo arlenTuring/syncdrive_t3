@@ -23,31 +23,33 @@ CONTAINER="${DB_CONTAINER:-syncdrive_postgres}"
 SKIP_EMPTY=false
 [ "${1:-}" = "--skip-empty" ] && SKIP_EMPTY=true
 
-# 表名|篩選條件（空的就是整張表）
-#
-# system_settings 只帶 system.*（系統基礎模組、監控門檻）。其餘是執行狀態：
-# 每日計畫採用紀錄、營運時鐘、調度開關，跟著那台機器的營運走，不能拿本機的蓋過去。
-SPECS=(
-  "dashboard_planes|"
-  "module_dashboard_pages|"
-  "data_sources|"
-  "operation_shifts|"
-  "time_templates|"
-  "maintenance_tasks|"
-  "operation_routes|"
-  "operation_route_stations|"
-  "operation_route_station_actions|"
-  "facility_slots|"
-  "vehicles|"
-  "vehicle_definitions|"
-  "speed_limit_configs|"
-  "media_library_items|"
-  "media_schedules|"
-  "media_play_schedules|"
-  "media_play_schedule_items|"
-  "maps|"
-  "map_versions|"
-  "system_settings|WHERE setting_key LIKE 'system.%'"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SYNC_TABLES_JSON="${SYNC_TABLES_JSON:-$SCRIPT_DIR/sync-tables.json}"
+[ -f "$SYNC_TABLES_JSON" ] || { echo "找不到 $SYNC_TABLES_JSON" >&2; exit 1; }
+
+# 可同步資料表與篩選條件統一由 deploy/sync-tables.json 讀取（不在此另維護第二份清單）
+SPECS=()
+while IFS= read -r spec_line; do
+  [ -n "$spec_line" ] && SPECS+=("$spec_line")
+done < <(
+  if command -v node >/dev/null 2>&1; then
+    node -e '
+      const cfg = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+      for (const cat of cfg.categories || []) {
+        for (const t of cat.tables || []) {
+          console.log(`${t.table}|${t.where || ""}`);
+        }
+      }
+    ' "$SYNC_TABLES_JSON"
+  else
+    python3 -c '
+import json, sys
+cfg = json.load(open(sys.argv[1], encoding="utf-8"))
+for cat in cfg.get("categories", []):
+    for t in cat.get("tables", []):
+        print(f"{t[\"table\"]}|{t.get(\"where\", \"\")}")
+' "$SYNC_TABLES_JSON"
+  fi
 )
 
 psql_in() {

@@ -1,0 +1,40 @@
+import type { PointTopology } from '../../../map-editor/types/pointTopology';
+import type { TimeSlotAttribute, TimeSlotInterval } from '../../../time-templates/types/editor';
+import type { ShiftScheduleSelectedRoute } from '../../types/create';
+import type { RouteSuccessorPolicy } from './routeSuccessorPolicy';
+import type { FeasibilityIssue, GeneratedSchedulePlan } from './types';
+export type ViolationSeverity = 'hard' | 'safety' | 'quality';
+export type PlanViolation = {
+    key: string;
+    code: string;
+    severity: ViolationSeverity;
+    resource: string;
+    blockIds: string[];
+    magnitude: number;
+};
+export type PlanEvaluationContext = {
+    selectedRoutes: ShiftScheduleSelectedRoute[];
+    routeById: Map<string, ShiftScheduleSelectedRoute>;
+    passengerRoutes: ShiftScheduleSelectedRoute[];
+    successorPolicy?: RouteSuccessorPolicy;
+    minimumRecoveryTimeSeconds: number;
+    collisionProtectionSeconds: number;
+    intervals: TimeSlotInterval[];
+    attributes: TimeSlotAttribute[];
+    scheduleRowCount: number;
+    topology?: PointTopology | null;
+    yardExitStationOptionsByTaskType?: Partial<Record<string, string[]>>;
+    includeMovePath?: boolean;
+};
+export declare function violationFromIssue(issue: FeasibilityIssue, severity: ViolationSeverity): PlanViolation;
+export declare function collectPlanViolations(ctx: PlanEvaluationContext, timelines: GeneratedSchedulePlan['timelines']): PlanViolation[];
+export type ViolationComparison = {
+    better: boolean;
+    introduced: PlanViolation[];
+    worsened: PlanViolation[];
+    safeToAdopt: boolean;
+    resolved: PlanViolation[];
+    countsBefore: [number, number, number];
+    countsAfter: [number, number, number];
+};
+export declare function compareViolations(before: PlanViolation[], after: PlanViolation[]): ViolationComparison;

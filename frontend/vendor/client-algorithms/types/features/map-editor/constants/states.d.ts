@@ -1,0 +1,26 @@
+import type { FacilityType, NonSlotFacilityState, PSDState, PoleState, SignalState, SlotEquipmentState, SlotFacility, SlotOccupancy, TrackState, FacilityAreaState, GeofenceState, DockingPointState, WaypointState, RoadLineState, BasemapState } from '../types/facility';
+export declare const SLOT_OCCUPANCY: readonly SlotOccupancy[];
+export declare const SLOT_EQUIPMENT_STATES: readonly SlotEquipmentState[];
+export declare const PSD_STATES: readonly PSDState[];
+export declare const SIGNAL_STATES: readonly SignalState[];
+export declare const TRACK_STATES: readonly TrackState[];
+export declare const POLE_STATES: readonly PoleState[];
+export declare const DOCKING_POINT_STATES: readonly DockingPointState[];
+export declare const WAYPOINT_STATES: readonly WaypointState[];
+export declare const ROAD_LINE_STATES: readonly RoadLineState[];
+export declare const BASEMAP_STATES: readonly BasemapState[];
+export declare const FACILITY_AREA_STATES: readonly FacilityAreaState[];
+export declare const ZONE_STATES: readonly FacilityAreaState[];
+export declare const GEOFENCE_STATES: readonly GeofenceState[];
+export declare const STATES_BY_TYPE: Record<Exclude<FacilityType, 'Slot'>, readonly NonSlotFacilityState[]>;
+export declare function getDefaultSlotOccupancy(): SlotOccupancy;
+export declare function getDefaultSlotEquipmentState(): SlotEquipmentState;
+export declare function getDefaultStateForType(type: Exclude<FacilityType, 'Slot'>): NonSlotFacilityState;
+export declare function migrateLegacySlotState(legacy: string): {
+    slotOccupancy: SlotOccupancy;
+    slotEquipmentState: SlotEquipmentState;
+};
+export declare function isSlotOccupancy(v: unknown): v is SlotOccupancy;
+export declare function isSlotEquipmentState(v: unknown): v is SlotEquipmentState;
+export declare function resolveSlotOccupancyEnabled(f: SlotFacility): Record<SlotOccupancy, boolean>;
+export declare function resolveSlotEquipmentEnabled(f: SlotFacility): Record<SlotEquipmentState, boolean>;

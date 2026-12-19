@@ -506,44 +506,6 @@
     "palette": 1,
     "button": 3
   },
-  "features/map-editor/opendrive/lanePolygons.ts": {
-    "hex": 8
-  },
-  "features/map-editor/utils/crossTrackPortals.ts": {
-    "hex": 2
-  },
-  "features/map-editor/utils/facilityArea.ts": {
-    "hex": 2
-  },
-  "features/map-editor/utils/facilityLabelStyle.ts": {
-    "hex": 1
-  },
-  "features/map-editor/utils/geofence.ts": {
-    "hex": 2,
-    "rgb": 4
-  },
-  "features/map-editor/utils/mqttColorSimulation.ts": {
-    "hex": 6
-  },
-  "features/map-editor/utils/pointTopology.ts": {
-    "hex": 5
-  },
-  "features/map-editor/utils/roadLineFacility.ts": {
-    "hex": 1
-  },
-  "features/map-editor/utils/trackFacility.ts": {
-    "hex": 3,
-    "rgb": 1
-  },
-  "features/map-editor/utils/trackGenGroups.ts": {
-    "hex": 6
-  },
-  "features/map-editor/utils/trackGenLayout.ts": {
-    "hex": 9
-  },
-  "features/map-editor/utils/zonePartition.ts": {
-    "hex": 1
-  },
   "features/map-editor/vehicles/defaultMapVehicleIcon.ts": {
     "hex": 2,
     "rgb": 4
@@ -701,9 +663,6 @@
     "hex": 1,
     "arbitrary": 2,
     "rgb": 1
-  },
-  "features/shift-list/utils/buildCapacityTrend.ts": {
-    "hex": 8
   },
   "features/shift-list/utils/scheduleEngineLastIssues.ts": {
     "hex": 21

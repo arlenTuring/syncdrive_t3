@@ -48,7 +48,7 @@ import {
 } from '../operating-day/operating-day';
 import { ScheduledOrderService } from '../order/scheduled-order.service';
 import { RotationOverlayStore } from './rotation-overlay.store';
-import { applyRotationOverlay, assignByHandover, fleetAfterRotations } from './rotation.overlay';
+import { applyRotationOverlay, assignByHandover, fleetAfterRotations } from '@syncdrive/dispatch-rotation-core';
 
 type ShiftSource = Awaited<ReturnType<OperationShiftService['getShiftTrips']>>;
 

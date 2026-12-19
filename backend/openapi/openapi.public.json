@@ -110,6 +110,23 @@
             }
           }
         ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "operating_at": {
+                    "type": "integer",
+                    "format": "int64",
+                    "description": "車端共用營運時鐘上的事件時刻；省略時以中心接收時刻換算"
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "更新後之訂單"
@@ -347,7 +364,7 @@
             "description": "缺少或不正確的 x-api-key 標頭"
           },
           "404": {
-            "description": "庫內沒有任何含排班結果的班表"
+            "description": "庫內沒有任何含排班結果的班表：回 {\"error\":\"NO_TIMETABLE\",\"detail\":\"…\"}"
           }
         },
         "security": [
@@ -409,7 +426,7 @@
             "description": "缺少或不正確的 x-api-key 標頭"
           },
           "404": {
-            "description": "庫內沒有任何含排班結果的班表"
+            "description": "庫內沒有任何含排班結果的班表：回 {\"error\":\"NO_TIMETABLE\",\"detail\":\"…\"}"
           }
         },
         "security": [
@@ -538,11 +555,11 @@
           "source": {
             "type": "string",
             "enum": [
-              "published",
-              "draft_fallback",
+              "in_use",
+              "latest_saved",
               "none"
             ],
-            "description": "published＝已發布班表；draft_fallback＝草稿，計畫值僅供參考，不得作為正式時刻使用；none＝無班表，plan 全為 null"
+            "description": "in_use＝部署中的班表；latest_saved＝目前沒有部署中的班表，取最新儲存的那份，計畫值僅供參考，不得作為正式時刻使用；none＝無班表，plan 全為 null"
           },
           "data_quality": {
             "type": "string",
@@ -1120,62 +1137,7 @@
           "to_second"
         ]
       },
-      "TimetableMetaDto": {
-        "type": "object",
-        "properties": {
-          "shift_id": {
-            "type": "string",
-            "example": "OS-DRAFT-MSEEXIN9",
-            "description": "這份班表的識別碼"
-          },
-          "name": {
-            "type": "string",
-            "example": "模擬正線"
-          },
-          "publish_status": {
-            "type": "string",
-            "enum": [
-              "draft",
-              "published"
-            ],
-            "description": "班表本身的發布狀態"
-          },
-          "source": {
-            "type": "string",
-            "enum": [
-              "published",
-              "draft_fallback"
-            ],
-            "description": "published＝讀到已發布班表；draft_fallback＝庫內沒有已發布的，退而取用最新草稿，此時時刻僅供參考，不得作為正式時刻使用"
-          },
-          "generated_at": {
-            "type": "object",
-            "nullable": true,
-            "example": "2026-08-19T00:53:59.220Z",
-            "description": "班表產生時刻"
-          },
-          "updated_at": {
-            "type": "string",
-            "example": "1787115236800",
-            "description": "最後更新（Epoch 毫秒字串）"
-          },
-          "map_id": {
-            "type": "object",
-            "nullable": true,
-            "description": "這份班表所依據的地圖"
-          }
-        },
-        "required": [
-          "shift_id",
-          "name",
-          "publish_status",
-          "source",
-          "generated_at",
-          "updated_at",
-          "map_id"
-        ]
-      },
-      "TimetableTripDto": {
+      "TimetableLiveTripDto": {
         "type": "object",
         "properties": {
           "trip_code": {
@@ -1201,6 +1163,11 @@
           "label": {
             "type": "string",
             "example": "正線"
+          },
+          "card_label": {
+            "type": "string",
+            "example": "環線 A",
+            "description": "即時數據儀表板班次卡標籤"
           },
           "source": {
             "type": "string",
@@ -1244,6 +1211,33 @@
             "items": {
               "$ref": "#/components/schemas/TimetableTripStationDto"
             }
+          },
+          "order_id": {
+            "type": "object",
+            "nullable": true,
+            "example": "261213-ST0138",
+            "description": "今天對應的訂單編號；還沒下單為 null"
+          },
+          "vehicle_code": {
+            "type": "object",
+            "nullable": true,
+            "example": "PMS09",
+            "description": "今天實際執行（或被指派）的車號；改派後是新的車"
+          },
+          "order_status": {
+            "type": "string",
+            "example": "cancelled",
+            "enum": [
+              "not_issued",
+              "pending",
+              "running",
+              "completed",
+              "cancelled",
+              "reassigned",
+              "expired",
+              "faulted"
+            ],
+            "description": "今天的實際狀態：not_issued 尚未下單、pending 待執行、running 執行中、completed 完成、cancelled 中心取消、reassigned 換車取消（由其他車接手）、expired 逾時未執行、faulted 故障結束"
           }
         },
         "required": [
@@ -1252,6 +1246,7 @@
           "timeline_row",
           "task_type",
           "label",
+          "card_label",
           "source",
           "route_id",
           "route_code",
@@ -1260,7 +1255,71 @@
           "card_end",
           "card_start_second",
           "card_end_second",
-          "stations"
+          "stations",
+          "order_id",
+          "vehicle_code",
+          "order_status"
+        ]
+      },
+      "TimetableMetaDto": {
+        "type": "object",
+        "properties": {
+          "shift_id": {
+            "type": "string",
+            "example": "OS-DRAFT-MSEEXIN9",
+            "description": "這份班表的識別碼"
+          },
+          "live_operating_day": {
+            "type": "object",
+            "nullable": true,
+            "example": "2026-12-13",
+            "description": "班次時刻 API 才有：order_status 等實際狀態是哪一個營運日"
+          },
+          "name": {
+            "type": "string",
+            "example": "模擬正線"
+          },
+          "usage_status": {
+            "type": "string",
+            "enum": [
+              "in_use",
+              "idle"
+            ],
+            "description": "班表的使用狀態（使用中＝部署中）"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "in_use",
+              "latest_saved"
+            ],
+            "description": "in_use＝部署中的班表（正式時刻）；latest_saved＝目前沒有部署中的班表，取最新儲存的那份，此時時刻僅供參考，不得作為正式時刻使用"
+          },
+          "generated_at": {
+            "type": "object",
+            "nullable": true,
+            "example": "2026-08-19T00:53:59.220Z",
+            "description": "班表產生時刻"
+          },
+          "updated_at": {
+            "type": "string",
+            "example": "1787115236800",
+            "description": "最後更新（Epoch 毫秒字串）"
+          },
+          "map_id": {
+            "type": "object",
+            "nullable": true,
+            "description": "這份班表所依據的地圖"
+          }
+        },
+        "required": [
+          "shift_id",
+          "name",
+          "usage_status",
+          "source",
+          "generated_at",
+          "updated_at",
+          "map_id"
         ]
       },
       "TimetableTripStationDto": {
@@ -1352,7 +1411,7 @@
           "trips": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/TimetableTripDto"
+              "$ref": "#/components/schemas/TimetableLiveTripDto"
             }
           }
         },

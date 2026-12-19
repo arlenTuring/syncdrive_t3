@@ -34,9 +34,29 @@ hash_file() {
 }
 
 [ ! -e "$OUTPUT" ] || { echo "輸出目錄已存在：$OUTPUT" >&2; exit 1; }
-mkdir -p "$OUTPUT/maps" "$OUTPUT/media"
+mkdir -p "$OUTPUT/maps" "$OUTPUT/media" "$OUTPUT/updater" "$OUTPUT/releases-meta"
 # 順序表取自固定版本，不讀本機工作目錄（打包期間本機檔案被改也不會混進去）
 git -C "$ROOT" show "$SOURCE_SHA:deploy/migrations/order.txt" > "$OUTPUT/migrations.order"
+
+# 一併附上更新器執行檔、Ubuntu 桌面捷徑與更新倉庫輕量元資料
+if [ -d "$ROOT/deploy/updater" ]; then
+  cp "$ROOT/deploy/updater/"* "$OUTPUT/updater/" 2>/dev/null || true
+fi
+if [ -f "$ROOT/installer/dist-bin/syncdrive-installer-linux-x64" ]; then
+  cp "$ROOT/installer/dist-bin/syncdrive-installer-linux-x64" "$OUTPUT/updater/syncdrive-installer-linux-x64"
+  chmod +x "$OUTPUT/updater/syncdrive-installer-linux-x64"
+fi
+if [ -f "$ROOT/dist-releases/repo/index.json" ]; then
+  cp "$ROOT/dist-releases/repo/index.json" "$OUTPUT/releases-meta/index.json"
+  for vdir in "$ROOT/dist-releases/repo"/v*; do
+    [ -d "$vdir" ] || continue
+    vname="$(basename "$vdir")"
+    if [ -f "$vdir/metadata.json" ]; then
+      mkdir -p "$OUTPUT/releases-meta/$vname"
+      cp "$vdir/metadata.json" "$OUTPUT/releases-meta/$vname/metadata.json"
+    fi
+  done
+fi
 
 "$ROOT/deploy/data-snapshot.sh" --skip-empty > "$OUTPUT/data.sql"
 

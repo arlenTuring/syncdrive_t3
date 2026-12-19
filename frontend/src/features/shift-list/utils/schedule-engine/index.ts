@@ -1,139 +1,82 @@
-export type {
-  ScheduleBlockSource,
-  GeneratedScheduleBlock,
-  FeasibilityViolationCode,
-  FeasibilityIssueKind,
-  FeasibilityIssue,
-  GeneratedScheduleTimeline,
-  GeneratedSchedulePlan,
-  ShiftScheduleFeasibilityReport,
-  GenerateShiftScheduleResult,
-  SchedulingContext,
-  ShiftScheduleMaintenanceTaskBinding,
-  ShiftScheduleStoredOutput,
-  ResolvedTemplateTask,
-} from './types';
-
-export {
-  pushIssue,
-  minuteToSecond,
-  secondToMinute,
-} from './types';
-
-export {
-  SHIFT_SCHEDULE_DEFAULT_SWITCH_BUFFER_SECONDS,
-  SHIFT_SCHEDULE_DEFAULT_DWELL_SLACK_SECONDS,
-  SHIFT_SCHEDULE_CLOCK_ALIGN_SECONDS,
-  SHIFT_SCHEDULE_DEFAULT_RECOVERY_TIME_SECONDS,
-  SHIFT_SCHEDULE_DEFAULT_COLLISION_PROTECTION_SECONDS,
-  STATION_ARRIVAL_MAX_AVG_STRETCH,
-  normalizeSwitchBufferAfterSeconds,
-  normalizeDwellSlackSeconds,
-  normalizeMinimumRecoveryTimeSeconds,
-  normalizeCollisionProtectionSeconds,
-  applyDwellSlackSeconds,
-  resolveStationDwellMode,
-  stationDwellSkipsSlack,
-  applyStationDwellWithSlack,
-  snapUpToClockAlignSeconds,
-  snapDownToClockAlignSeconds,
-  isClockAlignedSeconds,
-  sortSelectedRoutesByExecutionOrder,
-  sumStationDwellSeconds,
-  sumStationDwellSecondsWithSlack,
-  areStationDwellsComplete,
-  isStationDwellEntryComplete,
-  isStationDwellRequired,
-  resolveStationDwellListRole,
-  formatStationDwellRoleLabel,
-  resolveRouteCycleSeconds,
-  resolveRouteMinTurnaroundBudgetSeconds,
-  isMainlineRouteWithinTurnaroundLimit,
-  resolveNextRouteInExecutionOrder,
-  resolveInterTripGapSeconds,
-  shouldIncludeRecoveryForRouteSwitch,
-  resolvePassengerRouteOccupancy,
-  resolveOccupancyClampedToTravelBounds,
-  resolveFleetPhysicalHeadwayFloorSeconds,
-  resolveRouteRotationMinSeconds,
-  resolveRouteOriginStationId,
-  resolveRouteTerminalStationId,
-  routesShareTurnaroundStation,
-  buildRouteGroupsParamsFingerprint,
-} from './physics';
-
-export {
-  normalizeEngineInput,
-  type EngineInput,
-  type NormalizeInputArgs,
-  type PassengerTimetableMode,
-} from './normalizeInput';
-
-export {
-  generateDeparturesFromHeadway,
-  generateDirectionalDeparturesFromHeadway,
-  assignDeparturesToEarliestTimeline,
-  buildIntervalEndSecondByDepartureStart,
-  TIMETABLE_GENERATION_ALGORITHM,
-  type HeadwayDeparture,
-  type DirectionalHeadwayDeparture,
-  type TimetableGenerationAlgorithm,
-} from './generateDepartures';
-
-export {
-  sortTemplateTasks,
-  groupTasksByRow,
-  resolveTemplateTasks,
-  expandRowBlocks,
-} from './expand';
-
-export {
-  applyRotationCycleCompletion,
-  buildRotationCompletionTasks,
-  ROTATION_CYCLE_COMPLETION_ALGORITHM,
-} from './completeRotationCycles';
-
-export {
-  assignPassengerRoutesConstraintGreedy,
-  scoreRouteCandidate,
-  ROUTE_ASSIGNMENT_ALGORITHM,
-  type RouteAssignmentDecision,
-  type RouteAssignmentAlgorithm,
-} from './assignRoutes';
-
-export {
-  buildRouteSuccessorPolicy,
-  resolveStartInstanceId,
-  resolveNextInstanceId,
-  listNextInstanceCandidates,
-  estimatePolicyCycleSeconds,
-  resolveLockedRotationMinSeconds,
-  routeAssignmentAlgorithmId,
-  rotationCompletionAlgorithmId,
-  ROUTE_SUCCESSOR_ALGORITHM_GRAPH,
-  type RouteSuccessorPolicy,
-  type RouteSuccessorAlgorithm,
-} from './routeSuccessorPolicy';
-
-export {
-  validateTurnaroundLimits,
-  validateTimelineOverlaps,
-  validatePassengerHeadway,
-  validateTimelineCapacity,
-  validateRouteSwitchBuffers,
-  validateRotationCyclesComplete,
-  resolveHeadwaySecondsAtMinute,
-  resolvePairHeadwaySeconds,
-} from './validate';
-
-export {
-  enrichFeasibilityIssue,
-  resolveFeasibilityIssueMeta,
-  resolveFeasibilityIssueKind,
-  type FeasibilityIssueMeta,
-} from './feasibilityIssueMeta';
-
-export {
-  generateShiftSchedule,
-  type GenerateShiftScheduleInput,
-} from './generate';
+export type * from '@syncdrive/client-algorithms/features/shift-list/utils/schedule-engine/index';
+import { loadServerScheduleModule } from './serverModuleLoader';
+const _m: Record<string, any> = typeof window !== 'undefined' && typeof document !== 'undefined' ? {} : loadServerScheduleModule('schedule-engine/index');
+export const pushIssue: any = _m.pushIssue;
+export const minuteToSecond: any = _m.minuteToSecond;
+export const secondToMinute: any = _m.secondToMinute;
+export const SHIFT_SCHEDULE_DEFAULT_SWITCH_BUFFER_SECONDS: any = _m.SHIFT_SCHEDULE_DEFAULT_SWITCH_BUFFER_SECONDS;
+export const SHIFT_SCHEDULE_DEFAULT_DWELL_SLACK_SECONDS: any = _m.SHIFT_SCHEDULE_DEFAULT_DWELL_SLACK_SECONDS;
+export const SHIFT_SCHEDULE_CLOCK_ALIGN_SECONDS: any = _m.SHIFT_SCHEDULE_CLOCK_ALIGN_SECONDS;
+export const SHIFT_SCHEDULE_DEFAULT_RECOVERY_TIME_SECONDS: any = _m.SHIFT_SCHEDULE_DEFAULT_RECOVERY_TIME_SECONDS;
+export const SHIFT_SCHEDULE_DEFAULT_COLLISION_PROTECTION_SECONDS: any = _m.SHIFT_SCHEDULE_DEFAULT_COLLISION_PROTECTION_SECONDS;
+export const STATION_ARRIVAL_MAX_AVG_STRETCH: any = _m.STATION_ARRIVAL_MAX_AVG_STRETCH;
+export const normalizeSwitchBufferAfterSeconds: any = _m.normalizeSwitchBufferAfterSeconds;
+export const normalizeDwellSlackSeconds: any = _m.normalizeDwellSlackSeconds;
+export const normalizeMinimumRecoveryTimeSeconds: any = _m.normalizeMinimumRecoveryTimeSeconds;
+export const normalizeCollisionProtectionSeconds: any = _m.normalizeCollisionProtectionSeconds;
+export const applyDwellSlackSeconds: any = _m.applyDwellSlackSeconds;
+export const resolveStationDwellMode: any = _m.resolveStationDwellMode;
+export const stationDwellSkipsSlack: any = _m.stationDwellSkipsSlack;
+export const applyStationDwellWithSlack: any = _m.applyStationDwellWithSlack;
+export const snapUpToClockAlignSeconds: any = _m.snapUpToClockAlignSeconds;
+export const snapDownToClockAlignSeconds: any = _m.snapDownToClockAlignSeconds;
+export const isClockAlignedSeconds: any = _m.isClockAlignedSeconds;
+export const sortSelectedRoutesByExecutionOrder: any = _m.sortSelectedRoutesByExecutionOrder;
+export const sumStationDwellSeconds: any = _m.sumStationDwellSeconds;
+export const sumStationDwellSecondsWithSlack: any = _m.sumStationDwellSecondsWithSlack;
+export const areStationDwellsComplete: any = _m.areStationDwellsComplete;
+export const isStationDwellEntryComplete: any = _m.isStationDwellEntryComplete;
+export const isStationDwellRequired: any = _m.isStationDwellRequired;
+export const resolveStationDwellListRole: any = _m.resolveStationDwellListRole;
+export const formatStationDwellRoleLabel: any = _m.formatStationDwellRoleLabel;
+export const resolveRouteCycleSeconds: any = _m.resolveRouteCycleSeconds;
+export const resolveRouteMinTurnaroundBudgetSeconds: any = _m.resolveRouteMinTurnaroundBudgetSeconds;
+export const isMainlineRouteWithinTurnaroundLimit: any = _m.isMainlineRouteWithinTurnaroundLimit;
+export const resolveNextRouteInExecutionOrder: any = _m.resolveNextRouteInExecutionOrder;
+export const resolveInterTripGapSeconds: any = _m.resolveInterTripGapSeconds;
+export const shouldIncludeRecoveryForRouteSwitch: any = _m.shouldIncludeRecoveryForRouteSwitch;
+export const resolvePassengerRouteOccupancy: any = _m.resolvePassengerRouteOccupancy;
+export const resolveOccupancyClampedToTravelBounds: any = _m.resolveOccupancyClampedToTravelBounds;
+export const resolveFleetPhysicalHeadwayFloorSeconds: any = _m.resolveFleetPhysicalHeadwayFloorSeconds;
+export const resolveRouteRotationMinSeconds: any = _m.resolveRouteRotationMinSeconds;
+export const resolveRouteOriginStationId: any = _m.resolveRouteOriginStationId;
+export const resolveRouteTerminalStationId: any = _m.resolveRouteTerminalStationId;
+export const routesShareTurnaroundStation: any = _m.routesShareTurnaroundStation;
+export const buildRouteGroupsParamsFingerprint: any = _m.buildRouteGroupsParamsFingerprint;
+export const normalizeEngineInput: any = _m.normalizeEngineInput;
+export const generateDeparturesFromHeadway: any = _m.generateDeparturesFromHeadway;
+export const generateDirectionalDeparturesFromHeadway: any = _m.generateDirectionalDeparturesFromHeadway;
+export const assignDeparturesToEarliestTimeline: any = _m.assignDeparturesToEarliestTimeline;
+export const buildIntervalEndSecondByDepartureStart: any = _m.buildIntervalEndSecondByDepartureStart;
+export const TIMETABLE_GENERATION_ALGORITHM: any = _m.TIMETABLE_GENERATION_ALGORITHM;
+export const sortTemplateTasks: any = _m.sortTemplateTasks;
+export const groupTasksByRow: any = _m.groupTasksByRow;
+export const resolveTemplateTasks: any = _m.resolveTemplateTasks;
+export const expandRowBlocks: any = _m.expandRowBlocks;
+export const applyRotationCycleCompletion: any = _m.applyRotationCycleCompletion;
+export const buildRotationCompletionTasks: any = _m.buildRotationCompletionTasks;
+export const ROTATION_CYCLE_COMPLETION_ALGORITHM: any = _m.ROTATION_CYCLE_COMPLETION_ALGORITHM;
+export const assignPassengerRoutesConstraintGreedy: any = _m.assignPassengerRoutesConstraintGreedy;
+export const scoreRouteCandidate: any = _m.scoreRouteCandidate;
+export const ROUTE_ASSIGNMENT_ALGORITHM: any = _m.ROUTE_ASSIGNMENT_ALGORITHM;
+export const buildRouteSuccessorPolicy: any = _m.buildRouteSuccessorPolicy;
+export const resolveStartInstanceId: any = _m.resolveStartInstanceId;
+export const resolveNextInstanceId: any = _m.resolveNextInstanceId;
+export const listNextInstanceCandidates: any = _m.listNextInstanceCandidates;
+export const estimatePolicyCycleSeconds: any = _m.estimatePolicyCycleSeconds;
+export const resolveLockedRotationMinSeconds: any = _m.resolveLockedRotationMinSeconds;
+export const routeAssignmentAlgorithmId: any = _m.routeAssignmentAlgorithmId;
+export const rotationCompletionAlgorithmId: any = _m.rotationCompletionAlgorithmId;
+export const ROUTE_SUCCESSOR_ALGORITHM_GRAPH: any = _m.ROUTE_SUCCESSOR_ALGORITHM_GRAPH;
+export const validateTurnaroundLimits: any = _m.validateTurnaroundLimits;
+export const validateTimelineOverlaps: any = _m.validateTimelineOverlaps;
+export const validatePassengerHeadway: any = _m.validatePassengerHeadway;
+export const validateTimelineCapacity: any = _m.validateTimelineCapacity;
+export const validateRouteSwitchBuffers: any = _m.validateRouteSwitchBuffers;
+export const validateRotationCyclesComplete: any = _m.validateRotationCyclesComplete;
+export const resolveHeadwaySecondsAtMinute: any = _m.resolveHeadwaySecondsAtMinute;
+export const resolvePairHeadwaySeconds: any = _m.resolvePairHeadwaySeconds;
+export const enrichFeasibilityIssue: any = _m.enrichFeasibilityIssue;
+export const resolveFeasibilityIssueMeta: any = _m.resolveFeasibilityIssueMeta;
+export const resolveFeasibilityIssueKind: any = _m.resolveFeasibilityIssueKind;
+export const generateShiftSchedule: any = _m.generateShiftSchedule;

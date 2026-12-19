@@ -219,6 +219,36 @@
         ]
       }
     },
+    "/syncdrive-api/order/dispatch-day": {
+      "get": {
+        "operationId": "OrderController_dispatchDay",
+        "parameters": [
+          {
+            "name": "day",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          },
+          "401": {
+            "description": "401 INVALID_API_KEY：金鑰缺漏、無效或過期"
+          },
+          "403": {
+            "description": "403 VEHICLE_NOT_AUTHORIZED：非授權車輛的訂單／動作"
+          }
+        },
+        "summary": "派遣調度管理：某營運日實際派出的訂單（預設今天）",
+        "tags": [
+          "Operation Orders"
+        ]
+      }
+    },
     "/syncdrive-api/order/detail": {
       "get": {
         "operationId": "OrderController_orderDetail",
@@ -360,6 +390,23 @@
             }
           }
         ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "operating_at": {
+                    "type": "integer",
+                    "format": "int64",
+                    "description": "車端共用營運時鐘上的事件時刻；省略時以中心接收時刻換算"
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "更新後之訂單"
@@ -386,6 +433,43 @@
         "tags": [
           "Operation Orders",
           "對外｜營運任務"
+        ]
+      }
+    },
+    "/syncdrive-api/order/cancel/{id}": {
+      "put": {
+        "description": "行控人員在班表部署清單裡按下取消。只允許 PENDING、PROCESSING 兩種狀態；END／FAULTED 已是終態，回 400。本端點只負責發起：立刻在訂單 payload 寫下 cancel_requested_at 作為權威事實，並發布 MQTT v1/vtms/{vehicle_code}/operation/cancel 作低延遲通知（retain false，車端可能錯過）。訂單的實際結案仍由車端依既有協議呼叫updateOrderProgress?status=FAULTED，中心端這裡不代為轉狀態。重複呼叫同一張已請求取消的單，冪等回傳、不重發 MQTT。",
+        "operationId": "OrderController_cancelOrder",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "更新後之訂單（payload 含 cancel_requested_at）"
+          },
+          "400": {
+            "description": "400 ORDER_ALREADY_CLOSED：訂單已是終態"
+          },
+          "401": {
+            "description": "401 INVALID_API_KEY：金鑰缺漏、無效或過期"
+          },
+          "403": {
+            "description": "403 VEHICLE_NOT_AUTHORIZED：非授權車輛的訂單／動作"
+          },
+          "404": {
+            "description": "訂單不存在"
+          }
+        },
+        "summary": "中心端主動取消訂單（內部用，不對外）",
+        "tags": [
+          "Operation Orders"
         ]
       }
     },
@@ -439,6 +523,267 @@
         "tags": [
           "Operation Orders",
           "對外｜營運任務"
+        ]
+      }
+    },
+    "/syncdrive-api/order/schedule/options": {
+      "get": {
+        "operationId": "ScheduledOrderController_options",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "ScheduledOrder"
+        ]
+      }
+    },
+    "/syncdrive-api/order/schedule/calendar": {
+      "get": {
+        "operationId": "ScheduledOrderController_calendar",
+        "parameters": [
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "vehicle_code",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit_per_group",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "ScheduledOrder"
+        ]
+      }
+    },
+    "/syncdrive-api/order/schedule/detail": {
+      "get": {
+        "operationId": "ScheduledOrderController_detail",
+        "parameters": [
+          {
+            "name": "source",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "ScheduledOrder"
+        ]
+      }
+    },
+    "/syncdrive-api/order/schedule/records/options": {
+      "get": {
+        "operationId": "ScheduledOrderController_recordOptions",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "ScheduledOrder"
+        ]
+      }
+    },
+    "/syncdrive-api/order/schedule/records": {
+      "get": {
+        "operationId": "ScheduledOrderController_records",
+        "parameters": [
+          {
+            "name": "keyword",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "vehicle_code",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "category",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page_size",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort_by",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "direction",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "snapshot",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "ScheduledOrder"
+        ]
+      }
+    },
+    "/syncdrive-api/order/schedule/records/detail": {
+      "get": {
+        "operationId": "ScheduledOrderController_recordDetail",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "ScheduledOrder"
+        ]
+      }
+    },
+    "/syncdrive-api/order/schedule/{id}/cancel": {
+      "post": {
+        "operationId": "ScheduledOrderController_cancel",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "ScheduledOrder"
+        ]
+      }
+    },
+    "/syncdrive-api/order/schedule": {
+      "post": {
+        "operationId": "ScheduledOrderController_create",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "ScheduledOrder"
         ]
       }
     },
@@ -728,6 +1073,21 @@
         ]
       }
     },
+    "/syncdrive-api/map/track-gen/build-graph": {
+      "post": {
+        "operationId": "MapController_buildTrackGenGraph",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "於後端核心由 OpenDRIVE 車道中心線建立軌道拓樸與道岔圖",
+        "tags": [
+          "Map"
+        ]
+      }
+    },
     "/syncdrive-api/map/{mapId}/waypoints": {
       "get": {
         "operationId": "MapController_getWaypoints",
@@ -749,6 +1109,1336 @@
         "summary": "擷取地圖途經點（Waypoint 代號）",
         "tags": [
           "Map"
+        ]
+      }
+    },
+    "/syncdrive-api/system/health/snapshot": {
+      "get": {
+        "operationId": "SystemHealthController_snapshot",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "取得主機資源與核心服務即時監測狀態",
+        "tags": [
+          "SystemHealth"
+        ]
+      }
+    },
+    "/syncdrive-api/system/health/history": {
+      "get": {
+        "operationId": "SystemHealthController_history",
+        "parameters": [
+          {
+            "name": "range",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": [
+                "1h",
+                "6h",
+                "24h"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "取得主機資源歷史趨勢（記憶體環形緩衝，程序重啟後清空）",
+        "tags": [
+          "SystemHealth"
+        ]
+      }
+    },
+    "/syncdrive-api/system/health/thresholds": {
+      "get": {
+        "operationId": "SystemHealthController_getThresholds",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "取得系統共用監測閾值設定（system_settings）",
+        "tags": [
+          "SystemHealth"
+        ]
+      },
+      "put": {
+        "operationId": "SystemHealthController_putThresholds",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "description": "四項指標的通知人員與閾值條件",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "儲存系統共用監測閾值設定（所有操作人員共用）",
+        "tags": [
+          "SystemHealth"
+        ]
+      }
+    },
+    "/syncdrive-api/system/foundation/settings": {
+      "get": {
+        "operationId": "SystemFoundationController_getSettings",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "取得系統基礎設定（全系統共用；密碼已遮罩）",
+        "tags": [
+          "SystemFoundation"
+        ]
+      },
+      "put": {
+        "operationId": "SystemFoundationController_putSettings",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "description": "系統基礎設定完整物件",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "儲存系統基礎設定（全系統共用）",
+        "tags": [
+          "SystemFoundation"
+        ]
+      }
+    },
+    "/syncdrive-api/system/foundation/vehicle-speed-limits": {
+      "get": {
+        "operationId": "SystemFoundationController_getVehicleSpeedLimits",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "車輛最高設計車速與解除後恢復車速（全域參數）",
+        "tags": [
+          "SystemFoundation"
+        ]
+      }
+    },
+    "/syncdrive-api/system/foundation/ssl/certificate": {
+      "get": {
+        "operationId": "SystemFoundationController_getCertificateStatus",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "取得 HTTPS 傳輸憑證狀態（僅公開 metadata，不含私鑰）",
+        "tags": [
+          "SystemFoundation"
+        ]
+      },
+      "put": {
+        "operationId": "SystemFoundationController_rotateCertificate",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RotateHttpsCertificateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "上傳／輪替 HTTPS 憑證與私鑰（私鑰只寫入磁碟，回應不含私鑰）",
+        "tags": [
+          "SystemFoundation"
+        ]
+      }
+    },
+    "/syncdrive-api/datasource/definitions": {
+      "get": {
+        "operationId": "DatasourceController_listDefinitions",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Datasource"
+        ]
+      }
+    },
+    "/syncdrive-api/datasource/definitions/{sourceKey}": {
+      "put": {
+        "operationId": "DatasourceController_saveDefinition",
+        "parameters": [
+          {
+            "name": "sourceKey",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Datasource"
+        ]
+      },
+      "delete": {
+        "operationId": "DatasourceController_deleteDefinition",
+        "parameters": [
+          {
+            "name": "sourceKey",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Datasource"
+        ]
+      }
+    },
+    "/syncdrive-api/datasource/ping": {
+      "get": {
+        "operationId": "DatasourceController_ping",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "測試後端資料庫連線狀態",
+        "tags": [
+          "Datasource"
+        ]
+      }
+    },
+    "/syncdrive-api/datasource/tables": {
+      "get": {
+        "operationId": "DatasourceController_getTables",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "取得 public schema 下所有資料表清單",
+        "tags": [
+          "Datasource"
+        ]
+      }
+    },
+    "/syncdrive-api/datasource/schema": {
+      "get": {
+        "operationId": "DatasourceController_getSchema",
+        "parameters": [
+          {
+            "name": "table",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "取得指定資料表的欄位結構",
+        "tags": [
+          "Datasource"
+        ]
+      }
+    },
+    "/syncdrive-api/datasource/query": {
+      "post": {
+        "operationId": "DatasourceController_runQuery",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "example": {
+                  "query": "SELECT vehicle_code, (raw_payload->'kinematics'->>'velocity')::float AS velocity_mps, timestamp FROM telemetry_logs ORDER BY timestamp DESC",
+                  "limit": 100
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "執行 SELECT 查詢並回傳結果（限 SELECT）",
+        "tags": [
+          "Datasource"
+        ]
+      }
+    },
+    "/syncdrive-api/datasource/seed-panels": {
+      "post": {
+        "operationId": "DatasourceController_seedPanels",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "載入儀表板事件／班次示範資料到資料庫",
+        "tags": [
+          "Datasource"
+        ]
+      }
+    },
+    "/syncdrive-api/datasource/seed-vehicles": {
+      "post": {
+        "operationId": "DatasourceController_seedVehicles",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "載入儀表板 PMS 車輛與調度訂單示範資料",
+        "tags": [
+          "Datasource"
+        ]
+      }
+    },
+    "/syncdrive-api/datasource/seed-dashboard": {
+      "post": {
+        "operationId": "DatasourceController_seedDashboard",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "載入儀表板全部示範資料（車輛 + 事件 + 運能 + 整備）",
+        "tags": [
+          "Datasource"
+        ]
+      }
+    },
+    "/syncdrive-api/vehicle-definitions": {
+      "get": {
+        "operationId": "VehicleDefinitionController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "車輛模型清單",
+        "tags": [
+          "Vehicle Definitions"
+        ]
+      }
+    },
+    "/syncdrive-api/vehicle-definitions/{definitionKey}": {
+      "get": {
+        "operationId": "VehicleDefinitionController_findOne",
+        "parameters": [
+          {
+            "name": "definitionKey",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "單一車輛模型",
+        "tags": [
+          "Vehicle Definitions"
+        ]
+      },
+      "put": {
+        "operationId": "VehicleDefinitionController_upsert",
+        "parameters": [
+          {
+            "name": "definitionKey",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-syncdrive-operator",
+            "required": true,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "新增或修改一個模型（修改要帶 baseVersion；版本不符回 409，不覆蓋）",
+        "tags": [
+          "Vehicle Definitions"
+        ]
+      },
+      "delete": {
+        "operationId": "VehicleDefinitionController_remove",
+        "parameters": [
+          {
+            "name": "definitionKey",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "刪除模型（仍被引用時拒絕）",
+        "tags": [
+          "Vehicle Definitions"
+        ]
+      }
+    },
+    "/syncdrive-api/vehicle-definitions/{definitionKey}/references": {
+      "get": {
+        "operationId": "VehicleDefinitionController_references",
+        "parameters": [
+          {
+            "name": "definitionKey",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "哪些地圖、儀表板元件、預設設定正在使用這個模型",
+        "tags": [
+          "Vehicle Definitions"
+        ]
+      }
+    },
+    "/syncdrive-api/map-vehicle-settings": {
+      "get": {
+        "operationId": "MapVehicleSettingsController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "各地圖的車輛模型設定與系統預設模型",
+        "tags": [
+          "Vehicle Definitions"
+        ]
+      },
+      "put": {
+        "operationId": "MapVehicleSettingsController_setDefault",
+        "parameters": [
+          {
+            "name": "x-syncdrive-operator",
+            "required": true,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "設定系統預設車輛模型與顯示尺寸（地圖沒有自己的設定時使用；defaultSetting=null 清除）",
+        "tags": [
+          "Vehicle Definitions"
+        ]
+      }
+    },
+    "/syncdrive-api/map-vehicle-settings/migrations": {
+      "get": {
+        "operationId": "MapVehicleSettingsController_migrations",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "車輛模型設定遷移紀錄",
+        "tags": [
+          "Vehicle Definitions"
+        ]
+      },
+      "post": {
+        "operationId": "MapVehicleSettingsController_migrate",
+        "parameters": [
+          {
+            "name": "dry_run",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-syncdrive-operator",
+            "required": true,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "把儀表板載具容器的模型與尺寸搬成地圖設定（dry_run=1 只產生報告）",
+        "tags": [
+          "Vehicle Definitions"
+        ]
+      }
+    },
+    "/syncdrive-api/map-vehicle-settings/migrations/{migrationId}/rollback": {
+      "post": {
+        "operationId": "MapVehicleSettingsController_rollback",
+        "parameters": [
+          {
+            "name": "migrationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-syncdrive-operator",
+            "required": true,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "回復一次遷移（只刪除遷移後沒被改過的設定）",
+        "tags": [
+          "Vehicle Definitions"
+        ]
+      }
+    },
+    "/syncdrive-api/map-vehicle-settings/{mapId}": {
+      "get": {
+        "operationId": "MapVehicleSettingsController_resolve",
+        "parameters": [
+          {
+            "name": "mapId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "解析某張地圖要用的車輛模型與顯示設定",
+        "tags": [
+          "Vehicle Definitions"
+        ]
+      },
+      "put": {
+        "operationId": "MapVehicleSettingsController_put",
+        "parameters": [
+          {
+            "name": "mapId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-syncdrive-operator",
+            "required": true,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "設定某張地圖的車輛模型與顯示尺寸",
+        "tags": [
+          "Vehicle Definitions"
+        ]
+      },
+      "delete": {
+        "operationId": "MapVehicleSettingsController_remove",
+        "parameters": [
+          {
+            "name": "mapId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "移除某張地圖的車輛模型設定（改用系統預設）",
+        "tags": [
+          "Vehicle Definitions"
+        ]
+      }
+    },
+    "/syncdrive-api/vehicle-history/vehicles": {
+      "get": {
+        "operationId": "VehicleHistoryController_vehicles",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "可調查的載具（已註冊，含停用）",
+        "tags": [
+          "運行管理紀錄"
+        ]
+      }
+    },
+    "/syncdrive-api/vehicle-history/resolve/range": {
+      "get": {
+        "operationId": "VehicleHistoryController_resolveRange",
+        "parameters": [
+          {
+            "name": "vehicle_id",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tz",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "調查載具＋時間區間：可回放範圍、該車紀錄數、錄製涵蓋",
+        "tags": [
+          "運行管理紀錄"
+        ]
+      }
+    },
+    "/syncdrive-api/vehicle-history/resolve/shift": {
+      "get": {
+        "operationId": "VehicleHistoryController_resolveShift",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "vehicle_id",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "班次唯一碼：那一次執行的實際範圍與實際載具（多台時需指定 vehicle_id）",
+        "tags": [
+          "運行管理紀錄"
+        ]
+      }
+    },
+    "/syncdrive-api/vehicle-history/snapshot": {
+      "get": {
+        "operationId": "VehicleHistoryController_snapshot",
+        "parameters": [
+          {
+            "name": "vehicle_id",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "at",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "seq",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "scope",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "游標當下各狀態來源的最後一筆（scope=vehicle 調查載具／background 背景）",
+        "tags": [
+          "運行管理紀錄"
+        ]
+      }
+    },
+    "/syncdrive-api/vehicle-history/frames": {
+      "get": {
+        "operationId": "VehicleHistoryController_frames",
+        "parameters": [
+          {
+            "name": "vehicle_id",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "after_t",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "after_seq",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "scope",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "分段資料（先依範圍篩選再分頁），依 (收到時間, 序號) 排序，含下一段游標",
+        "tags": [
+          "運行管理紀錄"
+        ]
+      }
+    },
+    "/syncdrive-api/vehicle-history/neighbor": {
+      "get": {
+        "operationId": "VehicleHistoryController_neighbor",
+        "parameters": [
+          {
+            "name": "vehicle_id",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "at",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "dir",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "min",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "max",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "調查載具在游標前一筆／後一筆自己的紀錄",
+        "tags": [
+          "運行管理紀錄"
+        ]
+      }
+    },
+    "/syncdrive-api/vehicle-history/map": {
+      "get": {
+        "operationId": "VehicleHistoryController_map",
+        "parameters": [
+          {
+            "name": "hash",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "當時的地圖快照（依內容雜湊）",
+        "tags": [
+          "運行管理紀錄"
+        ]
+      }
+    },
+    "/syncdrive-api/vehicle-history/vehicle-events": {
+      "get": {
+        "operationId": "VehicleHistoryController_vehicleEvents",
+        "parameters": [
+          {
+            "name": "vehicle_id",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "調查載具截至游標的事件與指令紀錄",
+        "tags": [
+          "運行管理紀錄"
+        ]
+      }
+    },
+    "/syncdrive-api/auth/login": {
+      "post": {
+        "operationId": "AuthController_login",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/syncdrive-api/auth/me": {
+      "get": {
+        "operationId": "AuthController_me",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/syncdrive-api/auth/logout": {
+      "post": {
+        "operationId": "AuthController_logout",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/syncdrive-api/access-control/accounts": {
+      "get": {
+        "operationId": "AccessController_accounts",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Access"
+        ]
+      },
+      "post": {
+        "operationId": "AccessController_createAccount",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateAccountDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Access"
+        ]
+      }
+    },
+    "/syncdrive-api/access-control/accounts/{id}/reset-password": {
+      "post": {
+        "operationId": "AccessController_resetPassword",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResetPasswordDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Access"
+        ]
+      }
+    },
+    "/syncdrive-api/access-control/accounts/{id}": {
+      "delete": {
+        "operationId": "AccessController_deleteAccount",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Access"
+        ]
+      }
+    },
+    "/syncdrive-api/access-control/accounts/{id}/roles": {
+      "patch": {
+        "operationId": "AccessController_updateAccountRoles",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateAccountRolesDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Access"
+        ]
+      }
+    },
+    "/syncdrive-api/access-control/roles/options": {
+      "get": {
+        "operationId": "AccessController_roleOptions",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Access"
+        ]
+      }
+    },
+    "/syncdrive-api/access-control/roles": {
+      "get": {
+        "operationId": "AccessController_roles",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Access"
+        ]
+      },
+      "post": {
+        "operationId": "AccessController_createRole",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveRoleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Access"
+        ]
+      }
+    },
+    "/syncdrive-api/access-control/roles/{id}": {
+      "get": {
+        "operationId": "AccessController_role",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Access"
+        ]
+      },
+      "patch": {
+        "operationId": "AccessController_updateRole",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveRoleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Access"
+        ]
+      },
+      "delete": {
+        "operationId": "AccessController_deleteRole",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Access"
+        ]
+      }
+    },
+    "/syncdrive-api/access-control/permissions": {
+      "get": {
+        "operationId": "AccessController_permissions",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Access"
+        ]
+      }
+    },
+    "/syncdrive-api/access-control/permissions/catalog": {
+      "get": {
+        "operationId": "AccessController_permissionCatalog",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Access"
         ]
       }
     },
@@ -789,6 +2479,43 @@
         ]
       }
     },
+    "/syncdrive-api/psd-control/door-command": {
+      "post": {
+        "operationId": "DoorControlController_send",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "PSD control"
+        ]
+      }
+    },
+    "/syncdrive-api/psd-control/door-command/{id}": {
+      "get": {
+        "operationId": "DoorControlController_status",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "PSD control"
+        ]
+      }
+    },
     "/syncdrive-api/vehicles": {
       "get": {
         "operationId": "VehicleController_list",
@@ -814,6 +2541,135 @@
           }
         },
         "summary": "取得所有車輛當前狀態快照 (Cold Start Snapshot)",
+        "tags": [
+          "vehicles"
+        ]
+      }
+    },
+    "/syncdrive-api/vehicles/registry": {
+      "get": {
+        "operationId": "VehicleController_registry",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "載具註冊清單",
+        "tags": [
+          "vehicles"
+        ]
+      },
+      "post": {
+        "operationId": "VehicleController_createRegistry",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateVehicleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "完成載具註冊並分配穩定通訊身分",
+        "tags": [
+          "vehicles"
+        ]
+      }
+    },
+    "/syncdrive-api/vehicles/registry/identity-availability": {
+      "get": {
+        "operationId": "VehicleController_identityAvailability",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "檢查載具通訊身分是否可用",
+        "tags": [
+          "vehicles"
+        ]
+      }
+    },
+    "/syncdrive-api/vehicles/registry/{id}": {
+      "get": {
+        "operationId": "VehicleController_registryDetail",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "載具註冊詳情與串接資訊",
+        "tags": [
+          "vehicles"
+        ]
+      },
+      "patch": {
+        "operationId": "VehicleController_updateRegistry",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateVehicleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "編輯載具名稱與里程基準",
+        "tags": [
+          "vehicles"
+        ]
+      },
+      "delete": {
+        "operationId": "VehicleController_removeRegistry",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "移除載具並撤銷其外部存取",
+        "tags": [
+          "vehicles"
+        ]
+      }
+    },
+    "/syncdrive-api/vehicles/registry/{id}/service": {
+      "patch": {
+        "operationId": "VehicleController_updateService",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateVehicleServiceDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "設定是否允許派發新任務",
         "tags": [
           "vehicles"
         ]
@@ -960,14 +2816,6 @@
             }
           },
           {
-            "name": "publish_status",
-            "required": true,
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
             "name": "page",
             "required": true,
             "in": "query",
@@ -1066,7 +2914,7 @@
             "description": "缺少或不正確的 x-api-key 標頭"
           },
           "404": {
-            "description": "庫內沒有任何含排班結果的班表"
+            "description": "庫內沒有任何含排班結果的班表：回 {\"error\":\"NO_TIMETABLE\",\"detail\":\"…\"}"
           }
         },
         "security": [
@@ -1129,7 +2977,7 @@
             "description": "缺少或不正確的 x-api-key 標頭"
           },
           "404": {
-            "description": "庫內沒有任何含排班結果的班表"
+            "description": "庫內沒有任何含排班結果的班表：回 {\"error\":\"NO_TIMETABLE\",\"detail\":\"…\"}"
           }
         },
         "security": [
@@ -1227,30 +3075,6 @@
         ]
       }
     },
-    "/syncdrive-api/operation-shift/detail/{id}/publish": {
-      "post": {
-        "operationId": "OperationShiftController_publishShift",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "201": {
-            "description": ""
-          }
-        },
-        "summary": "發布班表（供 timetable API 優先讀取）",
-        "tags": [
-          "Operation Shifts"
-        ]
-      }
-    },
     "/syncdrive-api/operation-shift/detail/{id}/deploy": {
       "post": {
         "operationId": "OperationShiftController_deployShift",
@@ -1269,7 +3093,31 @@
             "description": ""
           }
         },
-        "summary": "部署班表為使用中（同時發布；其他使用中班表改為閒置）",
+        "summary": "部署班表為使用中（先做排班安全檢查）；已有其他使用中的班表要先停用，否則回 409",
+        "tags": [
+          "Operation Shifts"
+        ]
+      }
+    },
+    "/syncdrive-api/operation-shift/detail/{id}/stop": {
+      "post": {
+        "operationId": "OperationShiftController_stopShift",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "停用使用中的班表（部署新班表前的第一步；同時暫停調度、不再發新訂單，已發出的照常跑完）",
         "tags": [
           "Operation Shifts"
         ]
@@ -1323,130 +3171,18 @@
         ]
       }
     },
-    "/syncdrive-api/datasource/ping": {
-      "get": {
-        "operationId": "DatasourceController_ping",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "summary": "測試後端資料庫連線狀態",
-        "tags": [
-          "Datasource"
-        ]
-      }
-    },
-    "/syncdrive-api/datasource/tables": {
-      "get": {
-        "operationId": "DatasourceController_getTables",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "summary": "取得 public schema 下所有資料表清單",
-        "tags": [
-          "Datasource"
-        ]
-      }
-    },
-    "/syncdrive-api/datasource/schema": {
-      "get": {
-        "operationId": "DatasourceController_getSchema",
-        "parameters": [
-          {
-            "name": "table",
-            "required": true,
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "summary": "取得指定資料表的欄位結構",
-        "tags": [
-          "Datasource"
-        ]
-      }
-    },
-    "/syncdrive-api/datasource/query": {
+    "/syncdrive-api/operation-shift/engine/generate": {
       "post": {
-        "operationId": "DatasourceController_runQuery",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "example": {
-                  "query": "SELECT vehicle_code, (raw_payload->'kinematics'->>'velocity')::float AS velocity_mps, timestamp FROM telemetry_logs ORDER BY timestamp DESC",
-                  "limit": 100
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": ""
-          }
-        },
-        "summary": "執行 SELECT 查詢並回傳結果（限 SELECT）",
-        "tags": [
-          "Datasource"
-        ]
-      }
-    },
-    "/syncdrive-api/datasource/seed-panels": {
-      "post": {
-        "operationId": "DatasourceController_seedPanels",
+        "operationId": "OperationShiftController_runScheduleEngine",
         "parameters": [],
         "responses": {
           "201": {
             "description": ""
           }
         },
-        "summary": "載入儀表板事件／班次示範資料到資料庫",
+        "summary": "於後端背景執行緒執行排班引擎並以 NDJSON 串流回傳進度與結果",
         "tags": [
-          "Datasource"
-        ]
-      }
-    },
-    "/syncdrive-api/datasource/seed-vehicles": {
-      "post": {
-        "operationId": "DatasourceController_seedVehicles",
-        "parameters": [],
-        "responses": {
-          "201": {
-            "description": ""
-          }
-        },
-        "summary": "載入儀表板 PMS 車輛與調度訂單示範資料",
-        "tags": [
-          "Datasource"
-        ]
-      }
-    },
-    "/syncdrive-api/datasource/seed-dashboard": {
-      "post": {
-        "operationId": "DatasourceController_seedDashboard",
-        "parameters": [],
-        "responses": {
-          "201": {
-            "description": ""
-          }
-        },
-        "summary": "載入儀表板全部示範資料（車輛 + 事件 + 運能 + 整備）",
-        "tags": [
-          "Datasource"
+          "Operation Shifts"
         ]
       }
     },
@@ -1470,6 +3206,751 @@
         },
         "tags": [
           "Facility"
+        ]
+      }
+    },
+    "/syncdrive-api/facility/maintenance-distribution": {
+      "get": {
+        "operationId": "MaintenanceDistributionController_getMaintenanceDistribution",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "MaintenanceDistribution"
+        ]
+      }
+    },
+    "/syncdrive-api/facility/vehicle-distribution": {
+      "get": {
+        "operationId": "MaintenanceDistributionController_getVehicleDistribution",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "MaintenanceDistribution"
+        ]
+      }
+    },
+    "/syncdrive-api/maintenance-task/list": {
+      "get": {
+        "operationId": "MaintenanceTaskController_listTasks",
+        "parameters": [
+          {
+            "name": "keyword",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "usage_status",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page_size",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "整備任務列表（分頁、篩選）",
+        "tags": [
+          "Maintenance Tasks"
+        ]
+      }
+    },
+    "/syncdrive-api/maintenance-task/check-name": {
+      "get": {
+        "operationId": "MaintenanceTaskController_checkName",
+        "parameters": [
+          {
+            "name": "name",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "exclude_id",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "檢查整備任務名稱是否唯一",
+        "tags": [
+          "Maintenance Tasks"
+        ]
+      }
+    },
+    "/syncdrive-api/maintenance-task/detail/{id}": {
+      "get": {
+        "operationId": "MaintenanceTaskController_getTaskDetail",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "取得整備任務詳情（含 body）",
+        "tags": [
+          "Maintenance Tasks"
+        ]
+      },
+      "patch": {
+        "operationId": "MaintenanceTaskController_updateDraft",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "更新整備任務草稿",
+        "tags": [
+          "Maintenance Tasks"
+        ]
+      },
+      "delete": {
+        "operationId": "MaintenanceTaskController_deleteTask",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "刪除整備任務",
+        "tags": [
+          "Maintenance Tasks"
+        ]
+      }
+    },
+    "/syncdrive-api/maintenance-task/draft": {
+      "post": {
+        "operationId": "MaintenanceTaskController_createDraft",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "建立整備任務草稿",
+        "tags": [
+          "Maintenance Tasks"
+        ]
+      }
+    },
+    "/syncdrive-api/dispatch/daily-plan": {
+      "get": {
+        "description": "班次中心的統計範圍。day 省略為目前營運日。當天沒有採用紀錄時採用部署中的班表並記下；過去的日子沒有紀錄就回 adopted=false，不拿現在的班表回填。",
+        "operationId": "DispatchController_dailyPlan",
+        "parameters": [
+          {
+            "name": "day",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "某營運日採用的每日計畫",
+        "tags": [
+          "即時調度引擎"
+        ]
+      }
+    },
+    "/syncdrive-api/dispatch/daily-plan/adopt": {
+      "post": {
+        "description": "模擬器「部署並開始」、維運手動切換用。operating_day 省略為目前營運日。expected_plan_digest 有給時，班表目前展開的版本必須相同（載入後被改過就回 409）。回傳切換結果：前後版本與載客班次數；舊版本的訂單保留，但不計入新版本的完成數。",
+        "operationId": "DispatchController_adoptDailyPlan",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "部署每日計畫（明確切換該營運日採用的班表）",
+        "tags": [
+          "即時調度引擎"
+        ]
+      }
+    },
+    "/syncdrive-api/dispatch/operating-clock": {
+      "get": {
+        "description": "目前營運日、營運時刻、倍速、是否暫停／中斷。正式營運時營運時間＝實際時間；加速重播時由執行端推進。儀表板的班次狀態、延誤、ETA、倒數都以這個時鐘為準。",
+        "operationId": "DispatchController_operatingClockSnapshot",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "營運時鐘",
+        "tags": [
+          "即時調度引擎"
+        ]
+      },
+      "post": {
+        "description": "mode=replay 時帶 run_id、operating_day、operating_now（此刻的營運時刻，毫秒）、rate（1～180）、paused、ended、lag_ms；執行中要定期回報（心跳），超過 15 秒沒消息畫面會標示中斷。mode=realtime 回到實際時間。可帶 expected_run_id（目前時鐘的執行 ID，realtime 為 null）：與目前不符時回 409，不覆蓋別人正在推進的時鐘。",
+        "operationId": "DispatchController_updateOperatingClock",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "推進營運時鐘（執行端用）",
+        "tags": [
+          "即時調度引擎"
+        ]
+      }
+    },
+    "/syncdrive-api/dispatch/status": {
+      "get": {
+        "description": "目前部署中的班表、今日班次數、已下訂單數、接下來十班、最近下的十張訂單。",
+        "operationId": "DispatchController_status",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "調度引擎狀態",
+        "tags": [
+          "即時調度引擎"
+        ]
+      }
+    },
+    "/syncdrive-api/dispatch/plan": {
+      "get": {
+        "description": "把部署中的班表展開成今日全部待下訂單。純讀取，不會發訂單，可用來對照班表與實際指派。`full=1` 時每筆多帶完整起訖點與站序（含各站計畫時刻），供外部工具（例如模擬器的整日班表重播）自行組出訂單內容，不需要重新展開班表。",
+        "operationId": "DispatchController_plan",
+        "parameters": [
+          {
+            "name": "full",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "今日完整調度計畫",
+        "tags": [
+          "即時調度引擎"
+        ]
+      }
+    },
+    "/syncdrive-api/dispatch/plan/shift/{shiftId}": {
+      "get": {
+        "description": "依班表 ID 展開成今日全部任務（正線、出入廠／轉場、整備），與正式調度同一套展開與車輛指派。找不到該班表回 404，不會退回部署中或最新的班表。回傳班表製作／儲存時間、引用地圖、能否模擬與原因、版本摘要（identity）。純讀取：不下訂單、不發布、不改使用狀態。`full=1` 時每筆多帶完整起訖點與站序；`map=1` 時附上引用地圖的完整內容；`day=YYYY-MM-DD` 展開指定營運日。",
+        "operationId": "DispatchController_planForShift",
+        "parameters": [
+          {
+            "name": "shiftId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "full",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "map",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "day",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "指定班表的完整執行計畫（模擬器依班表 ID 載入用）",
+        "tags": [
+          "即時調度引擎"
+        ]
+      }
+    },
+    "/syncdrive-api/dispatch/simulation/runs/{runId}": {
+      "get": {
+        "description": "模擬器建單時在 payload 帶 plan_run_id／plan_shift_id／plan_load_digest／plan_run_total。每張單只歸一類：已建單未開始、執行中、車輛故障結案待確認、中心端取消待結案、已完成、已中止、故障結案。「開始」只認車端 REST 回報（vehicle_progress_at.PROCESSING），中心端寫的完成時間不算車端證據。本輪計畫數取自訂單上的 plan_run_total；沒建單的計畫項以 not_created 列出（伺服器無法區分未發送與建單失敗）。outcome 只有在所有已建訂單結案、而且建單數等於計畫數時才可能是 all_completed。純讀取。",
+        "operationId": "DispatchController_simulationRun",
+        "parameters": [
+          {
+            "name": "runId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "模擬執行進度（依訂單 payload.plan_run_id 追溯）",
+        "tags": [
+          "即時調度引擎"
+        ]
+      }
+    },
+    "/syncdrive-api/dispatch/dry-run": {
+      "get": {
+        "description": "照現在時刻算出「這一刻會下哪些訂單」，但不真的下。上線前對時用。",
+        "operationId": "DispatchController_dryRun",
+        "parameters": [
+          {
+            "name": "at",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "試跑一次檢查",
+        "tags": [
+          "即時調度引擎"
+        ]
+      }
+    },
+    "/syncdrive-api/dispatch/enable": {
+      "post": {
+        "description": "停用時保留既有訂單，只是不再發新的。狀態保存於資料庫，重啟後不會自行恢復。",
+        "operationId": "DispatchController_setEnabled",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "線上開關",
+        "tags": [
+          "即時調度引擎"
+        ]
+      }
+    },
+    "/syncdrive-api/operation-metrics/shift-center": {
+      "get": {
+        "operationId": "OperationMetricsController_getShiftCenter",
+        "parameters": [
+          {
+            "name": "date",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "start",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "OperationMetrics"
+        ]
+      }
+    },
+    "/syncdrive-api/operation-metrics/capacity-summary": {
+      "get": {
+        "operationId": "OperationMetricsController_getCapacitySummary",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "OperationMetrics"
+        ]
+      }
+    },
+    "/syncdrive-api/operation-metrics/capacity-trend": {
+      "get": {
+        "operationId": "OperationMetricsController_getCapacityTrend",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "OperationMetrics"
+        ]
+      }
+    },
+    "/syncdrive-api/operation-metrics/station-eta": {
+      "get": {
+        "operationId": "OperationMetricsController_getStationEta",
+        "parameters": [
+          {
+            "name": "limit",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "plan_keep_seconds",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "OperationMetrics"
+        ]
+      }
+    },
+    "/syncdrive-api/time-template/list": {
+      "get": {
+        "operationId": "TimeTemplateController_listTemplates",
+        "parameters": [
+          {
+            "name": "keyword",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page_size",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "時間模板列表（分頁、篩選）",
+        "tags": [
+          "Time Templates"
+        ]
+      }
+    },
+    "/syncdrive-api/time-template/detail/{id}": {
+      "get": {
+        "operationId": "TimeTemplateController_getTemplateDetail",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "取得時間模板詳情（含 body）",
+        "tags": [
+          "Time Templates"
+        ]
+      },
+      "patch": {
+        "operationId": "TimeTemplateController_updateDraft",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "更新時間模板草稿",
+        "tags": [
+          "Time Templates"
+        ]
+      },
+      "delete": {
+        "operationId": "TimeTemplateController_deleteTemplate",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "刪除時間模板",
+        "tags": [
+          "Time Templates"
+        ]
+      }
+    },
+    "/syncdrive-api/time-template/detail/{id}/duplicate": {
+      "post": {
+        "operationId": "TimeTemplateController_duplicateDraft",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "複製時間模板為新草稿（「原名（複製）」，撞名往後編號）",
+        "tags": [
+          "Time Templates"
+        ]
+      }
+    },
+    "/syncdrive-api/time-template/draft": {
+      "post": {
+        "operationId": "TimeTemplateController_createDraft",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "建立時間模板草稿",
+        "tags": [
+          "Time Templates"
+        ]
+      }
+    },
+    "/syncdrive-api/time-template/export": {
+      "post": {
+        "operationId": "TimeTemplateController_exportTemplates",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "匯出時間模板 JSON（依 template_id 列表）",
+        "tags": [
+          "Time Templates"
+        ]
+      }
+    },
+    "/syncdrive-api/map-activation/{mapId}/check": {
+      "get": {
+        "operationId": "MapActivationController_check",
+        "parameters": [
+          {
+            "name": "mapId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "設為主要地圖前的檢查：部署中的班表在這張地圖上接不接得上",
+        "tags": [
+          "Map"
+        ]
+      }
+    },
+    "/syncdrive-api/map-activation/{mapId}": {
+      "post": {
+        "operationId": "MapActivationController_activate",
+        "parameters": [
+          {
+            "name": "mapId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-sync-internal-token",
+            "required": true,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Sync-Internal-Token",
+            "in": "header",
+            "description": "內部發佈權杖（預設開發用 sync-dev-internal）",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActivateMapDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "設為主要地圖（檢查不過回 409，附檢查結果）",
+        "tags": [
+          "Map"
         ]
       }
     },
@@ -1706,420 +4187,6 @@
         ]
       }
     },
-    "/syncdrive-api/time-template/list": {
-      "get": {
-        "operationId": "TimeTemplateController_listTemplates",
-        "parameters": [
-          {
-            "name": "keyword",
-            "required": true,
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "publish_status",
-            "required": true,
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "page",
-            "required": true,
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "page_size",
-            "required": true,
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "summary": "時間模板列表（分頁、篩選）",
-        "tags": [
-          "Time Templates"
-        ]
-      }
-    },
-    "/syncdrive-api/time-template/detail/{id}": {
-      "get": {
-        "operationId": "TimeTemplateController_getTemplateDetail",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "summary": "取得時間模板詳情（含 body）",
-        "tags": [
-          "Time Templates"
-        ]
-      },
-      "patch": {
-        "operationId": "TimeTemplateController_updateDraft",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "summary": "更新時間模板草稿",
-        "tags": [
-          "Time Templates"
-        ]
-      },
-      "delete": {
-        "operationId": "TimeTemplateController_deleteTemplate",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "summary": "刪除時間模板",
-        "tags": [
-          "Time Templates"
-        ]
-      }
-    },
-    "/syncdrive-api/time-template/detail/{id}/duplicate": {
-      "post": {
-        "operationId": "TimeTemplateController_duplicateDraft",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "201": {
-            "description": ""
-          }
-        },
-        "summary": "複製時間模板為新草稿（原名＋「 複製模板」）",
-        "tags": [
-          "Time Templates"
-        ]
-      }
-    },
-    "/syncdrive-api/time-template/draft": {
-      "post": {
-        "operationId": "TimeTemplateController_createDraft",
-        "parameters": [],
-        "responses": {
-          "201": {
-            "description": ""
-          }
-        },
-        "summary": "建立時間模板草稿",
-        "tags": [
-          "Time Templates"
-        ]
-      }
-    },
-    "/syncdrive-api/time-template/export": {
-      "post": {
-        "operationId": "TimeTemplateController_exportTemplates",
-        "parameters": [],
-        "responses": {
-          "201": {
-            "description": ""
-          }
-        },
-        "summary": "匯出時間模板 JSON（依 template_id 列表）",
-        "tags": [
-          "Time Templates"
-        ]
-      }
-    },
-    "/syncdrive-api/maintenance-task/list": {
-      "get": {
-        "operationId": "MaintenanceTaskController_listTasks",
-        "parameters": [
-          {
-            "name": "keyword",
-            "required": true,
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "usage_status",
-            "required": true,
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "publish_status",
-            "required": true,
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "page",
-            "required": true,
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "page_size",
-            "required": true,
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "summary": "整備任務列表（分頁、篩選）",
-        "tags": [
-          "Maintenance Tasks"
-        ]
-      }
-    },
-    "/syncdrive-api/maintenance-task/check-name": {
-      "get": {
-        "operationId": "MaintenanceTaskController_checkName",
-        "parameters": [
-          {
-            "name": "name",
-            "required": true,
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "exclude_id",
-            "required": true,
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "summary": "檢查整備任務名稱是否唯一",
-        "tags": [
-          "Maintenance Tasks"
-        ]
-      }
-    },
-    "/syncdrive-api/maintenance-task/detail/{id}": {
-      "get": {
-        "operationId": "MaintenanceTaskController_getTaskDetail",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "summary": "取得整備任務詳情（含 body）",
-        "tags": [
-          "Maintenance Tasks"
-        ]
-      },
-      "patch": {
-        "operationId": "MaintenanceTaskController_updateDraft",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "summary": "更新整備任務草稿",
-        "tags": [
-          "Maintenance Tasks"
-        ]
-      },
-      "delete": {
-        "operationId": "MaintenanceTaskController_deleteTask",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "summary": "刪除整備任務",
-        "tags": [
-          "Maintenance Tasks"
-        ]
-      }
-    },
-    "/syncdrive-api/maintenance-task/draft": {
-      "post": {
-        "operationId": "MaintenanceTaskController_createDraft",
-        "parameters": [],
-        "responses": {
-          "201": {
-            "description": ""
-          }
-        },
-        "summary": "建立整備任務草稿",
-        "tags": [
-          "Maintenance Tasks"
-        ]
-      }
-    },
-    "/syncdrive-api/dispatch/status": {
-      "get": {
-        "description": "目前部署中的班表、今日班次數、已下訂單數、接下來十班、最近下的十張訂單。",
-        "operationId": "DispatchController_status",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "summary": "調度引擎狀態",
-        "tags": [
-          "即時調度引擎"
-        ]
-      }
-    },
-    "/syncdrive-api/dispatch/plan": {
-      "get": {
-        "description": "把部署中的班表展開成今日全部待下訂單。純讀取，不會發訂單，可用來對照班表與實際指派。",
-        "operationId": "DispatchController_plan",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "summary": "今日完整調度計畫",
-        "tags": [
-          "即時調度引擎"
-        ]
-      }
-    },
-    "/syncdrive-api/dispatch/dry-run": {
-      "get": {
-        "description": "照現在時刻算出「這一刻會下哪些訂單」，但不真的下。上線前對時用。",
-        "operationId": "DispatchController_dryRun",
-        "parameters": [
-          {
-            "name": "at",
-            "required": true,
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "summary": "試跑一次檢查",
-        "tags": [
-          "即時調度引擎"
-        ]
-      }
-    },
-    "/syncdrive-api/dispatch/enable": {
-      "post": {
-        "description": "停用時保留既有訂單，只是不再發新的。重啟後回到 DISPATCH_ENABLED 的值。",
-        "operationId": "DispatchController_setEnabled",
-        "parameters": [],
-        "responses": {
-          "201": {
-            "description": ""
-          }
-        },
-        "summary": "線上開關",
-        "tags": [
-          "即時調度引擎"
-        ]
-      }
-    },
     "/syncdrive-api/media-library/options": {
       "get": {
         "operationId": "MediaLibraryController_listOptions",
@@ -2170,6 +4237,22 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "sort_by",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort_direction",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -2183,40 +4266,26 @@
         ]
       }
     },
-    "/syncdrive-api/vehicle-definitions": {
-      "get": {
-        "operationId": "VehicleDefinitionController_list",
+    "/syncdrive-api/media-library": {
+      "post": {
+        "operationId": "MediaLibraryController_create",
         "parameters": [],
         "responses": {
-          "200": {
+          "201": {
             "description": ""
           }
         },
-        "summary": "載具外觀定義清單",
         "tags": [
-          "Vehicle Definitions"
-        ]
-      },
-      "put": {
-        "operationId": "VehicleDefinitionController_replaceAll",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "summary": "整批覆寫載具外觀定義（送進來的清單即為完整結果）",
-        "tags": [
-          "Vehicle Definitions"
+          "Media Library"
         ]
       }
     },
-    "/syncdrive-api/vehicle-definitions/{definitionKey}": {
+    "/syncdrive-api/media-library/{id}/delete-impact": {
       "get": {
-        "operationId": "VehicleDefinitionController_findOne",
+        "operationId": "MediaLibraryController_deleteImpact",
         "parameters": [
           {
-            "name": "definitionKey",
+            "name": "id",
             "required": true,
             "in": "path",
             "schema": {
@@ -2229,9 +4298,1843 @@
             "description": ""
           }
         },
-        "summary": "單一載具外觀定義",
         "tags": [
-          "Vehicle Definitions"
+          "Media Library"
+        ]
+      }
+    },
+    "/syncdrive-api/media-library/{id}/content": {
+      "get": {
+        "operationId": "MediaLibraryController_content",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Media Library"
+        ]
+      }
+    },
+    "/syncdrive-api/media-library/{id}": {
+      "get": {
+        "operationId": "MediaLibraryController_get",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Media Library"
+        ]
+      },
+      "patch": {
+        "operationId": "MediaLibraryController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Media Library"
+        ]
+      },
+      "delete": {
+        "operationId": "MediaLibraryController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "expected_updated_at",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Media Library"
+        ]
+      }
+    },
+    "/syncdrive-api/media-groups": {
+      "get": {
+        "operationId": "MediaGroupsController_list",
+        "parameters": [
+          {
+            "name": "keyword",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page_size",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort_direction",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "分組列表（依分組名稱搜尋、排序、分頁；成員摘要批次帶回）",
+        "tags": [
+          "Media Groups"
+        ]
+      },
+      "post": {
+        "operationId": "MediaGroupsController_create",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "建立空分組",
+        "tags": [
+          "Media Groups"
+        ]
+      }
+    },
+    "/syncdrive-api/media-groups/candidates": {
+      "get": {
+        "operationId": "MediaGroupsController_candidates",
+        "parameters": [
+          {
+            "name": "group_id",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "keyword",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page_size",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "加入媒體的候選（只有單一媒體；標示已加入與無法加入原因）",
+        "tags": [
+          "Media Groups"
+        ]
+      }
+    },
+    "/syncdrive-api/media-groups/{id}/delete-impact": {
+      "get": {
+        "operationId": "MediaGroupsController_deleteImpact",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "刪除前檢查引用（媒體排程、班表、時間模板、整備任務）",
+        "tags": [
+          "Media Groups"
+        ]
+      }
+    },
+    "/syncdrive-api/media-groups/{id}": {
+      "get": {
+        "operationId": "MediaGroupsController_get",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "分組詳情（依序的成員與媒體摘要）",
+        "tags": [
+          "Media Groups"
+        ]
+      },
+      "patch": {
+        "operationId": "MediaGroupsController_rename",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "更名（只改名稱，不動成員）",
+        "tags": [
+          "Media Groups"
+        ]
+      },
+      "delete": {
+        "operationId": "MediaGroupsController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "expected_version",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "刪除分組（有直接引用時拒絕；不刪媒體）",
+        "tags": [
+          "Media Groups"
+        ]
+      }
+    },
+    "/syncdrive-api/media-groups/{id}/members": {
+      "post": {
+        "operationId": "MediaGroupsController_addMembers",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "加入成員（依請求順序附加在最後）",
+        "tags": [
+          "Media Groups"
+        ]
+      }
+    },
+    "/syncdrive-api/media-groups/{id}/members/order": {
+      "put": {
+        "operationId": "MediaGroupsController_reorder",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "更新成員順序（必須是完整且相同的成員集合）",
+        "tags": [
+          "Media Groups"
+        ]
+      }
+    },
+    "/syncdrive-api/media-groups/{id}/members/{mediaId}": {
+      "delete": {
+        "operationId": "MediaGroupsController_removeMember",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "mediaId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "expected_version",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "從此分組移除成員（不刪除媒體）",
+        "tags": [
+          "Media Groups"
+        ]
+      }
+    },
+    "/syncdrive-api/media-play-schedules": {
+      "get": {
+        "operationId": "MediaPlaySchedulesController_list",
+        "parameters": [
+          {
+            "name": "keyword",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page_size",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort_by",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort_direction",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "排程列表（搜尋名稱、排序、分頁）",
+        "tags": [
+          "Media Play Schedules"
+        ]
+      },
+      "post": {
+        "operationId": "MediaPlaySchedulesController_create",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Media Play Schedules"
+        ]
+      }
+    },
+    "/syncdrive-api/media-play-schedules/settings": {
+      "get": {
+        "operationId": "MediaPlaySchedulesController_settings",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "預設時區（系統設定；未設定為 Asia/Taipei）",
+        "tags": [
+          "Media Play Schedules"
+        ]
+      }
+    },
+    "/syncdrive-api/media-play-schedules/options/vehicles": {
+      "get": {
+        "operationId": "MediaPlaySchedulesController_vehicleOptions",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Media Play Schedules"
+        ]
+      }
+    },
+    "/syncdrive-api/media-play-schedules/options/groups": {
+      "get": {
+        "operationId": "MediaPlaySchedulesController_groupOptions",
+        "parameters": [
+          {
+            "name": "keyword",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Media Play Schedules"
+        ]
+      }
+    },
+    "/syncdrive-api/media-play-schedules/options/media": {
+      "get": {
+        "operationId": "MediaPlaySchedulesController_mediaOptions",
+        "parameters": [
+          {
+            "name": "keyword",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page_size",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Media Play Schedules"
+        ]
+      }
+    },
+    "/syncdrive-api/media-play-schedules/{id}/results": {
+      "get": {
+        "operationId": "MediaPlaySchedulesController_results",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "最近的到期結果（批次與各載具處理結果）",
+        "tags": [
+          "Media Play Schedules"
+        ]
+      }
+    },
+    "/syncdrive-api/media-play-schedules/{id}": {
+      "get": {
+        "operationId": "MediaPlaySchedulesController_get",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Media Play Schedules"
+        ]
+      },
+      "put": {
+        "operationId": "MediaPlaySchedulesController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Media Play Schedules"
+        ]
+      },
+      "delete": {
+        "operationId": "MediaPlaySchedulesController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "expected_version",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Media Play Schedules"
+        ]
+      }
+    },
+    "/syncdrive-api/events": {
+      "get": {
+        "operationId": "EventsController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "事件查詢（即時清單與歷史共用；from/to 為 epoch 毫秒，起點含、終點不含）",
+        "tags": [
+          "Events"
+        ]
+      }
+    },
+    "/syncdrive-api/events/live": {
+      "get": {
+        "operationId": "EventsController_live",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "事件管理工作集合：bucket=pending|confirmed；有界游標與兩集合真實總數",
+        "tags": [
+          "Events"
+        ]
+      }
+    },
+    "/syncdrive-api/events/options": {
+      "get": {
+        "operationId": "EventsController_options",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "篩選選項：歷史出現過的載具（含已刪除）、事件類型、嚴重度、來源",
+        "tags": [
+          "Events"
+        ]
+      }
+    },
+    "/syncdrive-api/events/export": {
+      "get": {
+        "operationId": "EventsController_export",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "事件報表 CSV（目前條件，最多 1,000 筆；標頭 X-Total-Count／X-Exported-Count）",
+        "tags": [
+          "Events"
+        ]
+      }
+    },
+    "/syncdrive-api/events/{id}": {
+      "get": {
+        "operationId": "EventsController_detail",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "事件詳情（中心端內部 ID）",
+        "tags": [
+          "Events"
+        ]
+      }
+    },
+    "/syncdrive-api/events/{id}/acknowledgement": {
+      "post": {
+        "operationId": "EventsController_acknowledge",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "人工確認事件（只記錄中心端確認，不下發車控、不代表故障解除）",
+        "tags": [
+          "Events"
+        ]
+      }
+    },
+    "/syncdrive-api/events/{id}/playback": {
+      "get": {
+        "operationId": "EventsController_playback",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "事件回放時間窗（前 30 秒至後 30 秒）與目標載具；軌跡需另有運行紀錄檢視權限",
+        "tags": [
+          "Events"
+        ]
+      }
+    },
+    "/syncdrive-api/event-types": {
+      "get": {
+        "operationId": "EventTypesController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "事件類型清單（依顯示順序）",
+        "tags": [
+          "Events"
+        ]
+      },
+      "put": {
+        "operationId": "EventTypesController_replace",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "整份取代事件類型清單（對話框按「儲存」時送出）",
+        "tags": [
+          "Events"
+        ]
+      }
+    },
+    "/syncdrive-api/logs/options": {
+      "get": {
+        "operationId": "LogsController_options",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "篩選選項（帳號含已刪除、角色、操作類型）",
+        "tags": [
+          "Logs"
+        ]
+      }
+    },
+    "/syncdrive-api/logs/{category}": {
+      "get": {
+        "operationId": "LogsController_list",
+        "parameters": [
+          {
+            "name": "category",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "日誌查詢（category：system／permissions／operations／authentication）",
+        "tags": [
+          "Logs"
+        ]
+      }
+    },
+    "/syncdrive-api/logs/{category}/export": {
+      "get": {
+        "operationId": "LogsController_export",
+        "parameters": [
+          {
+            "name": "category",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "日誌 CSV（目前條件，最多 1,000 筆；標頭 X-Total-Count／X-Exported-Count）",
+        "tags": [
+          "Logs"
+        ]
+      }
+    },
+    "/syncdrive-api/logs/{category}/{id}": {
+      "get": {
+        "operationId": "LogsController_detail",
+        "parameters": [
+          {
+            "name": "category",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "日誌詳情（已脫敏）",
+        "tags": [
+          "Logs"
+        ]
+      }
+    },
+    "/syncdrive-api/video/bootstrap": {
+      "get": {
+        "operationId": "VideoController_bootstrap",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "即時影像監控初始資料：監控標籤頁與版面、安全來源選項（不含任何連線資訊）、錄影容量短狀態",
+        "tags": [
+          "Video"
+        ]
+      }
+    },
+    "/syncdrive-api/video/tabs": {
+      "get": {
+        "operationId": "VideoController_tabs",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Video"
+        ]
+      },
+      "post": {
+        "operationId": "VideoController_createTab",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "新增監控標籤頁：名稱＋版面草稿（1–12 格，0–10000 正規化座標，沒有來源也可存）",
+        "tags": [
+          "Video"
+        ]
+      }
+    },
+    "/syncdrive-api/video/tabs/reorder": {
+      "post": {
+        "operationId": "VideoController_reorder",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Video"
+        ]
+      }
+    },
+    "/syncdrive-api/video/tabs/{id}": {
+      "patch": {
+        "operationId": "VideoController_updateTab",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Video"
+        ]
+      },
+      "delete": {
+        "operationId": "VideoController_deleteTab",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "expectedVersion",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Video"
+        ]
+      }
+    },
+    "/syncdrive-api/video/tabs/{id}/layout": {
+      "put": {
+        "operationId": "VideoController_saveLayout",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "保存版面：expectedVersion＋完整正規化矩形；同一交易增刪改格子，檢查邊界與重疊；不改來源綁定",
+        "tags": [
+          "Video"
+        ]
+      }
+    },
+    "/syncdrive-api/video/tabs/{id}/tiles/{tileId}/source": {
+      "patch": {
+        "operationId": "VideoController_bindTile",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tileId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "只換這一格的來源（或清除）；不改版面、不改來源錄影",
+        "tags": [
+          "Video"
+        ]
+      }
+    },
+    "/syncdrive-api/video/tabs/{id}/duplicate": {
+      "post": {
+        "operationId": "VideoController_duplicate",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Video"
+        ]
+      }
+    },
+    "/syncdrive-api/video/tabs/{id}/tiles": {
+      "put": {
+        "operationId": "VideoController_saveTiles",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "已停用：舊的整頁格子保存（含每格錄影開關）；回 400 CONTRACT_CHANGED",
+        "tags": [
+          "Video"
+        ]
+      }
+    },
+    "/syncdrive-api/video/settings": {
+      "get": {
+        "operationId": "VideoController_settings",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Video"
+        ]
+      }
+    },
+    "/syncdrive-api/video/sources": {
+      "get": {
+        "operationId": "VideoController_sources",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "來源清單：分頁（page、pageSize）、tags（逗號分隔且任一符合）、ids（指定來源）、sort（name／status，_desc 反向）；含實際狀態，不含密碼、不建立播放",
+        "tags": [
+          "Video"
+        ]
+      },
+      "post": {
+        "operationId": "VideoController_createSource",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "新增來源；儲存錄影預設 true（需要錄影管理權限，否則整個拒絕）",
+        "tags": [
+          "Video"
+        ]
+      }
+    },
+    "/syncdrive-api/video/source-tags": {
+      "get": {
+        "operationId": "VideoController_sourceTags",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Video"
+        ]
+      }
+    },
+    "/syncdrive-api/video/source-options": {
+      "get": {
+        "operationId": "VideoController_sourceOptions",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "安全來源選項（名稱、標籤、載具、位置、啟用與狀態）；給監控格子選單與歷史查詢，不含任何連線資訊",
+        "tags": [
+          "Video"
+        ]
+      }
+    },
+    "/syncdrive-api/video/sources/{id}": {
+      "get": {
+        "operationId": "VideoController_source",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Video"
+        ]
+      },
+      "patch": {
+        "operationId": "VideoController_updateSource",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Video"
+        ]
+      },
+      "delete": {
+        "operationId": "VideoController_deleteSource",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "expectedVersion",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Video"
+        ]
+      }
+    },
+    "/syncdrive-api/video/sources/{id}/enabled": {
+      "patch": {
+        "operationId": "VideoController_setEnabled",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "清單直接啟停（expectedVersion＋enabled）；回設定已接受與目前實際狀態，網路協調非同步",
+        "tags": [
+          "Video"
+        ]
+      }
+    },
+    "/syncdrive-api/video/sources/{id}/duplicate": {
+      "post": {
+        "operationId": "VideoController_duplicateSource",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "一鍵複製來源（expectedVersion＋requestId 冪等）；新 sourceId／revision／媒體路徑，不複製歷史",
+        "tags": [
+          "Video"
+        ]
+      }
+    },
+    "/syncdrive-api/video/sources/{id}/delete-impact": {
+      "get": {
+        "operationId": "VideoController_deleteImpact",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Video"
+        ]
+      }
+    },
+    "/syncdrive-api/video/source-tests": {
+      "post": {
+        "operationId": "VideoController_createTest",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "暫時測試連線並預覽（不錄影、有時限）",
+        "tags": [
+          "Video"
+        ]
+      }
+    },
+    "/syncdrive-api/video/source-tests/{id}": {
+      "get": {
+        "operationId": "VideoController_getTest",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Video"
+        ]
+      },
+      "delete": {
+        "operationId": "VideoController_deleteTest",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Video"
+        ]
+      }
+    },
+    "/syncdrive-api/video/sources/{id}/live-sessions": {
+      "post": {
+        "operationId": "VideoController_liveSession",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "取得即時播放資訊（WebRTC 優先、HLS 備援；短效權杖）",
+        "tags": [
+          "Video"
+        ]
+      }
+    },
+    "/syncdrive-api/video/storage-status": {
+      "get": {
+        "operationId": "VideoController_storageStatus",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "錄影容量：用量、預算、最低剩餘、預估可存天數、最早可用時間、是否暫停",
+        "tags": [
+          "Video"
+        ]
+      }
+    },
+    "/syncdrive-api/video/capabilities": {
+      "get": {
+        "operationId": "VideoController_capabilities",
+        "parameters": [
+          {
+            "name": "refresh",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "實際偵測：可用編碼器（H.264／HEVC／AV1）、libvmaf、硬體加速、可用儲存位置",
+        "tags": [
+          "Video"
+        ]
+      }
+    },
+    "/syncdrive-api/video/storage-policy": {
+      "get": {
+        "operationId": "VideoController_storagePolicy",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Video"
+        ]
+      },
+      "put": {
+        "operationId": "VideoController_updateStoragePolicy",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Video"
+        ]
+      }
+    },
+    "/syncdrive-api/video/recordings/availability": {
+      "get": {
+        "operationId": "VideoController_availability",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "可用區間與缺段（sourceIds 最多 12、區間最長 31 天）",
+        "tags": [
+          "Video"
+        ]
+      }
+    },
+    "/syncdrive-api/video/recordings/calendar": {
+      "get": {
+        "operationId": "VideoController_calendar",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Video"
+        ]
+      }
+    },
+    "/syncdrive-api/video/recordings": {
+      "get": {
+        "operationId": "VideoController_recordings",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "錄影片段清單（分頁；支援舊的 vehicleCode 條件，以當時來源版本的載具關聯查）",
+        "tags": [
+          "Video"
+        ]
+      }
+    },
+    "/syncdrive-api/video/recordings/source-candidates": {
+      "get": {
+        "operationId": "VideoController_sourceCandidates",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Video"
+        ]
+      }
+    },
+    "/syncdrive-api/video/playback-sessions": {
+      "post": {
+        "operationId": "VideoController_playback",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "建立歷史播放（最多 12 來源、24 小時）",
+        "tags": [
+          "Video"
+        ]
+      }
+    },
+    "/syncdrive-api/video/exports": {
+      "post": {
+        "operationId": "VideoController_createExport",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Video"
+        ]
+      }
+    },
+    "/syncdrive-api/video/jobs/{id}": {
+      "get": {
+        "operationId": "VideoController_job",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Video"
+        ]
+      }
+    },
+    "/syncdrive-api/video/recordings/delete-preview": {
+      "post": {
+        "operationId": "VideoController_deletePreview",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Video"
+        ]
+      }
+    },
+    "/syncdrive-api/video/recordings/deletions": {
+      "post": {
+        "operationId": "VideoController_deletion",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Video"
+        ]
+      }
+    },
+    "/syncdrive-api/video/recordings/protect": {
+      "post": {
+        "operationId": "VideoController_protect",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Video"
+        ]
+      }
+    },
+    "/syncdrive-api/video/live/{token}/whep": {
+      "post": {
+        "operationId": "VideoLiveProxyController_whepOffer",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Video"
+        ]
+      }
+    },
+    "/syncdrive-api/video/live/{token}/whep/{rest}": {
+      "patch": {
+        "operationId": "VideoLiveProxyController_whepPatch",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Video"
+        ]
+      },
+      "delete": {
+        "operationId": "VideoLiveProxyController_whepDelete",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Video"
+        ]
+      }
+    },
+    "/syncdrive-api/video/live/{token}/{file}": {
+      "get": {
+        "operationId": "VideoLiveProxyController_hls",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Video"
+        ]
+      }
+    },
+    "/syncdrive-api/video/playback/{token}/manifest": {
+      "get": {
+        "operationId": "VideoMediaController_manifest",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Video"
+        ]
+      }
+    },
+    "/syncdrive-api/video/playback/{token}/segments/{id}": {
+      "get": {
+        "operationId": "VideoMediaController_segment",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Video"
+        ]
+      }
+    },
+    "/syncdrive-api/video/exports/{token}/{name}": {
+      "get": {
+        "operationId": "VideoMediaController_download",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Video"
+        ]
+      }
+    },
+    "/syncdrive-api/video/internal/segment-complete": {
+      "get": {
+        "operationId": "VideoMediaController_segmentComplete",
+        "parameters": [
+          {
+            "name": "path",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "segment",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "duration",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Video"
         ]
       }
     },
@@ -2376,6 +6279,28 @@
         "tags": [
           "Dashboard Planes"
         ]
+      },
+      "put": {
+        "operationId": "DashboardPlaneController_savePlane",
+        "parameters": [
+          {
+            "name": "planeId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "新增或更新單一圖台版面（不刪除其他版面）",
+        "tags": [
+          "Dashboard Planes"
+        ]
       }
     },
     "/syncdrive-api/dashboard/module-pages": {
@@ -2469,35 +6394,94 @@
         ]
       }
     },
-    "/syncdrive-api/system/health/snapshot": {
+    "/syncdrive-api/data-admin/retention/categories": {
       "get": {
-        "operationId": "SystemHealthController_snapshot",
+        "operationId": "DataAdminController_retentionCategories",
         "parameters": [],
         "responses": {
           "200": {
             "description": ""
           }
         },
-        "summary": "取得主機資源與核心服務即時監測狀態",
         "tags": [
-          "SystemHealth"
+          "DataAdmin"
         ]
       }
     },
-    "/syncdrive-api/system/health/history": {
+    "/syncdrive-api/data-admin/retention/overview": {
       "get": {
-        "operationId": "SystemHealthController_history",
+        "operationId": "DataAdminController_retentionOverview",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "DataAdmin"
+        ]
+      }
+    },
+    "/syncdrive-api/data-admin/retention/policies": {
+      "get": {
+        "operationId": "DataAdminController_retentionPolicies",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "DataAdmin"
+        ]
+      }
+    },
+    "/syncdrive-api/data-admin/cleanup/preview": {
+      "post": {
+        "operationId": "DataAdminController_cleanupPreview",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "DataAdmin"
+        ]
+      }
+    },
+    "/syncdrive-api/data-admin/cleanup/plans/{planId}/execute": {
+      "post": {
+        "operationId": "DataAdminController_cleanupExecute",
         "parameters": [
           {
-            "name": "range",
-            "required": false,
+            "name": "planId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "DataAdmin"
+        ]
+      }
+    },
+    "/syncdrive-api/data-admin/cleanup/jobs": {
+      "get": {
+        "operationId": "DataAdminController_cleanupJobs",
+        "parameters": [
+          {
+            "name": "limit",
+            "required": true,
             "in": "query",
             "schema": {
-              "enum": [
-                "1h",
-                "6h",
-                "24h"
-              ],
               "type": "string"
             }
           }
@@ -2507,36 +6491,1103 @@
             "description": ""
           }
         },
-        "summary": "取得主機資源歷史趨勢（記憶體環形緩衝，程序重啟後清空）",
         "tags": [
-          "SystemHealth"
+          "DataAdmin"
         ]
       }
     },
-    "/syncdrive-api/system/health/thresholds": {
+    "/syncdrive-api/data-admin/cleanup/jobs/{jobId}/stop": {
+      "post": {
+        "operationId": "DataAdminController_cleanupStop",
+        "parameters": [
+          {
+            "name": "jobId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "DataAdmin"
+        ]
+      }
+    },
+    "/syncdrive-api/data-admin/retention/policies/{category}/preview": {
+      "post": {
+        "operationId": "DataAdminController_policyPreview",
+        "parameters": [
+          {
+            "name": "category",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "DataAdmin"
+        ]
+      }
+    },
+    "/syncdrive-api/data-admin/retention/policies/{category}": {
+      "put": {
+        "operationId": "DataAdminController_policySave",
+        "parameters": [
+          {
+            "name": "category",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "DataAdmin"
+        ]
+      }
+    },
+    "/syncdrive-api/data-admin/backup": {
       "get": {
-        "operationId": "SystemHealthController_getThresholds",
+        "operationId": "DataAdminController_backupStatus",
         "parameters": [],
         "responses": {
           "200": {
             "description": ""
           }
         },
-        "summary": "取得系統共用監測閾值設定（system_settings）",
         "tags": [
-          "SystemHealth"
+          "DataAdmin"
+        ]
+      }
+    },
+    "/syncdrive-api/data-admin/backup/check-dir": {
+      "post": {
+        "operationId": "DataAdminController_backupCheckDir",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "DataAdmin"
+        ]
+      }
+    },
+    "/syncdrive-api/data-admin/backup/settings": {
+      "put": {
+        "operationId": "DataAdminController_backupSaveSettings",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "DataAdmin"
+        ]
+      }
+    },
+    "/syncdrive-api/data-admin/backup/runs": {
+      "post": {
+        "operationId": "DataAdminController_backupRun",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "DataAdmin"
+        ]
+      }
+    },
+    "/syncdrive-api/data-admin/backup/runs/{id}/stop": {
+      "post": {
+        "operationId": "DataAdminController_backupStop",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "DataAdmin"
+        ]
+      }
+    },
+    "/syncdrive-api/data-admin/backup/runs/{id}": {
+      "delete": {
+        "operationId": "DataAdminController_backupDelete",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "DataAdmin"
+        ]
+      }
+    },
+    "/syncdrive-api/data-admin/metadata": {
+      "get": {
+        "operationId": "DataAdminController_metadata",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "DataAdmin"
+        ]
+      }
+    },
+    "/syncdrive-api/data-admin/sample": {
+      "get": {
+        "operationId": "DataAdminController_sample",
+        "parameters": [
+          {
+            "name": "table",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "DataAdmin"
+        ]
+      }
+    },
+    "/syncdrive-api/data-admin/previews/order-cleanup": {
+      "get": {
+        "operationId": "DataAdminController_orderCleanupPreview",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "DataAdmin"
+        ]
+      }
+    },
+    "/syncdrive-api/data-admin/execute": {
+      "post": {
+        "operationId": "DataAdminController_execute",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "DataAdmin"
+        ]
+      }
+    },
+    "/syncdrive-api/data-admin/executions/{requestId}/cancel": {
+      "post": {
+        "operationId": "DataAdminController_cancel",
+        "parameters": [
+          {
+            "name": "requestId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "DataAdmin"
+        ]
+      }
+    },
+    "/syncdrive-api/data-admin/live-reset/preview": {
+      "get": {
+        "operationId": "DataAdminController_liveResetPreview",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "DataAdmin"
+        ]
+      }
+    },
+    "/syncdrive-api/data-admin/live-reset/execute": {
+      "post": {
+        "operationId": "DataAdminController_liveResetExecute",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "DataAdmin"
+        ]
+      }
+    },
+    "/syncdrive-api/data-admin/live-reset/resume": {
+      "post": {
+        "operationId": "DataAdminController_liveResetResume",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "DataAdmin"
+        ]
+      }
+    },
+    "/syncdrive-api/vehicle-rotation/today": {
+      "get": {
+        "operationId": "VehicleRotationController_today",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "今日輪替報告與監看進度",
+        "tags": [
+          "車輛輪替"
+        ]
+      }
+    },
+    "/syncdrive-api/vehicle-rotation/vehicles": {
+      "get": {
+        "operationId": "VehicleRotationController_vehicles",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "車輛清單：里程、運營狀態與車輛設定",
+        "tags": [
+          "車輛輪替"
+        ]
+      }
+    },
+    "/syncdrive-api/vehicle-rotation/timings": {
+      "get": {
+        "operationId": "VehicleRotationController_timings",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "效能定位：輪替檢查各段耗時與後端事件迴圈延遲（讀一次重設一次）",
+        "tags": [
+          "車輛輪替"
+        ]
+      }
+    },
+    "/syncdrive-api/vehicle-rotation/records": {
+      "get": {
+        "operationId": "VehicleRotationController_records",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "輪替紀錄",
+        "tags": [
+          "車輛輪替"
+        ]
+      }
+    },
+    "/syncdrive-api/vehicle-rotation/rules": {
+      "put": {
+        "operationId": "VehicleRotationController_deploy",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "部署輪替規則",
+        "tags": [
+          "車輛輪替"
+        ]
+      }
+    },
+    "/syncdrive-api/vehicle-rotation/report/generate": {
+      "post": {
+        "description": "不帶 day 時是目前營運日；只接受今天或明天，其他日期回 400。已確認的項目不會變動。",
+        "operationId": "VehicleRotationController_generate",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "立刻產出或重排報告",
+        "tags": [
+          "車輛輪替"
+        ]
+      }
+    },
+    "/syncdrive-api/vehicle-rotation/items/{id}/confirm": {
+      "post": {
+        "description": "確認後派遣計畫會加上調車、取消被換車最後一段，下一營運日起兩台車對調運用。",
+        "operationId": "VehicleRotationController_confirm",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "確認輪替",
+        "tags": [
+          "車輛輪替"
+        ]
+      }
+    },
+    "/syncdrive-api/vehicle-rotation/items/{id}/skip": {
+      "post": {
+        "operationId": "VehicleRotationController_skip",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "今天略過這筆輪替",
+        "tags": [
+          "車輛輪替"
+        ]
+      }
+    },
+    "/syncdrive-api/vehicle-rotation/vehicles/{code}/hold": {
+      "put": {
+        "operationId": "VehicleRotationController_setHold",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "設定車輛可輪替、保留或大保養",
+        "tags": [
+          "車輛輪替"
+        ]
+      }
+    },
+    "/syncdrive-api/vehicle-run-schedule": {
+      "get": {
+        "description": "不帶 id 是此刻在用的那一張。卡片已對上現行計畫與現場訂單：flags 標出計畫變更與執行偏差。",
+        "operationId": "VehicleRunScheduleController_view",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "車輛運行班表",
+        "tags": [
+          "車輛運行班表"
+        ]
+      }
+    },
+    "/syncdrive-api/vehicle-run-schedule/versions": {
+      "get": {
+        "operationId": "VehicleRunScheduleController_versions",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "產出過的班表（新的在前）",
+        "tags": [
+          "車輛運行班表"
+        ]
+      }
+    },
+    "/syncdrive-api/vehicle-run-schedule/logs": {
+      "get": {
+        "operationId": "VehicleRunScheduleController_logs",
+        "parameters": [
+          {
+            "name": "limit",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "更新紀錄：產出、設定變更、計畫變更、執行偏差",
+        "tags": [
+          "車輛運行班表"
+        ]
+      }
+    },
+    "/syncdrive-api/vehicle-run-schedule/settings": {
+      "get": {
+        "operationId": "VehicleRunScheduleController_settings",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "產出時間與涵蓋範圍",
+        "tags": [
+          "車輛運行班表"
         ]
       },
       "put": {
-        "operationId": "SystemHealthController_putThresholds",
+        "description": "下一次產出起生效，已產出的班表不變。",
+        "operationId": "VehicleRunScheduleController_saveSettings",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "儲存產出時間與涵蓋範圍",
+        "tags": [
+          "車輛運行班表"
+        ]
+      }
+    },
+    "/syncdrive-api/vehicle-run-schedule/generate": {
+      "post": {
+        "description": "過了今天的產出時刻就產生明天那張，還沒到就重產今天那張。",
+        "operationId": "VehicleRunScheduleController_generate",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "立刻產生",
+        "tags": [
+          "車輛運行班表"
+        ]
+      }
+    },
+    "/syncdrive-api/notifications": {
+      "get": {
+        "operationId": "NotificationController_list",
+        "parameters": [
+          {
+            "name": "limit",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Notifications"
+        ]
+      }
+    },
+    "/syncdrive-api/notifications/read": {
+      "post": {
+        "operationId": "NotificationController_read",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Notifications"
+        ]
+      }
+    },
+    "/syncdrive-api/virtual-fences": {
+      "get": {
+        "operationId": "VirtualFenceController_list",
+        "parameters": [
+          {
+            "name": "map_id",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Virtual fence"
+        ]
+      }
+    },
+    "/syncdrive-api/virtual-fences/{id}": {
+      "put": {
+        "operationId": "VirtualFenceController_save",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Virtual fence"
+        ]
+      },
+      "delete": {
+        "operationId": "VirtualFenceController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Virtual fence"
+        ]
+      }
+    },
+    "/syncdrive-api/degraded-operation/executions": {
+      "get": {
+        "operationId": "DegradedOperationController_history",
+        "parameters": [
+          {
+            "name": "page",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page_size",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "歷史降級紀錄（依開始時間新到舊，分頁）",
+        "tags": [
+          "Degraded Operation"
+        ]
+      },
+      "post": {
+        "operationId": "DegradedOperationController_execute",
         "parameters": [],
         "requestBody": {
           "required": true,
-          "description": "四項指標的通知人員與閾值條件",
           "content": {
             "application/json": {
               "schema": {
-                "type": "string"
+                "$ref": "#/components/schemas/ExecuteDegradedOperationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "建立降級執行快照；控制流程未接通時不下發指令",
+        "tags": [
+          "Degraded Operation"
+        ]
+      }
+    },
+    "/syncdrive-api/degraded-operation/executions/{id}": {
+      "get": {
+        "operationId": "DegradedOperationController_historyDetail",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "單筆降級紀錄詳情與參數變更紀錄",
+        "tags": [
+          "Degraded Operation"
+        ]
+      }
+    },
+    "/syncdrive-api/degraded-operation/executions/{id}/replay": {
+      "get": {
+        "operationId": "DegradedOperationController_replayMeta",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "回放 metadata：時段、地圖版本、保存範圍與缺段",
+        "tags": [
+          "Degraded Operation"
+        ]
+      }
+    },
+    "/syncdrive-api/degraded-operation/executions/{id}/replay/map": {
+      "get": {
+        "operationId": "DegradedOperationController_replayMap",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "降級開始時保存的地圖（當時版本）",
+        "tags": [
+          "Degraded Operation"
+        ]
+      }
+    },
+    "/syncdrive-api/degraded-operation/executions/{id}/replay/snapshot": {
+      "get": {
+        "operationId": "DegradedOperationController_replaySnapshot",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "at",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "seq",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "指定營運時刻的重建起點（各串流在該時刻以前最後一筆）",
+        "tags": [
+          "Degraded Operation"
+        ]
+      }
+    },
+    "/syncdrive-api/degraded-operation/executions/{id}/replay/neighbor": {
+      "get": {
+        "operationId": "DegradedOperationController_replayNeighbor",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "at",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "seq",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "dir",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "游標前一筆／後一筆（逐幀跨出已載入範圍時用）",
+        "tags": [
+          "Degraded Operation"
+        ]
+      }
+    },
+    "/syncdrive-api/degraded-operation/executions/{id}/replay/frames": {
+      "get": {
+        "operationId": "DegradedOperationController_replayFrames",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "after_seq",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "一段營運時間內的回放資料（有界分段）",
+        "tags": [
+          "Degraded Operation"
+        ]
+      }
+    },
+    "/syncdrive-api/degraded-operation/status": {
+      "get": {
+        "operationId": "DegradedOperationController_status",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "取得目前場域營運模式",
+        "tags": [
+          "Degraded Operation"
+        ]
+      }
+    },
+    "/syncdrive-api/degraded-operation/plans": {
+      "get": {
+        "operationId": "DegradedOperationController_list",
+        "parameters": [
+          {
+            "name": "sort_by",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort_direction",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page_size",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "取得降級計畫清單與總數",
+        "tags": [
+          "Degraded Operation"
+        ]
+      },
+      "post": {
+        "operationId": "DegradedOperationController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateDegradedOperationPlanDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "建立降級計畫（不啟用、不下發速限）",
+        "tags": [
+          "Degraded Operation"
+        ]
+      }
+    },
+    "/syncdrive-api/degraded-operation/plans/{id}": {
+      "get": {
+        "operationId": "DegradedOperationController_get",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "取得單一降級計畫",
+        "tags": [
+          "Degraded Operation"
+        ]
+      },
+      "patch": {
+        "operationId": "DegradedOperationController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateDegradedOperationPlanDto"
               }
             }
           }
@@ -2546,36 +7597,87 @@
             "description": ""
           }
         },
-        "summary": "儲存系統共用監測閾值設定（所有操作人員共用）",
+        "summary": "更新降級計畫（不啟用、不下發速限）",
         "tags": [
-          "SystemHealth"
+          "Degraded Operation"
         ]
-      }
-    },
-    "/syncdrive-api/system/foundation/settings": {
-      "get": {
-        "operationId": "SystemFoundationController_getSettings",
-        "parameters": [],
+      },
+      "delete": {
+        "operationId": "DegradedOperationController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": ""
           }
         },
-        "summary": "取得系統基礎設定（全系統共用；密碼已遮罩）",
+        "summary": "刪除降級計畫（不解除執行狀態、不刪除歷史快照）",
         "tags": [
-          "SystemFoundation"
+          "Degraded Operation"
         ]
-      },
-      "put": {
-        "operationId": "SystemFoundationController_putSettings",
-        "parameters": [],
+      }
+    },
+    "/syncdrive-api/degraded-operation/executions/{id}/cancel": {
+      "post": {
+        "operationId": "DegradedOperationController_cancel",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
-          "description": "系統基礎設定完整物件",
           "content": {
             "application/json": {
               "schema": {
-                "type": "string"
+                "$ref": "#/components/schemas/ExecutionVersionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "取消待執行的降級預約",
+        "tags": [
+          "Degraded Operation"
+        ]
+      }
+    },
+    "/syncdrive-api/degraded-operation/executions/{id}/parameters": {
+      "patch": {
+        "operationId": "DegradedOperationController_adjust",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdjustExecutionDto"
               }
             }
           }
@@ -2585,35 +7687,31 @@
             "description": ""
           }
         },
-        "summary": "儲存系統基礎設定（全系統共用）",
+        "summary": "調整目前降級執行參數（不修改來源範本）",
         "tags": [
-          "SystemFoundation"
+          "Degraded Operation"
         ]
       }
     },
-    "/syncdrive-api/system/foundation/ssl/certificate": {
-      "get": {
-        "operationId": "SystemFoundationController_getCertificateStatus",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": ""
+    "/syncdrive-api/degraded-operation/executions/{id}/content": {
+      "patch": {
+        "operationId": "DegradedOperationController_content",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
           }
-        },
-        "summary": "取得 HTTPS 傳輸憑證狀態（僅公開 metadata，不含私鑰）",
-        "tags": [
-          "SystemFoundation"
-        ]
-      },
-      "put": {
-        "operationId": "SystemFoundationController_rotateCertificate",
-        "parameters": [],
+        ],
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/RotateHttpsCertificateDto"
+                "$ref": "#/components/schemas/UpdateExecutionContentDto"
               }
             }
           }
@@ -2623,9 +7721,161 @@
             "description": ""
           }
         },
-        "summary": "上傳／輪替 HTTPS 憑證與私鑰（私鑰只寫入磁碟，回應不含私鑰）",
+        "summary": "更新本次降級內容（不修改來源範本）",
         "tags": [
-          "SystemFoundation"
+          "Degraded Operation"
+        ]
+      }
+    },
+    "/syncdrive-api/degraded-operation/executions/{id}/restore": {
+      "post": {
+        "operationId": "DegradedOperationController_restore",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestoreExecutionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "完成安全確認並解除本次降級管理狀態",
+        "tags": [
+          "Degraded Operation"
+        ]
+      }
+    },
+    "/syncdrive-api/degraded-operation/drafts/{kind}": {
+      "get": {
+        "operationId": "DegradedOperationController_draft",
+        "parameters": [
+          {
+            "name": "kind",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "取得目前操作者的降級表單草稿",
+        "tags": [
+          "Degraded Operation"
+        ]
+      },
+      "post": {
+        "operationId": "DegradedOperationController_saveDraft",
+        "parameters": [
+          {
+            "name": "kind",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveDraftDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "保存目前操作者的降級表單草稿",
+        "tags": [
+          "Degraded Operation"
+        ]
+      }
+    },
+    "/syncdrive-api/degraded-operation/events": {
+      "post": {
+        "operationId": "DegradedOperationController_event",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InteractionEventDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "記錄降級操作介面事件",
+        "tags": [
+          "Degraded Operation"
+        ]
+      },
+      "get": {
+        "operationId": "DegradedOperationController_events",
+        "parameters": [
+          {
+            "name": "execution_id",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "查詢降級操作紀錄",
+        "tags": [
+          "Degraded Operation"
+        ]
+      }
+    },
+    "/syncdrive-api/operation-status": {
+      "get": {
+        "operationId": "OperationStatusController_getStatus",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "目前場域營運狀態（儀表板用）",
+        "tags": [
+          "Operation Status"
         ]
       }
     }
@@ -2685,6 +7935,42 @@
         "type": "object",
         "properties": {}
       },
+      "RotateHttpsCertificateDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "LoginDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "CreateAccountDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "ResetPasswordDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "UpdateAccountRolesDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "SaveRoleDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "CreateVehicleDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "UpdateVehicleDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "UpdateVehicleServiceDto": {
+        "type": "object",
+        "properties": {}
+      },
       "EtaMetaDto": {
         "type": "object",
         "properties": {
@@ -2707,11 +7993,11 @@
           "source": {
             "type": "string",
             "enum": [
-              "published",
-              "draft_fallback",
+              "in_use",
+              "latest_saved",
               "none"
             ],
-            "description": "published＝已發布班表；draft_fallback＝草稿，計畫值僅供參考，不得作為正式時刻使用；none＝無班表，plan 全為 null"
+            "description": "in_use＝部署中的班表；latest_saved＝目前沒有部署中的班表，取最新儲存的那份，計畫值僅供參考，不得作為正式時刻使用；none＝無班表，plan 全為 null"
           },
           "data_quality": {
             "type": "string",
@@ -3164,25 +8450,31 @@
             "example": "OS-DRAFT-MSEEXIN9",
             "description": "這份班表的識別碼"
           },
+          "live_operating_day": {
+            "type": "object",
+            "nullable": true,
+            "example": "2026-12-13",
+            "description": "班次時刻 API 才有：order_status 等實際狀態是哪一個營運日"
+          },
           "name": {
             "type": "string",
             "example": "模擬正線"
           },
-          "publish_status": {
+          "usage_status": {
             "type": "string",
             "enum": [
-              "draft",
-              "published"
+              "in_use",
+              "idle"
             ],
-            "description": "班表本身的發布狀態"
+            "description": "班表的使用狀態（使用中＝部署中）"
           },
           "source": {
             "type": "string",
             "enum": [
-              "published",
-              "draft_fallback"
+              "in_use",
+              "latest_saved"
             ],
-            "description": "published＝讀到已發布班表；draft_fallback＝庫內沒有已發布的，退而取用最新草稿，此時時刻僅供參考，不得作為正式時刻使用"
+            "description": "in_use＝部署中的班表（正式時刻）；latest_saved＝目前沒有部署中的班表，取最新儲存的那份，此時時刻僅供參考，不得作為正式時刻使用"
           },
           "generated_at": {
             "type": "object",
@@ -3204,7 +8496,7 @@
         "required": [
           "shift_id",
           "name",
-          "publish_status",
+          "usage_status",
           "source",
           "generated_at",
           "updated_at",
@@ -3312,7 +8604,7 @@
           "travel_to_next_seconds"
         ]
       },
-      "TimetableTripDto": {
+      "TimetableLiveTripDto": {
         "type": "object",
         "properties": {
           "trip_code": {
@@ -3338,6 +8630,11 @@
           "label": {
             "type": "string",
             "example": "正線"
+          },
+          "card_label": {
+            "type": "string",
+            "example": "環線 A",
+            "description": "即時數據儀表板班次卡標籤"
           },
           "source": {
             "type": "string",
@@ -3381,6 +8678,33 @@
             "items": {
               "$ref": "#/components/schemas/TimetableTripStationDto"
             }
+          },
+          "order_id": {
+            "type": "object",
+            "nullable": true,
+            "example": "261213-ST0138",
+            "description": "今天對應的訂單編號；還沒下單為 null"
+          },
+          "vehicle_code": {
+            "type": "object",
+            "nullable": true,
+            "example": "PMS09",
+            "description": "今天實際執行（或被指派）的車號；改派後是新的車"
+          },
+          "order_status": {
+            "type": "string",
+            "example": "cancelled",
+            "enum": [
+              "not_issued",
+              "pending",
+              "running",
+              "completed",
+              "cancelled",
+              "reassigned",
+              "expired",
+              "faulted"
+            ],
+            "description": "今天的實際狀態：not_issued 尚未下單、pending 待執行、running 執行中、completed 完成、cancelled 中心取消、reassigned 換車取消（由其他車接手）、expired 逾時未執行、faulted 故障結束"
           }
         },
         "required": [
@@ -3389,6 +8713,7 @@
           "timeline_row",
           "task_type",
           "label",
+          "card_label",
           "source",
           "route_id",
           "route_code",
@@ -3397,7 +8722,10 @@
           "card_end",
           "card_start_second",
           "card_end_second",
-          "stations"
+          "stations",
+          "order_id",
+          "vehicle_code",
+          "order_status"
         ]
       },
       "TimetableTripsResponseDto": {
@@ -3416,7 +8744,7 @@
           "trips": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/TimetableTripDto"
+              "$ref": "#/components/schemas/TimetableLiveTripDto"
             }
           }
         },
@@ -3617,6 +8945,10 @@
           "stations"
         ]
       },
+      "ActivateMapDto": {
+        "type": "object",
+        "properties": {}
+      },
       "UpdateTransportDto": {
         "type": "object",
         "properties": {}
@@ -3795,7 +9127,39 @@
           "mqtt"
         ]
       },
-      "RotateHttpsCertificateDto": {
+      "CreateDegradedOperationPlanDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "UpdateDegradedOperationPlanDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "ExecuteDegradedOperationDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "ExecutionVersionDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "AdjustExecutionDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "UpdateExecutionContentDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "RestoreExecutionDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "SaveDraftDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "InteractionEventDto": {
         "type": "object",
         "properties": {}
       }

@@ -3,8 +3,10 @@ import {
   OperationShiftUsageStatus,
 } from '../database/entities/operation-shift.entity';
 
-import { buildPlanFingerprint as bundledPlanFingerprint } from './safety/schedule-safety.generated';
-import { buildSafetySettingsFingerprint } from './safety/schedule-safety';
+import {
+  buildPlanFingerprint as bundledPlanFingerprint,
+  buildSafetySettingsFingerprint,
+} from '@syncdrive/schedule-safety-core';
 
 export const UNTITLED_OPERATION_SHIFT_NAME = '未完成的正線班表';
 

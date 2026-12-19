@@ -1,0 +1,1 @@
+function n(e){return e.type==="Track"||e.name==="FacilityArea"||e.name==="ZoneEntrance"||e.name==="ZonePartition"||e.type==="Signal"||e.type==="Pole"||e.type==="DockingPoint"}export{n as facilityUsesDraggableMapLabel};

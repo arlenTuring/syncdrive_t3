@@ -1,0 +1,19 @@
+{
+  "name": "syncdrive-installer",
+  "version": "1.0.0",
+  "private": true,
+  "description": "SyncDrive T3 安裝更新器（本機介面、遠端代理與更新包工具）",
+  "scripts": {
+    "keygen": "../frontend/node_modules/.bin/tsx build/keygen.ts",
+    "typecheck": "../frontend/node_modules/.bin/tsc -p tsconfig.json --noEmit && ../frontend/node_modules/.bin/tsc -p ui/tsconfig.json --noEmit",
+    "build:worker": "../frontend/node_modules/.bin/esbuild server/job-worker.ts --bundle --platform=node --target=node20 --format=cjs --outfile=dist/job-worker.cjs",
+    "build:embed": "../frontend/node_modules/.bin/tsx build/embed-runtime-assets.ts",
+    "build:server": "npm run build:worker && npm run build:embed && ../frontend/node_modules/.bin/esbuild cli.ts --bundle --platform=node --target=node20 --format=cjs --outfile=dist/cli.cjs && ../frontend/node_modules/.bin/tsx build/embed-runtime-assets.ts --clean-stub",
+    "build:ui": "../frontend/node_modules/.bin/vite build --config ui/vite.config.ts",
+    "build": "npm run build:ui && npm run build:server",
+    "build:cli": "npm run build",
+    "build:sea": "npm run build && ../frontend/node_modules/.bin/tsx build/build-sea.ts",
+    "publish:repo": "../frontend/node_modules/.bin/tsx build/publish-release.ts",
+    "test": "npm run build:worker && ../frontend/node_modules/.bin/tsx --test core/*.spec.ts server/*.spec.ts"
+  }
+}

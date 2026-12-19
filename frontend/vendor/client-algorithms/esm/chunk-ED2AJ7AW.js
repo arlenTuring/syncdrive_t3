@@ -1,0 +1,1 @@
+import{a as o}from"./chunk-UZILG4GT.js";import{b as m}from"./chunk-XPXNJNJG.js";import{h as i}from"./chunk-BQWNMURV.js";function y(e,n){let{w:r,h:t}=m(e,n);return{w:i(r),h:i(t)}}function c(e,n){let{w:r,h:t}=y(n);return o(i(e.x)-r/2,i(e.y)-t/2,{w:r,h:t})}function l(e,n){let{w:r,h:t}=y(n);return o(e.x-r/2,e.y-t/2,{w:r,h:t})}export{y as a,c as b,l as c};

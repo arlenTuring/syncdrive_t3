@@ -12,7 +12,7 @@ import {
   windowFor,
   type LiveOrder,
   type RunCard,
-} from './run-schedule.model';
+} from '@syncdrive/dispatch-rotation-core';
 
 const at = (iso: string) => Date.parse(`${iso}+08:00`);
 const settings = { generateAt: '20:00', beforeHours: 2, afterHours: 6 };

@@ -34,6 +34,7 @@ export class OperationShiftSeedService implements OnApplicationBootstrap {
   ) {}
 
   async onApplicationBootstrap() {
+    if (process.env.SYNCDRIVE_SKIP_STARTUP_DEMO_SEED === 'true') return;
     const count = await this.repo.count();
     if (count > 0) return;
 

@@ -1,0 +1,286 @@
+{
+  "version": 1,
+  "categories": [
+    {
+      "id": "shifts",
+      "label": { "zh-TW": "班表", "en-US": "Shift schedules" },
+      "tables": [
+        {
+          "table": "operation_shifts",
+          "where": "",
+          "primaryKey": ["shift_id"],
+          "matchKey": ["shift_id"],
+          "labelColumn": "name",
+          "updatedAtColumn": "updated_at",
+          "ignoreColumns": ["created_at", "updated_at"],
+          "dependsOn": [
+            { "category": "timeTemplates", "table": "time_templates", "via": "body.timeTemplateId" },
+            {
+              "category": "maintenanceTasks",
+              "table": "maintenance_tasks",
+              "via": "body.maintenanceTaskId",
+              "unlessTrue": "body.maintenanceTaskSkipped"
+            },
+            { "category": "maps", "table": "maps", "via": "body.routeGroupsMapId" },
+            { "category": "routes", "table": "operation_routes", "via": "body.selectedRoutes[].routeId" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "timeTemplates",
+      "label": { "zh-TW": "時間模板", "en-US": "Time templates" },
+      "tables": [
+        {
+          "table": "time_templates",
+          "where": "",
+          "primaryKey": ["template_id"],
+          "matchKey": ["template_id"],
+          "labelColumn": "name",
+          "updatedAtColumn": "updated_at",
+          "ignoreColumns": ["created_at", "updated_at"]
+        }
+      ]
+    },
+    {
+      "id": "maintenanceTasks",
+      "label": { "zh-TW": "整備任務", "en-US": "Maintenance tasks" },
+      "tables": [
+        {
+          "table": "maintenance_tasks",
+          "where": "",
+          "primaryKey": ["task_id"],
+          "matchKey": ["task_id"],
+          "labelColumn": "name",
+          "updatedAtColumn": "updated_at",
+          "ignoreColumns": ["created_at", "updated_at"]
+        }
+      ]
+    },
+    {
+      "id": "routes",
+      "label": { "zh-TW": "路線與站點", "en-US": "Routes & stations" },
+      "groupByTable": "operation_routes",
+      "tables": [
+        {
+          "table": "operation_routes",
+          "where": "",
+          "primaryKey": ["route_id"],
+          "matchKey": ["route_id"],
+          "labelColumn": "route_name",
+          "ignoreColumns": []
+        },
+        {
+          "table": "operation_route_stations",
+          "where": "",
+          "primaryKey": ["station_row_id"],
+          "matchKey": ["station_row_id"],
+          "parentTable": "operation_routes",
+          "parentKeyColumn": "route_id",
+          "labelColumn": "station_display_name",
+          "ignoreColumns": []
+        },
+        {
+          "table": "operation_route_station_actions",
+          "where": "",
+          "primaryKey": ["action_template_id"],
+          "matchKey": ["action_template_id"],
+          "parentTable": "operation_routes",
+          "parentKeyColumn": "route_id",
+          "labelColumn": "action_type",
+          "ignoreColumns": []
+        }
+      ]
+    },
+    {
+      "id": "facilitySlots",
+      "label": { "zh-TW": "場區格位", "en-US": "Yard slots" },
+      "tables": [
+        {
+          "table": "facility_slots",
+          "where": "",
+          "primaryKey": ["slot_id"],
+          "matchKey": ["slot_id"],
+          "labelColumn": "display_name",
+          "updatedAtColumn": "updated_at",
+          "ignoreColumns": ["created_at", "updated_at"]
+        }
+      ]
+    },
+    {
+      "id": "vehicles",
+      "label": { "zh-TW": "車輛", "en-US": "Vehicles" },
+      "tables": [
+        {
+          "table": "vehicles",
+          "where": "WHERE is_active = true",
+          "primaryKey": ["id"],
+          "matchKey": ["vehicle_code"],
+          "preserveTargetColumns": ["id"],
+          "labelColumn": "vehicle_code",
+          "updatedAtColumn": "updated_at",
+          "ignoreColumns": ["id", "created_at", "updated_at", "row_version"]
+        }
+      ]
+    },
+    {
+      "id": "vehicleModels",
+      "label": { "zh-TW": "車型", "en-US": "Vehicle models" },
+      "tables": [
+        {
+          "table": "vehicle_definitions",
+          "where": "",
+          "primaryKey": ["id"],
+          "matchKey": ["definition_key"],
+          "preserveTargetColumns": ["id"],
+          "labelColumn": "name",
+          "updatedAtColumn": "updated_at",
+          "ignoreColumns": ["id", "created_at", "updated_at", "version", "created_by"]
+        },
+        {
+          "table": "speed_limit_configs",
+          "where": "",
+          "primaryKey": ["id"],
+          "matchKey": ["config_type", "target_vehicle", "segment_id", "effective_from"],
+          "preserveTargetColumns": ["id"],
+          "labelColumn": "segment_id",
+          "ignoreColumns": ["id", "created_at"]
+        }
+      ]
+    },
+    {
+      "id": "maps",
+      "label": { "zh-TW": "地圖", "en-US": "Maps" },
+      "groupByTable": "maps",
+      "tables": [
+        {
+          "table": "maps",
+          "where": "",
+          "primaryKey": ["id"],
+          "matchKey": ["map_id"],
+          "preserveTargetColumns": ["id"],
+          "labelColumn": "display_name",
+          "updatedAtColumn": "updated_at",
+          "ignoreColumns": ["id", "created_at", "updated_at", "created_by"],
+          "files": { "kind": "published-map", "keyColumn": "map_id" }
+        },
+        {
+          "table": "map_versions",
+          "where": "",
+          "primaryKey": ["id"],
+          "matchKey": ["map_id", "version"],
+          "preserveTargetColumns": ["id"],
+          "parentTable": "maps",
+          "parentKeyColumn": "map_id",
+          "labelColumn": "map_id",
+          "updatedAtColumn": "updated_at",
+          "ignoreColumns": ["id", "created_at", "updated_at", "published_at", "created_by"],
+          "dependsOn": [{ "category": "maps", "table": "maps", "via": "map_id" }]
+        }
+      ]
+    },
+    {
+      "id": "media",
+      "label": { "zh-TW": "媒體與播放", "en-US": "Media & playback" },
+      "tables": [
+        {
+          "table": "media_library_items",
+          "where": "",
+          "primaryKey": ["media_id"],
+          "matchKey": ["media_id"],
+          "labelColumn": "name",
+          "updatedAtColumn": "updated_at",
+          "ignoreColumns": ["created_at", "updated_at", "row_version"],
+          "files": { "kind": "media-object", "jsonPath": "body.file.storageKey" },
+          "dependsOn": [{ "category": "media", "table": "media_library_items", "via": "body.mediaIds[]" }]
+        },
+        {
+          "table": "media_schedules",
+          "where": "",
+          "primaryKey": ["id"],
+          "matchKey": ["name"],
+          "preserveTargetColumns": ["id"],
+          "labelColumn": "name",
+          "updatedAtColumn": "updated_at",
+          "ignoreColumns": ["id", "created_at", "updated_at"],
+          "dependsOn": [{ "category": "media", "table": "media_library_items", "via": "media_id" }]
+        },
+        {
+          "table": "media_play_schedules",
+          "where": "WHERE deleted_at IS NULL",
+          "primaryKey": ["id"],
+          "matchKey": ["name"],
+          "preserveTargetColumns": ["id"],
+          "labelColumn": "name",
+          "updatedAtColumn": "updated_at",
+          "ignoreColumns": ["id", "created_at", "updated_at", "row_version", "created_by", "next_run_at"]
+        },
+        {
+          "table": "media_play_schedule_items",
+          "where": "WHERE EXISTS (SELECT 1 FROM public.media_play_schedules s WHERE s.id = media_play_schedule_items.schedule_id AND s.deleted_at IS NULL)",
+          "primaryKey": ["schedule_id", "position"],
+          "matchKey": ["schedule_id", "position"],
+          "parentTable": "media_play_schedules",
+          "parentKeyColumn": "schedule_id",
+          "parentTargetIdColumn": "id",
+          "labelColumn": "media_id",
+          "ignoreColumns": ["schedule_id"],
+          "dependsOn": [{ "category": "media", "table": "media_library_items", "via": "media_id" }]
+        }
+      ]
+    },
+    {
+      "id": "dashboards",
+      "label": { "zh-TW": "儀表板", "en-US": "Dashboards" },
+      "tables": [
+        {
+          "table": "data_sources",
+          "where": "",
+          "primaryKey": ["id"],
+          "matchKey": ["source_key"],
+          "preserveTargetColumns": ["id"],
+          "labelColumn": "name",
+          "updatedAtColumn": "updated_at",
+          "ignoreColumns": ["id", "created_at", "updated_at", "created_by"]
+        },
+        {
+          "table": "dashboard_planes",
+          "where": "",
+          "primaryKey": ["id"],
+          "matchKey": ["plane_id"],
+          "preserveTargetColumns": ["id"],
+          "labelColumn": "name",
+          "updatedAtColumn": "updated_at",
+          "ignoreColumns": ["id", "created_at", "updated_at", "version", "created_by", "updated_by"]
+        },
+        {
+          "table": "module_dashboard_pages",
+          "where": "",
+          "primaryKey": ["id"],
+          "matchKey": ["page_key"],
+          "preserveTargetColumns": ["id"],
+          "labelColumn": "label",
+          "updatedAtColumn": "updated_at",
+          "ignoreColumns": ["id", "created_at", "updated_at", "created_by"],
+          "dependsOn": [{ "category": "dashboards", "table": "dashboard_planes", "via": "plane_id" }]
+        }
+      ]
+    },
+    {
+      "id": "systemSettings",
+      "label": { "zh-TW": "系統設定", "en-US": "System settings" },
+      "tables": [
+        {
+          "table": "system_settings",
+          "where": "WHERE setting_key LIKE 'system.%'",
+          "primaryKey": ["id"],
+          "matchKey": ["setting_key"],
+          "preserveTargetColumns": ["id"],
+          "labelColumn": "setting_key",
+          "updatedAtColumn": "updated_at",
+          "ignoreColumns": ["id", "created_at", "updated_at", "updated_by"]
+        }
+      ]
+    }
+  ]
+}

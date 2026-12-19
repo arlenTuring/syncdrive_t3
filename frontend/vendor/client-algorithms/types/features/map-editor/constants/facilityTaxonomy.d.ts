@@ -1,0 +1,10 @@
+import type { FacilityType } from '../types/facility';
+export declare const MAP_EQUIPMENT_TYPES: readonly ["Signal", "Pole", "PSD"];
+export declare const MAP_FACILITY_AREA_TYPES: readonly ["Facility"];
+export declare const MAP_TRACK_TYPES: readonly ["Track"];
+export type MapEquipmentType = (typeof MAP_EQUIPMENT_TYPES)[number];
+export type MapFacilityAreaType = (typeof MAP_FACILITY_AREA_TYPES)[number];
+export type MapTrackType = (typeof MAP_TRACK_TYPES)[number];
+export declare function isMapEquipmentType(type: FacilityType): type is MapEquipmentType;
+export declare function isMapFacilityAreaType(type: FacilityType): type is MapFacilityAreaType;
+export declare function isMapTrackType(type: FacilityType): type is MapTrackType;

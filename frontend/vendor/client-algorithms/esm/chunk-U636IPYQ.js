@@ -1,0 +1,1 @@
+function i(r,t){if(!r||!t.trim())return;let u=t.split(".").map(e=>e.trim()).filter(Boolean),n=r;for(let e of u){if(!n||typeof n!="object")return;n=n[e]}return n}function o(r,t,u){if(r==="eq")return t===u;let n=Number(t),e=Number(u);return!Number.isFinite(n)||!Number.isFinite(e)?!1:r==="gt"?n>e:n<e}export{i as a,o as b};

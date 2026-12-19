@@ -2,8 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { OperatingClockService } from '../operating-day/operating-clock.service';
-import type { ShuntOrder } from './rotation.model';
-import type { HistoryEntry, OrderState, ShuntLeg } from './rotation.recovery';
+import type { HistoryEntry, OrderState, ShuntLeg, ShuntOrder } from '@syncdrive/dispatch-rotation-core';
 
 export type ItemStatus = 'pending' | 'confirmed' | 'skipped' | 'done' | 'aborted';
 export type RecoveryState = 'none' | 'running' | 'done' | 'incomplete';

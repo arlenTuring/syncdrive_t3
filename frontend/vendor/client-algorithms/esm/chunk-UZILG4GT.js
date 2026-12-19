@@ -1,0 +1,1 @@
+import{f as o,g as r}from"./chunk-XPXNJNJG.js";import{c as n}from"./chunk-R5LBX5C3.js";function w(a,s,t,m){let u=m?.worldW??o,c=m?.worldH??r,h=t?.w??o,b=t?.h??r,e=Math.max(0,Math.floor(u-h)),x=Math.max(0,Math.floor(c-b)),M=Math.round(a),l=Math.round(s);return{x:n(M,0,e),y:n(l,0,x)}}export{w as a};

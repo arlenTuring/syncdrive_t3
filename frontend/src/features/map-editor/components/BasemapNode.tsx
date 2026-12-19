@@ -250,15 +250,26 @@ export const BasemapNode = memo(function BasemapNode({
   const openSizeDialog = useCallback(() => {
     if (!trackGenCenterlines) return
     setGenerating(true)
-    // 讓「生成中」先畫出來，再做這件會佔住主執行緒的計算
-    window.setTimeout(() => {
+    void (async () => {
       try {
+        const res = await fetch('/syncdrive-api/map/track-gen/build-graph', {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ centerlines: trackGenCenterlines }),
+        })
+        if (!res.ok) throw new Error(`HTTP ${res.status}`)
+        const payload = (await res.json()) as { graph: TrackGraph }
+        setPendingGraph(payload.graph)
+        setSizeDialogOpen(true)
+      } catch {
+        // 離線或單機單元測試環境備援
         setPendingGraph(buildTrackGraph(trackGenCenterlines))
         setSizeDialogOpen(true)
       } finally {
         setGenerating(false)
       }
-    }, 0)
+    })()
   }, [trackGenCenterlines])
 
   /** 圖上橫的邊與縱的邊各有哪幾段（公尺），對話框拿去顯示 */

@@ -1,5 +1,5 @@
 import { buildOrderId, type PlannedDispatch } from '../dispatch/dispatch.plan';
-import type { OrderState, ShuntLeg } from './rotation.recovery';
+import type { OrderState, ShuntLeg } from '@syncdrive/dispatch-rotation-core';
 import type { ItemRow, RuntimePatch } from './rotation.store';
 import { handoverCards, holdLeg, rowAtDayEnd, rowsAtDayEnd, VehicleRotationService } from './vehicle-rotation.service';
 

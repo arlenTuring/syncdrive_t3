@@ -1,0 +1,23 @@
+{
+  "name": "@syncdrive/dispatch-rotation-core",
+  "version": "1.0.0",
+  "private": true,
+  "description": "SyncDrive T3 Dispatch, Daily Plan, Vehicle Rotation & Run-Schedule Core Binary SDK",
+  "type": "commonjs",
+  "main": "./index.js",
+  "types": "./types/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./types/index.d.ts",
+      "default": "./index.js"
+    }
+  },
+  "files": [
+    "index.js",
+    "bin",
+    "types"
+  ],
+  "dependencies": {
+    "@syncdrive/schedule-safety-core": "*"
+  }
+}

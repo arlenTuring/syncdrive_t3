@@ -373,6 +373,25 @@ log "[6/7] 啟動固定版本並等待服務"
 mark_stage startup
 CURRENT_STAGE=啟動
 git -C "$LIVE_ROOT" checkout -q -f --detach "$SOURCE_SHA"
+mkdir -p "$LIVE_ROOT/releases"
+if [ -d "$BUNDLE/releases-meta" ] && [ -f "$BUNDLE/releases-meta/index.json" ]; then
+  cp -R "$BUNDLE/releases-meta/." "$LIVE_ROOT/releases/"
+fi
+if [ -d "$BUNDLE/updater" ]; then
+  mkdir -p "$LIVE_ROOT/updater/bin"
+  for uf in launch-updater.sh install-updater.sh SyncDrive-Updater.desktop; do
+    [ -f "$BUNDLE/updater/$uf" ] && cp "$BUNDLE/updater/$uf" "$LIVE_ROOT/updater/$uf" && chmod 0755 "$LIVE_ROOT/updater/$uf"
+  done
+  if [ -f "$BUNDLE/updater/syncdrive-installer-linux-x64" ]; then
+    cp "$BUNDLE/updater/syncdrive-installer-linux-x64" "$LIVE_ROOT/updater/bin/syncdrive-installer-linux-x64.next"
+    chmod 0755 "$LIVE_ROOT/updater/bin/syncdrive-installer-linux-x64.next"
+    mv "$BUNDLE/updater/syncdrive-installer-linux-x64.next" "$LIVE_ROOT/updater/bin/syncdrive-installer-linux-x64" 2>/dev/null \
+      || mv "$LIVE_ROOT/updater/bin/syncdrive-installer-linux-x64.next" "$LIVE_ROOT/updater/bin/syncdrive-installer-linux-x64"
+  fi
+  if [ -x "$LIVE_ROOT/updater/install-updater.sh" ] && [ -x "$LIVE_ROOT/updater/bin/syncdrive-installer-linux-x64" ]; then
+    SYNCDRIVE_INSTALL_DIR="$LIVE_ROOT" "$LIVE_ROOT/updater/install-updater.sh" "$LIVE_ROOT/updater/bin/syncdrive-installer-linux-x64" || true
+  fi
+fi
 set_env "$LIVE_ROOT/deploy/.env" DB_SYNCHRONIZE false
 set_env "$LIVE_ROOT/deploy/.env" IMAGE_TAG "$IMAGE_TAG"
 ensure_video_secrets "$LIVE_ROOT/deploy/.env"

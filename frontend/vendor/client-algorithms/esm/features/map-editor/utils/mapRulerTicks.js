@@ -1,0 +1,1 @@
+import{f as i}from"../../../chunk-BQWNMURV.js";function f(t,n=6){if(!Number.isFinite(t)||t<=0)return i;let e=t/n,u=10**Math.floor(Math.log10(e)),o=e/u,r;o<=1?r=1:o<=2?r=2:o<=5?r=5:r=10;let a=r*u;return Math.max(i,a)}function m(t,n=2){return Math.abs(t)>=1e3?`${(t/1e3).toFixed(n)}k`:String(Math.round(t))}export{m as formatMeterRulerLabel,f as pickNiceMeterStep};

@@ -1,0 +1,166 @@
+import { type ShiftScheduleActionSettingsDraft } from '../utils/actionSettings';
+import { type ShiftScheduleStoredOutput } from '../utils/schedule-engine/types';
+import { type MaintenanceEntrySlackBySectionInput } from '../utils/resolveMaintenanceEntrySlackSeconds';
+import { type MaintenanceSectionCodeBySection, type MaintenanceSectionCardLabelBySection } from '../utils/maintenanceSectionCode';
+import { SHIFT_SCHEDULE_DEFAULT_SWITCH_BUFFER_SECONDS, SHIFT_SCHEDULE_DEFAULT_DWELL_SLACK_SECONDS, SHIFT_SCHEDULE_CLOCK_ALIGN_SECONDS, SHIFT_SCHEDULE_DEFAULT_RECOVERY_TIME_SECONDS, SHIFT_SCHEDULE_DEFAULT_COLLISION_PROTECTION_SECONDS, normalizeSwitchBufferAfterSeconds, normalizeDwellSlackSeconds, normalizeMinimumRecoveryTimeSeconds, normalizeCollisionProtectionSeconds, applyDwellSlackSeconds, resolveStationDwellMode, stationDwellSkipsSlack, applyStationDwellWithSlack, snapUpToClockAlignSeconds, isClockAlignedSeconds, sortSelectedRoutesByExecutionOrder, sumStationDwellSeconds, sumStationDwellSecondsWithSlack, areStationDwellsComplete, isStationDwellEntryComplete, resolveRouteCycleSeconds, resolveRouteMinTurnaroundBudgetSeconds, isMainlineRouteWithinTurnaroundLimit, resolveNextRouteInExecutionOrder, resolveInterTripGapSeconds, resolveRouteRotationMinSeconds, buildRouteGroupsParamsFingerprint, isStationDwellRequired, resolveStationDwellListRole, formatStationDwellRoleLabel } from '../utils/schedule-engine/physics';
+import { type ShiftRouteRelationGraph } from '../utils/routeRelationGraph';
+import { type ShiftRouteThroughAnchorsDraft } from '../utils/routeRelationThroughCycles';
+export type { ShiftRouteRelationGraph, ShiftRouteRelationLink, ShiftRouteRelationNextKind, ShiftRouteRelationNode, } from '../utils/routeRelationGraph';
+export type { ShiftRouteThroughAnchorsDraft } from '../utils/routeRelationThroughCycles';
+export { emptyShiftRouteRelationGraph, parseShiftRouteRelationGraph, pruneRouteRelationLinksByJunction, syncRouteRelationGraphWithRoutes, } from '../utils/routeRelationGraph';
+export { emptyShiftRouteThroughAnchorsDraft, isThroughVerificationCurrent, parseShiftRouteThroughAnchorsDraft, } from '../utils/routeRelationThroughCycles';
+export { SHIFT_SCHEDULE_DEFAULT_SWITCH_BUFFER_SECONDS, SHIFT_SCHEDULE_DEFAULT_DWELL_SLACK_SECONDS, SHIFT_SCHEDULE_CLOCK_ALIGN_SECONDS, SHIFT_SCHEDULE_DEFAULT_RECOVERY_TIME_SECONDS, SHIFT_SCHEDULE_DEFAULT_COLLISION_PROTECTION_SECONDS, normalizeSwitchBufferAfterSeconds, normalizeDwellSlackSeconds, normalizeMinimumRecoveryTimeSeconds, normalizeCollisionProtectionSeconds, applyDwellSlackSeconds, resolveStationDwellMode, stationDwellSkipsSlack, applyStationDwellWithSlack, snapUpToClockAlignSeconds, isClockAlignedSeconds, sortSelectedRoutesByExecutionOrder, sumStationDwellSeconds, sumStationDwellSecondsWithSlack, areStationDwellsComplete, isStationDwellEntryComplete, resolveRouteCycleSeconds, resolveRouteMinTurnaroundBudgetSeconds, isMainlineRouteWithinTurnaroundLimit, resolveNextRouteInExecutionOrder, resolveInterTripGapSeconds, resolveRouteRotationMinSeconds, buildRouteGroupsParamsFingerprint, isStationDwellRequired, resolveStationDwellListRole, formatStationDwellRoleLabel, };
+export type CreateShiftScheduleStep = 1 | 2 | 3 | 4 | 5 | 6 | 7;
+export declare const CREATE_SHIFT_SCHEDULE_STEPS: Array<{
+    step: CreateShiftScheduleStep;
+    label: string;
+}>;
+export declare const CREATE_SHIFT_SCHEDULE_STEP_HEADERS: Record<CreateShiftScheduleStep, string>;
+export declare const SHIFT_SCHEDULE_BODY_EDITOR_VERSION = 4;
+export type ShiftScheduleBasicDraft = {
+    name: string;
+    version: string;
+    remarks: string;
+};
+export type ShiftScheduleCreationMode = 'parametric' | 'manual';
+export type ShiftScheduleMaintenanceTaskDraft = {
+    taskId: string;
+    taskName: string;
+    skipped: boolean;
+    entrySlackBySection: MaintenanceEntrySlackBySectionInput;
+    sectionCodeBySection: MaintenanceSectionCodeBySection;
+    sectionCardLabelBySection: MaintenanceSectionCardLabelBySection;
+    sectionEnabled: {
+        charging: boolean;
+        carWash: boolean;
+        maintenance: boolean;
+        preTrip: boolean;
+        mobile: boolean;
+        maneuver: boolean;
+    };
+};
+export type ShiftScheduleTimeTemplateDraft = {
+    templateId: string;
+    templateName: string;
+    emptyIntervalMainlineSlackSeconds: string;
+};
+import { type TransitionCardCodes } from '../utils/cardCode';
+import type { TaskTypeKey } from '../../time-templates/types/editor';
+import { type ShiftScheduleStationLegTravel } from '../utils/stationLegTravel';
+export type ShiftStationDwellMode = 'seconds' | 'no_stop' | 'line_change';
+export type ShiftScheduleStationDwell = {
+    stationId: string;
+    stationName: string;
+    dwellSeconds: number | null;
+    dwellMode?: ShiftStationDwellMode;
+    dwellRequired?: boolean;
+};
+export type { ShiftScheduleStationLegTravel };
+export type ShiftScheduleSelectedRoute = {
+    instanceId: string;
+    routeId: string;
+    routeName: string;
+    routeCode?: string | null;
+    cardLabel?: string | null;
+    groupId: string;
+    groupName: string;
+    stationIds: string[];
+    stationDwells: ShiftScheduleStationDwell[];
+    stationDwellsConfirmed: boolean;
+    stationLegTravels: ShiftScheduleStationLegTravel[];
+    avgTravelTimeSeconds: number | null;
+    minTravelTimeSeconds: number | null;
+    executionOrder: number;
+    switchBufferAfterSeconds: number;
+    dwellSlackSeconds: number;
+    backupForInstanceId?: string | null;
+    backupForRouteId?: string | null;
+    serviceDirectionId?: string | null;
+    serviceDirectionName?: string | null;
+};
+export type ShiftScheduleServiceDirectionTag = {
+    id: string;
+    name: string;
+};
+export declare function createServiceDirectionTagId(): string;
+export declare function parseShiftScheduleServiceDirectionTags(raw: unknown): ShiftScheduleServiceDirectionTag[];
+export declare function recoverServiceDirectionTagsFromRoutes(tags: ShiftScheduleServiceDirectionTag[], routes: ShiftScheduleSelectedRoute[]): ShiftScheduleServiceDirectionTag[];
+export declare function createSelectedRouteInstanceId(): string;
+export declare function resolveSelectedRouteInstanceId(route: ShiftScheduleSelectedRoute): string;
+export declare function isPrimarySelectedRoute(route: ShiftScheduleSelectedRoute): boolean;
+export declare function listRouteIdsInPrimarySlot(routes: ShiftScheduleSelectedRoute[], primaryInstanceId: string): Set<string>;
+export type ShiftScheduleRouteGroupsDraft = {
+    mapId: string;
+    selectedRoutes: ShiftScheduleSelectedRoute[];
+    minimumRecoveryTimeSeconds: number | null;
+    collisionProtectionSeconds?: number | null;
+    serviceDirectionTags?: ShiftScheduleServiceDirectionTag[];
+    routeRelationGraph?: ShiftRouteRelationGraph;
+    throughAnchors?: ShiftRouteThroughAnchorsDraft;
+    dataCheck?: ScheduleDataCheckRecord | null;
+    transitionCardCodes?: TransitionCardCodes | null;
+};
+export type ScheduleDataCheckRecord = {
+    selectionKey: string;
+    fingerprint: string;
+    mapId: string;
+    checkedAt: string;
+    ok: boolean;
+    issues: Array<{
+        message: string;
+        scope?: string;
+    }>;
+};
+export type ShiftScheduleCreateDraft = {
+    creationMode: ShiftScheduleCreationMode;
+    basic: ShiftScheduleBasicDraft;
+    maintenanceTask: ShiftScheduleMaintenanceTaskDraft;
+    timeTemplate: ShiftScheduleTimeTemplateDraft;
+    routeGroups: ShiftScheduleRouteGroupsDraft;
+    actionSettings: ShiftScheduleActionSettingsDraft;
+    scheduleOutput: ShiftScheduleStoredOutput | null;
+    currentStep: CreateShiftScheduleStep;
+    maxReachedStep: CreateShiftScheduleStep;
+};
+export declare const SHIFT_SCHEDULE_UNTITLED_NAME = "\u672A\u5B8C\u6210\u7684\u73ED\u8868";
+export declare function resolveShiftScheduleDraftName(name: string): string;
+export declare function displayShiftScheduleDraftName(storedName: string): string;
+export declare function emptyShiftScheduleCreateDraft(creationMode?: ShiftScheduleCreationMode): ShiftScheduleCreateDraft;
+export declare function emptyStationDwellsFromIds(stationIds: string[], stationNameById?: ReadonlyMap<string, string>): ShiftScheduleStationDwell[];
+export declare function isSelectedRouteDwellReady(route: ShiftScheduleSelectedRoute, turnaroundLimitSeconds: number | null, minimumRecoveryTimeSeconds?: number): boolean;
+export declare function normalizeSelectedRouteExecutionOrders(routes: ShiftScheduleSelectedRoute[]): ShiftScheduleSelectedRoute[];
+export declare function nextExecutionOrder(routes: ShiftScheduleSelectedRoute[]): number;
+export declare function nextExecutionOrderForTaskType(routes: ShiftScheduleSelectedRoute[], _taskType: TaskTypeKey | null): number;
+export declare function moveSelectedRouteExecutionOrder(routes: ShiftScheduleSelectedRoute[], routeId: string, direction: 'up' | 'down'): ShiftScheduleSelectedRoute[];
+export declare function moveSelectedRouteToIndex(routes: ShiftScheduleSelectedRoute[], routeId: string, targetIndex: number): ShiftScheduleSelectedRoute[];
+export declare function setSelectedRouteAsHead(routes: ShiftScheduleSelectedRoute[], routeId: string): ShiftScheduleSelectedRoute[];
+export declare function resolveRouteOrderPosition(routes: ShiftScheduleSelectedRoute[], routeId: string): {
+    executionOrder: number;
+    showControls: boolean;
+    canMoveUp: boolean;
+    canMoveDown: boolean;
+};
+export declare function shouldInvalidateShiftScheduleOutput(prev: ShiftScheduleCreateDraft, next: ShiftScheduleCreateDraft): boolean;
+export type RouteGroupsCycleSummary = {
+    recoverySeconds: number;
+    totalMinTravelSeconds: number;
+    totalAvgTravelSeconds: number;
+    totalDwellWithSlackSeconds: number;
+    totalSwitchBufferSeconds: number;
+    totalMinCycleSeconds: number;
+    totalAvgCycleSeconds: number;
+};
+export declare function summarizeRouteGroupsCycle(routeGroups: ShiftScheduleRouteGroupsDraft): RouteGroupsCycleSummary;
+export declare function isShiftScheduleOutputFresh(draft: ShiftScheduleCreateDraft): boolean;
+export declare function serializeShiftScheduleBody(draft: ShiftScheduleCreateDraft): Record<string, unknown>;
+export declare function parseShiftScheduleSelectedRoutes(raw: unknown): ShiftScheduleSelectedRoute[];
+export declare function buildShiftScheduleDraftFromStored(name: string, body: Record<string, unknown>): ShiftScheduleCreateDraft;
+export declare function isShiftScheduleBasicStepComplete(basic: ShiftScheduleBasicDraft): boolean;
+export declare function isCreateShiftScheduleStepComplete(step: CreateShiftScheduleStep, draft: ShiftScheduleCreateDraft, nameUniqueOk: boolean, turnaroundLimitSeconds?: number | null): boolean;
+export declare function resolveVisibleCreateShiftSteps(creationMode: ShiftScheduleCreationMode): Array<{
+    step: CreateShiftScheduleStep;
+    label: string;
+}>;
+export declare function resolveNextCreateShiftStep(current: CreateShiftScheduleStep, creationMode: ShiftScheduleCreationMode): CreateShiftScheduleStep | null;
+export declare function resolvePreviousCreateShiftStep(current: CreateShiftScheduleStep, creationMode: ShiftScheduleCreationMode): CreateShiftScheduleStep | null;
+export declare function isShiftScheduleStepComplete(draft: ShiftScheduleCreateDraft, nameUnique: boolean, turnaroundLimitSeconds?: number | null): boolean;

@@ -86,7 +86,9 @@ services:
     #
     # 改成用不同檔名 ＋ 明確 -c，路徑不再有兩個來源；prod 檔掛不上時 mosquitto
     # 直接起不來，是往安全的方向失敗。
-    command: ["/usr/sbin/mosquitto", "-c", "/mosquitto/config/mosquitto.prod.conf"]
+    # Ubuntu 26.04 主機內建 AppArmor「mosquitto」設定檔，會依路徑套到容器裡的 /usr/sbin/mosquitto，
+    # 只准讀 /etc/mosquitto，結果讀不到 /mosquitto/config。複製到 /tmp 再執行就不會被套用。
+    command: ["sh", "-c", "cp /usr/sbin/mosquitto /tmp/mosquitto && exec /tmp/mosquitto -c /mosquitto/config/mosquitto.prod.conf"]
     volumes:
       - ../mosquitto/config:/mosquitto/config
       - ../mosquitto/certs:/mosquitto/certs:ro
@@ -107,6 +109,7 @@ services:
     environment:
       NODE_ENV: production
       PORT: 3000
+      SYNCDRIVE_SKIP_STARTUP_DEMO_SEED: "true"
       EXTERNAL_PORT: 3100
       DB_HOST: ${DB_HOST:-postgres}
       DB_PORT: 5432
@@ -300,7 +303,7 @@ services:
     pull_policy: never
     container_name: syncdrive_video_worker
     restart: always
-    command: ["node", "dist/video-worker.main.js"]
+    command: ["node", "--no-flush-bytecode", "dist/video-worker.main.js"]
     environment:
       NODE_ENV: production
       TZ: ${TZ:-Asia/Taipei}

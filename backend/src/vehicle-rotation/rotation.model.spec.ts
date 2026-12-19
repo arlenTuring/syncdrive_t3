@@ -16,7 +16,7 @@ import {
   takeoverCandidates,
   type FleetCar,
   type PlanTask,
-} from './rotation.model'
+} from '@syncdrive/dispatch-rotation-core'
 
 const rules = { ...DEFAULT_ROTATION_RULES, takeoverRows: [10], windowStart: '00:00', windowEnd: '23:59' }
 const MIN = 60_000

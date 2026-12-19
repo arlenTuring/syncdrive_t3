@@ -1,0 +1,1 @@
+var r="/map-editor-icons";function e(s){let t=s?.trim()??"";return t?t.startsWith("/")||t.startsWith("http://")||t.startsWith("https://")?t:`${r}/${t.replace(/^\/+/,"")}`:""}var i=`${r}/facility/smart_pole_enable.png`;export{e as a,i as b};

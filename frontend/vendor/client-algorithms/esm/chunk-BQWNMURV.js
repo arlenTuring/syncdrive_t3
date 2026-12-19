@@ -1,0 +1,1 @@
+var o=10,E=.1;function M(t){return t/o}function e(t){return t*o}var n=960,r=420;function i(){return{width:n,height:r}}function h(t){return{widthM:t.width,heightM:t.height,worldW:e(t.width),worldH:e(t.height)}}export{n as a,r as b,i as c,h as d,o as e,E as f,M as g,e as h};

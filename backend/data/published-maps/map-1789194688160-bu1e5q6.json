@@ -1,10 +1,10 @@
 {
   "schemaVersion": 2,
   "mapId": "map-1789194688160-bu1e5q6",
-  "displayName": "地圖_20261005",
-  "version": "v0.4",
+  "displayName": "地圖_20261112",
+  "version": "v0.5",
   "createdAt": "2026-09-12T06:31:28.160Z",
-  "updatedAt": "2026-10-06T05:22:06.649Z",
+  "updatedAt": "2026-12-10T13:37:58.341Z",
   "pixelSize": {
     "width": 3152,
     "height": 642
@@ -85,8 +85,8 @@
                 "f1": 1
               }
             ],
-            "defaultFillColor": "#191f2f",
-            "strokeColor": "#05070a",
+            "defaultFillColor": "#354357",
+            "strokeColor": "#28303E",
             "strokeWidthPx": 1,
             "strokeStyle": "solid",
             "trackGenRole": "road",
@@ -206,7 +206,8 @@
             "refFieldYMinM": -78.49,
             "refFieldYMaxM": 1.16,
             "labelStyle": {
-              "fontSizePx": 16
+              "fontSizePx": 16,
+              "color": "#D1D5DC"
             },
             "trackGenLatMode": "arc",
             "trackGenLatPerBox": [
@@ -264,8 +265,8 @@
                 "f1": 1
               }
             ],
-            "defaultFillColor": "#191f2f",
-            "strokeColor": "#05070a",
+            "defaultFillColor": "#354357",
+            "strokeColor": "#28303E",
             "strokeWidthPx": 1,
             "strokeStyle": "solid",
             "trackGenRole": "road",
@@ -410,7 +411,8 @@
                 "x": -19.5703125,
                 "y": 7.1953125
               },
-              "labelOffsetCustom": true
+              "labelOffsetCustom": true,
+              "color": "#D1D5DC"
             },
             "trackGenLatMode": "arc",
             "trackGenLatPerBox": [
@@ -468,8 +470,8 @@
                 "f1": 1
               }
             ],
-            "defaultFillColor": "#191f2f",
-            "strokeColor": "#05070a",
+            "defaultFillColor": "#354357",
+            "strokeColor": "#28303E",
             "strokeWidthPx": 1,
             "strokeStyle": "solid",
             "trackGenRole": "road",
@@ -594,7 +596,8 @@
                 "x": 0.8671875,
                 "y": 3.5078125
               },
-              "labelOffsetCustom": true
+              "labelOffsetCustom": true,
+              "color": "#D1D5DC"
             },
             "trackGenLatMode": "arc",
             "trackGenLatPerBox": [
@@ -652,8 +655,8 @@
                 "f1": 1
               }
             ],
-            "defaultFillColor": "#191f2f",
-            "strokeColor": "#05070a",
+            "defaultFillColor": "#354357",
+            "strokeColor": "#28303E",
             "strokeWidthPx": 1,
             "strokeStyle": "solid",
             "trackGenRole": "road",
@@ -793,7 +796,8 @@
             "refFieldYMinM": -334.15,
             "refFieldYMaxM": -314.94,
             "labelStyle": {
-              "fontSizePx": 16
+              "fontSizePx": 16,
+              "color": "#D1D5DC"
             },
             "trackGenLatMode": "arc",
             "trackGenLatPerBox": [
@@ -842,8 +846,8 @@
                 "f1": 1
               }
             ],
-            "defaultFillColor": "#191f2f",
-            "strokeColor": "#05070a",
+            "defaultFillColor": "#354357",
+            "strokeColor": "#28303E",
             "strokeWidthPx": 1,
             "strokeStyle": "solid",
             "trackGenRole": "road",
@@ -886,7 +890,8 @@
             "refFieldYMinM": -1.68,
             "refFieldYMaxM": 1.68,
             "labelStyle": {
-              "fontSizePx": 16
+              "fontSizePx": 16,
+              "color": "#D1D5DC"
             },
             "trackGenLatPerBox": [
               0.053774,
@@ -933,8 +938,8 @@
                 "f1": 1
               }
             ],
-            "defaultFillColor": "#191f2f",
-            "strokeColor": "#05070a",
+            "defaultFillColor": "#354357",
+            "strokeColor": "#28303E",
             "strokeWidthPx": 1,
             "strokeStyle": "solid",
             "trackGenRole": "road",
@@ -984,7 +989,8 @@
             "refFieldYMinM": -2.7,
             "refFieldYMaxM": 1.75,
             "labelStyle": {
-              "fontSizePx": 16
+              "fontSizePx": 16,
+              "color": "#D1D5DC"
             },
             "trackGenLatPerBox": [
               0.102099,
@@ -1050,8 +1056,8 @@
                 "f1": 1
               }
             ],
-            "defaultFillColor": "#191f2f",
-            "strokeColor": "#05070a",
+            "defaultFillColor": "#354357",
+            "strokeColor": "#28303E",
             "strokeWidthPx": 1,
             "strokeStyle": "solid",
             "trackGenRole": "road",
@@ -1094,7 +1100,8 @@
             "refFieldYMinM": -9.68,
             "refFieldYMaxM": -6.25,
             "labelStyle": {
-              "fontSizePx": 16
+              "fontSizePx": 16,
+              "color": "#D1D5DC"
             },
             "trackGenLatPerBox": [
               0.053774,
@@ -1141,8 +1148,8 @@
                 "f1": 1
               }
             ],
-            "defaultFillColor": "#191f2f",
-            "strokeColor": "#05070a",
+            "defaultFillColor": "#354357",
+            "strokeColor": "#28303E",
             "strokeWidthPx": 1,
             "strokeStyle": "solid",
             "trackGenRole": "road",
@@ -1192,7 +1199,8 @@
             "refFieldYMinM": -10.26,
             "refFieldYMaxM": -6.18,
             "labelStyle": {
-              "fontSizePx": 16
+              "fontSizePx": 16,
+              "color": "#D1D5DC"
             },
             "trackGenLatPerBox": [
               0.102098,
@@ -1258,8 +1266,8 @@
                 "f1": 1
               }
             ],
-            "defaultFillColor": "#191f2f",
-            "strokeColor": "#05070a",
+            "defaultFillColor": "#354357",
+            "strokeColor": "#28303E",
             "strokeWidthPx": 1,
             "strokeStyle": "solid",
             "trackGenRole": "road",
@@ -1302,7 +1310,8 @@
             "refFieldYMinM": -332.87,
             "refFieldYMaxM": -328.47,
             "labelStyle": {
-              "fontSizePx": 16
+              "fontSizePx": 16,
+              "color": "#D1D5DC"
             },
             "trackGenLatPerBox": [
               0.048198,
@@ -1358,8 +1367,8 @@
                 "f1": 1
               }
             ],
-            "defaultFillColor": "#191f2f",
-            "strokeColor": "#05070a",
+            "defaultFillColor": "#354357",
+            "strokeColor": "#28303E",
             "strokeWidthPx": 1,
             "strokeStyle": "solid",
             "trackGenRole": "road",
@@ -1429,7 +1438,8 @@
             "refFieldYMinM": -334.01,
             "refFieldYMaxM": -328.53,
             "labelStyle": {
-              "fontSizePx": 16
+              "fontSizePx": 16,
+              "color": "#D1D5DC"
             },
             "trackGenLatPerBox": [
               0.07197,
@@ -1495,8 +1505,8 @@
                 "f1": 1
               }
             ],
-            "defaultFillColor": "#191f2f",
-            "strokeColor": "#05070a",
+            "defaultFillColor": "#354357",
+            "strokeColor": "#28303E",
             "strokeWidthPx": 1,
             "strokeStyle": "solid",
             "trackGenRole": "road",
@@ -1539,7 +1549,8 @@
             "refFieldYMinM": -339.81,
             "refFieldYMaxM": -334.41,
             "labelStyle": {
-              "fontSizePx": 16
+              "fontSizePx": 16,
+              "color": "#D1D5DC"
             },
             "trackGenLatPerBox": [
               0.048197,
@@ -1595,8 +1606,8 @@
                 "f1": 1
               }
             ],
-            "defaultFillColor": "#191f2f",
-            "strokeColor": "#05070a",
+            "defaultFillColor": "#354357",
+            "strokeColor": "#28303E",
             "strokeWidthPx": 1,
             "strokeStyle": "solid",
             "trackGenRole": "road",
@@ -1671,7 +1682,8 @@
                 "x": 0,
                 "y": 0
               },
-              "labelOffsetCustom": true
+              "labelOffsetCustom": true,
+              "color": "#D1D5DC"
             },
             "trackGenLatPerBox": [
               0.071971,
@@ -1746,8 +1758,8 @@
                 "f1": 1
               }
             ],
-            "defaultFillColor": "#191f2f",
-            "strokeColor": "#05070a",
+            "defaultFillColor": "#354357",
+            "strokeColor": "#28303E",
             "strokeWidthPx": 1,
             "strokeStyle": "solid",
             "trackGenRole": "road",
@@ -1810,7 +1822,8 @@
             "refFieldYMinM": -5.28,
             "refFieldYMaxM": 4.08,
             "labelStyle": {
-              "fontSizePx": 16
+              "fontSizePx": 16,
+              "color": "#D1D5DC"
             },
             "trackGenLatPerBox": [
               0.130616,
@@ -1858,8 +1871,8 @@
                 "f1": 1
               }
             ],
-            "defaultFillColor": "#191f2f",
-            "strokeColor": "#05070a",
+            "defaultFillColor": "#354357",
+            "strokeColor": "#28303E",
             "strokeWidthPx": 1,
             "strokeStyle": "solid",
             "trackGenRole": "road",
@@ -1902,7 +1915,8 @@
             "refFieldYMinM": 0.53,
             "refFieldYMaxM": 3.93,
             "labelStyle": {
-              "fontSizePx": 16
+              "fontSizePx": 16,
+              "color": "#D1D5DC"
             },
             "trackGenLatPerBox": [
               0.093086,
@@ -1950,8 +1964,8 @@
                 "f1": 1
               }
             ],
-            "defaultFillColor": "#191f2f",
-            "strokeColor": "#05070a",
+            "defaultFillColor": "#354357",
+            "strokeColor": "#28303E",
             "strokeWidthPx": 1,
             "strokeStyle": "solid",
             "trackGenRole": "road",
@@ -1994,7 +2008,8 @@
             "refFieldYMinM": 0.53,
             "refFieldYMaxM": 4.54,
             "labelStyle": {
-              "fontSizePx": 16
+              "fontSizePx": 16,
+              "color": "#D1D5DC"
             },
             "trackGenLatPerBox": [
               0.093101,
@@ -2042,8 +2057,8 @@
                 "f1": 1
               }
             ],
-            "defaultFillColor": "#191f2f",
-            "strokeColor": "#05070a",
+            "defaultFillColor": "#354357",
+            "strokeColor": "#28303E",
             "strokeWidthPx": 1,
             "strokeStyle": "solid",
             "trackGenRole": "road",
@@ -2086,7 +2101,8 @@
             "refFieldYMinM": 1.2,
             "refFieldYMaxM": 5.88,
             "labelStyle": {
-              "fontSizePx": 16
+              "fontSizePx": 16,
+              "color": "#D1D5DC"
             },
             "trackGenLatPerBox": [
               0.093638,
@@ -2134,8 +2150,8 @@
                 "f1": 1
               }
             ],
-            "defaultFillColor": "#191f2f",
-            "strokeColor": "#05070a",
+            "defaultFillColor": "#354357",
+            "strokeColor": "#28303E",
             "strokeWidthPx": 1,
             "strokeStyle": "solid",
             "trackGenRole": "road",
@@ -2178,7 +2194,8 @@
             "refFieldYMinM": 2.54,
             "refFieldYMaxM": 6.79,
             "labelStyle": {
-              "fontSizePx": 16
+              "fontSizePx": 16,
+              "color": "#D1D5DC"
             },
             "trackGenLatPerBox": [
               0.09293,
@@ -2226,8 +2243,8 @@
                 "f1": 1
               }
             ],
-            "defaultFillColor": "#191f2f",
-            "strokeColor": "#05070a",
+            "defaultFillColor": "#354357",
+            "strokeColor": "#28303E",
             "strokeWidthPx": 1,
             "strokeStyle": "solid",
             "trackGenRole": "road",
@@ -2270,7 +2287,8 @@
             "refFieldYMinM": 3.44,
             "refFieldYMaxM": 6.83,
             "labelStyle": {
-              "fontSizePx": 16
+              "fontSizePx": 16,
+              "color": "#D1D5DC"
             },
             "trackGenLatPerBox": [
               0.09336,
@@ -2318,8 +2336,8 @@
                 "f1": 1
               }
             ],
-            "defaultFillColor": "#191f2f",
-            "strokeColor": "#05070a",
+            "defaultFillColor": "#354357",
+            "strokeColor": "#28303E",
             "strokeWidthPx": 1,
             "strokeStyle": "solid",
             "trackGenRole": "road",
@@ -2362,7 +2380,8 @@
             "refFieldYMinM": 3.38,
             "refFieldYMaxM": 6.79,
             "labelStyle": {
-              "fontSizePx": 16
+              "fontSizePx": 16,
+              "color": "#D1D5DC"
             },
             "trackGenLatPerBox": [
               0.093315,
@@ -2419,8 +2438,8 @@
                 "f1": 1
               }
             ],
-            "defaultFillColor": "#191f2f",
-            "strokeColor": "#05070a",
+            "defaultFillColor": "#354357",
+            "strokeColor": "#28303E",
             "strokeWidthPx": 1,
             "strokeStyle": "solid",
             "trackGenRole": "road",
@@ -2483,7 +2502,8 @@
             "refFieldYMinM": -6.66,
             "refFieldYMaxM": 6.72,
             "labelStyle": {
-              "fontSizePx": 16
+              "fontSizePx": 16,
+              "color": "#D1D5DC"
             },
             "trackGenLatPerBox": [
               0.093605,
@@ -2531,8 +2551,8 @@
                 "f1": 1
               }
             ],
-            "defaultFillColor": "#191f2f",
-            "strokeColor": "#05070a",
+            "defaultFillColor": "#354357",
+            "strokeColor": "#28303E",
             "strokeWidthPx": 1,
             "strokeStyle": "solid",
             "trackGenRole": "road",
@@ -2582,7 +2602,8 @@
             "refFieldYMinM": -21.52,
             "refFieldYMaxM": -3.27,
             "labelStyle": {
-              "fontSizePx": 16
+              "fontSizePx": 16,
+              "color": "#D1D5DC"
             },
             "trackGenLatPerBox": [
               0.0715,
@@ -2648,8 +2669,8 @@
                 "f1": 1
               }
             ],
-            "defaultFillColor": "#191f2f",
-            "strokeColor": "#05070a",
+            "defaultFillColor": "#354357",
+            "strokeColor": "#28303E",
             "strokeWidthPx": 1,
             "strokeStyle": "solid",
             "trackGenRole": "road",
@@ -2692,7 +2713,8 @@
             "refFieldYMinM": -21.66,
             "refFieldYMaxM": -18.11,
             "labelStyle": {
-              "fontSizePx": 16
+              "fontSizePx": 16,
+              "color": "#D1D5DC"
             },
             "trackGenLatPerBox": [
               0.078509,
@@ -2740,8 +2762,8 @@
                 "f1": 1
               }
             ],
-            "defaultFillColor": "#191f2f",
-            "strokeColor": "#05070a",
+            "defaultFillColor": "#354357",
+            "strokeColor": "#28303E",
             "strokeWidthPx": 1,
             "strokeStyle": "solid",
             "trackGenRole": "road",
@@ -2791,7 +2813,8 @@
             "refFieldYMinM": -21.71,
             "refFieldYMaxM": -18.11,
             "labelStyle": {
-              "fontSizePx": 16
+              "fontSizePx": 16,
+              "color": "#D1D5DC"
             },
             "trackGenLatPerBox": [
               0.076878,
@@ -2866,8 +2889,8 @@
                 "f1": 1
               }
             ],
-            "defaultFillColor": "#191f2f",
-            "strokeColor": "#05070a",
+            "defaultFillColor": "#354357",
+            "strokeColor": "#28303E",
             "strokeWidthPx": 1,
             "strokeStyle": "solid",
             "trackGenRole": "road",
@@ -2930,7 +2953,8 @@
             "refFieldYMinM": -2.2,
             "refFieldYMaxM": 7.58,
             "labelStyle": {
-              "fontSizePx": 16
+              "fontSizePx": 16,
+              "color": "#D1D5DC"
             },
             "trackGenLatPerBox": [
               0.130615,
@@ -2978,8 +3002,8 @@
                 "f1": 1
               }
             ],
-            "defaultFillColor": "#191f2f",
-            "strokeColor": "#05070a",
+            "defaultFillColor": "#354357",
+            "strokeColor": "#28303E",
             "strokeWidthPx": 1,
             "strokeStyle": "solid",
             "trackGenRole": "road",
@@ -3022,7 +3046,8 @@
             "refFieldYMinM": 4.04,
             "refFieldYMaxM": 7.43,
             "labelStyle": {
-              "fontSizePx": 16
+              "fontSizePx": 16,
+              "color": "#D1D5DC"
             },
             "trackGenLatPerBox": [
               0.093091,
@@ -3070,8 +3095,8 @@
                 "f1": 1
               }
             ],
-            "defaultFillColor": "#191f2f",
-            "strokeColor": "#05070a",
+            "defaultFillColor": "#354357",
+            "strokeColor": "#28303E",
             "strokeWidthPx": 1,
             "strokeStyle": "solid",
             "trackGenRole": "road",
@@ -3119,7 +3144,8 @@
                 "x": 0.125,
                 "y": 0
               },
-              "labelOffsetCustom": true
+              "labelOffsetCustom": true,
+              "color": "#D1D5DC"
             },
             "trackGenLatPerBox": [
               0.093101,
@@ -3167,8 +3193,8 @@
                 "f1": 1
               }
             ],
-            "defaultFillColor": "#191f2f",
-            "strokeColor": "#05070a",
+            "defaultFillColor": "#354357",
+            "strokeColor": "#28303E",
             "strokeWidthPx": 1,
             "strokeStyle": "solid",
             "trackGenRole": "road",
@@ -3211,7 +3237,8 @@
             "refFieldYMinM": 4.7,
             "refFieldYMaxM": 9.38,
             "labelStyle": {
-              "fontSizePx": 16
+              "fontSizePx": 16,
+              "color": "#D1D5DC"
             },
             "trackGenLatPerBox": [
               0.093637,
@@ -3259,8 +3286,8 @@
                 "f1": 1
               }
             ],
-            "defaultFillColor": "#191f2f",
-            "strokeColor": "#05070a",
+            "defaultFillColor": "#354357",
+            "strokeColor": "#28303E",
             "strokeWidthPx": 1,
             "strokeStyle": "solid",
             "trackGenRole": "road",
@@ -3303,7 +3330,8 @@
             "refFieldYMinM": 6.04,
             "refFieldYMaxM": 10.29,
             "labelStyle": {
-              "fontSizePx": 16
+              "fontSizePx": 16,
+              "color": "#D1D5DC"
             },
             "trackGenLatPerBox": [
               0.092929,
@@ -3351,8 +3379,8 @@
                 "f1": 1
               }
             ],
-            "defaultFillColor": "#191f2f",
-            "strokeColor": "#05070a",
+            "defaultFillColor": "#354357",
+            "strokeColor": "#28303E",
             "strokeWidthPx": 1,
             "strokeStyle": "solid",
             "trackGenRole": "road",
@@ -3395,7 +3423,8 @@
             "refFieldYMinM": 6.93,
             "refFieldYMaxM": 10.33,
             "labelStyle": {
-              "fontSizePx": 16
+              "fontSizePx": 16,
+              "color": "#D1D5DC"
             },
             "trackGenLatPerBox": [
               0.093362,
@@ -3443,8 +3472,8 @@
                 "f1": 1
               }
             ],
-            "defaultFillColor": "#191f2f",
-            "strokeColor": "#05070a",
+            "defaultFillColor": "#354357",
+            "strokeColor": "#28303E",
             "strokeWidthPx": 1,
             "strokeStyle": "solid",
             "trackGenRole": "road",
@@ -3487,7 +3516,8 @@
             "refFieldYMinM": 6.88,
             "refFieldYMaxM": 10.29,
             "labelStyle": {
-              "fontSizePx": 16
+              "fontSizePx": 16,
+              "color": "#D1D5DC"
             },
             "trackGenLatPerBox": [
               0.093311,
@@ -3544,8 +3574,8 @@
                 "f1": 1
               }
             ],
-            "defaultFillColor": "#191f2f",
-            "strokeColor": "#05070a",
+            "defaultFillColor": "#354357",
+            "strokeColor": "#28303E",
             "strokeWidthPx": 1,
             "strokeStyle": "solid",
             "trackGenRole": "road",
@@ -3608,7 +3638,8 @@
             "refFieldYMinM": -3.23,
             "refFieldYMaxM": 10.23,
             "labelStyle": {
-              "fontSizePx": 16
+              "fontSizePx": 16,
+              "color": "#D1D5DC"
             },
             "trackGenLatPerBox": [
               0.093609,
@@ -3656,8 +3687,8 @@
                 "f1": 1
               }
             ],
-            "defaultFillColor": "#191f2f",
-            "strokeColor": "#05070a",
+            "defaultFillColor": "#354357",
+            "strokeColor": "#28303E",
             "strokeWidthPx": 1,
             "strokeStyle": "solid",
             "trackGenRole": "road",
@@ -3708,7 +3739,8 @@
             "refFieldYMaxM": 0.16,
             "labelStyle": {
               "fontSizePx": 16,
-              "labelRotationDeg": 357.753924937728
+              "labelRotationDeg": 357.753924937728,
+              "color": "#D1D5DC"
             },
             "trackGenLatPerBox": [
               0.071499,
@@ -3774,8 +3806,8 @@
                 "f1": 1
               }
             ],
-            "defaultFillColor": "#191f2f",
-            "strokeColor": "#05070a",
+            "defaultFillColor": "#354357",
+            "strokeColor": "#28303E",
             "strokeWidthPx": 1,
             "strokeStyle": "solid",
             "trackGenRole": "road",
@@ -3818,7 +3850,8 @@
             "refFieldYMinM": -18.16,
             "refFieldYMaxM": -14.61,
             "labelStyle": {
-              "fontSizePx": 16
+              "fontSizePx": 16,
+              "color": "#D1D5DC"
             },
             "trackGenLatPerBox": [
               0.078509,
@@ -3866,8 +3899,8 @@
                 "f1": 1
               }
             ],
-            "defaultFillColor": "#191f2f",
-            "strokeColor": "#05070a",
+            "defaultFillColor": "#354357",
+            "strokeColor": "#28303E",
             "strokeWidthPx": 1,
             "strokeStyle": "solid",
             "trackGenRole": "road",
@@ -3917,7 +3950,8 @@
             "refFieldYMinM": -18.21,
             "refFieldYMaxM": -14.61,
             "labelStyle": {
-              "fontSizePx": 16
+              "fontSizePx": 16,
+              "color": "#D1D5DC"
             },
             "trackGenLatPerBox": [
               0.07688,
@@ -3983,8 +4017,8 @@
                 "f1": 1
               }
             ],
-            "defaultFillColor": "#191f2f",
-            "strokeColor": "#05070a",
+            "defaultFillColor": "#354357",
+            "strokeColor": "#28303E",
             "strokeWidthPx": 1,
             "strokeStyle": "solid",
             "trackGenRole": "road",
@@ -4032,7 +4066,8 @@
                 "x": 0,
                 "y": 0
               },
-              "labelOffsetCustom": true
+              "labelOffsetCustom": true,
+              "color": "#D1D5DC"
             },
             "trackGenLatPerBox": [
               0.103861,
@@ -4080,8 +4115,8 @@
                 "f1": 1
               }
             ],
-            "defaultFillColor": "#191f2f",
-            "strokeColor": "#05070a",
+            "defaultFillColor": "#354357",
+            "strokeColor": "#28303E",
             "strokeWidthPx": 1,
             "strokeStyle": "solid",
             "trackGenRole": "road",
@@ -4131,7 +4166,8 @@
             "refFieldYMinM": -329.52,
             "refFieldYMaxM": -324.24,
             "labelStyle": {
-              "fontSizePx": 16
+              "fontSizePx": 16,
+              "color": "#D1D5DC"
             },
             "trackGenLatPerBox": [
               0.077888,
@@ -4197,8 +4233,8 @@
                 "f1": 1
               }
             ],
-            "defaultFillColor": "#191f2f",
-            "strokeColor": "#05070a",
+            "defaultFillColor": "#354357",
+            "strokeColor": "#28303E",
             "strokeWidthPx": 1,
             "strokeStyle": "solid",
             "trackGenRole": "road",
@@ -4241,7 +4277,8 @@
             "refFieldYMinM": -333.84,
             "refFieldYMaxM": -324.31,
             "labelStyle": {
-              "fontSizePx": 16
+              "fontSizePx": 16,
+              "color": "#D1D5DC"
             },
             "trackGenLatPerBox": [
               0.077891,
@@ -4298,8 +4335,8 @@
                 "f1": 1
               }
             ],
-            "defaultFillColor": "#191f2f",
-            "strokeColor": "#05070a",
+            "defaultFillColor": "#354357",
+            "strokeColor": "#28303E",
             "strokeWidthPx": 1,
             "strokeStyle": "solid",
             "trackGenRole": "road",
@@ -4369,7 +4406,8 @@
             "refFieldYMinM": -340.18,
             "refFieldYMaxM": -330.42,
             "labelStyle": {
-              "fontSizePx": 16
+              "fontSizePx": 16,
+              "color": "#D1D5DC"
             },
             "trackGenLatPerBox": [
               0.071784,
@@ -4435,8 +4473,8 @@
                 "f1": 1
               }
             ],
-            "defaultFillColor": "#191f2f",
-            "strokeColor": "#05070a",
+            "defaultFillColor": "#354357",
+            "strokeColor": "#28303E",
             "strokeWidthPx": 1,
             "strokeStyle": "solid",
             "trackGenRole": "road",
@@ -4479,7 +4517,8 @@
             "refFieldYMinM": -340.5,
             "refFieldYMaxM": -336.75,
             "labelStyle": {
-              "fontSizePx": 16
+              "fontSizePx": 16,
+              "color": "#D1D5DC"
             },
             "trackGenLatPerBox": [
               0.093275,
@@ -4527,8 +4566,8 @@
                 "f1": 1
               }
             ],
-            "defaultFillColor": "#191f2f",
-            "strokeColor": "#05070a",
+            "defaultFillColor": "#354357",
+            "strokeColor": "#28303E",
             "strokeWidthPx": 1,
             "strokeStyle": "solid",
             "trackGenRole": "road",
@@ -4571,7 +4610,8 @@
             "refFieldYMinM": -340.45,
             "refFieldYMaxM": -337.02,
             "labelStyle": {
-              "fontSizePx": 16
+              "fontSizePx": 16,
+              "color": "#D1D5DC"
             },
             "trackGenLatPerBox": [
               0.093275,
@@ -4619,8 +4659,8 @@
                 "f1": 1
               }
             ],
-            "defaultFillColor": "#191f2f",
-            "strokeColor": "#05070a",
+            "defaultFillColor": "#354357",
+            "strokeColor": "#28303E",
             "strokeWidthPx": 1,
             "strokeStyle": "solid",
             "trackGenRole": "road",
@@ -4663,7 +4703,8 @@
             "refFieldYMinM": -340.38,
             "refFieldYMaxM": -336.94,
             "labelStyle": {
-              "fontSizePx": 16
+              "fontSizePx": 16,
+              "color": "#D1D5DC"
             },
             "trackGenLatPerBox": [
               0.093275,
@@ -4711,8 +4752,8 @@
                 "f1": 1
               }
             ],
-            "defaultFillColor": "#191f2f",
-            "strokeColor": "#05070a",
+            "defaultFillColor": "#354357",
+            "strokeColor": "#28303E",
             "strokeWidthPx": 1,
             "strokeStyle": "solid",
             "trackGenRole": "road",
@@ -4755,7 +4796,8 @@
             "refFieldYMinM": -340.35,
             "refFieldYMaxM": -336.91,
             "labelStyle": {
-              "fontSizePx": 16
+              "fontSizePx": 16,
+              "color": "#D1D5DC"
             },
             "trackGenLatPerBox": [
               0.093275,
@@ -4803,8 +4845,8 @@
                 "f1": 1
               }
             ],
-            "defaultFillColor": "#191f2f",
-            "strokeColor": "#05070a",
+            "defaultFillColor": "#354357",
+            "strokeColor": "#28303E",
             "strokeWidthPx": 1,
             "strokeStyle": "solid",
             "trackGenRole": "road",
@@ -4852,7 +4894,8 @@
                 "x": 0,
                 "y": 0.11328125
               },
-              "labelOffsetCustom": true
+              "labelOffsetCustom": true,
+              "color": "#D1D5DC"
             },
             "trackGenLatPerBox": [
               0.093275,
@@ -4900,8 +4943,8 @@
                 "f1": 1
               }
             ],
-            "defaultFillColor": "#191f2f",
-            "strokeColor": "#05070a",
+            "defaultFillColor": "#354357",
+            "strokeColor": "#28303E",
             "strokeWidthPx": 1,
             "strokeStyle": "solid",
             "trackGenRole": "road",
@@ -4944,7 +4987,8 @@
             "refFieldYMinM": -340.97,
             "refFieldYMaxM": -337.34,
             "labelStyle": {
-              "fontSizePx": 16
+              "fontSizePx": 16,
+              "color": "#D1D5DC"
             },
             "trackGenLatPerBox": [
               0.093275,
@@ -4992,8 +5036,8 @@
                 "f1": 1
               }
             ],
-            "defaultFillColor": "#191f2f",
-            "strokeColor": "#05070a",
+            "defaultFillColor": "#354357",
+            "strokeColor": "#28303E",
             "strokeWidthPx": 1,
             "strokeStyle": "solid",
             "trackGenRole": "road",
@@ -5036,7 +5080,8 @@
             "refFieldYMinM": -340.99,
             "refFieldYMaxM": -337.6,
             "labelStyle": {
-              "fontSizePx": 16
+              "fontSizePx": 16,
+              "color": "#D1D5DC"
             },
             "trackGenLatPerBox": [
               0.093275,
@@ -5084,8 +5129,8 @@
                 "f1": 1
               }
             ],
-            "defaultFillColor": "#191f2f",
-            "strokeColor": "#05070a",
+            "defaultFillColor": "#354357",
+            "strokeColor": "#28303E",
             "strokeWidthPx": 1,
             "strokeStyle": "solid",
             "trackGenRole": "road",
@@ -5133,7 +5178,8 @@
                 "x": 0.125,
                 "y": 0
               },
-              "labelOffsetCustom": true
+              "labelOffsetCustom": true,
+              "color": "#D1D5DC"
             },
             "trackGenLatPerBox": [
               0.103861,
@@ -5181,8 +5227,8 @@
                 "f1": 1
               }
             ],
-            "defaultFillColor": "#191f2f",
-            "strokeColor": "#05070a",
+            "defaultFillColor": "#354357",
+            "strokeColor": "#28303E",
             "strokeWidthPx": 1,
             "strokeStyle": "solid",
             "trackGenRole": "road",
@@ -5232,7 +5278,8 @@
             "refFieldYMinM": -333.01,
             "refFieldYMaxM": -327.73,
             "labelStyle": {
-              "fontSizePx": 16
+              "fontSizePx": 16,
+              "color": "#D1D5DC"
             },
             "trackGenLatPerBox": [
               0.077888,
@@ -5298,8 +5345,8 @@
                 "f1": 1
               }
             ],
-            "defaultFillColor": "#191f2f",
-            "strokeColor": "#05070a",
+            "defaultFillColor": "#354357",
+            "strokeColor": "#28303E",
             "strokeWidthPx": 1,
             "strokeStyle": "solid",
             "trackGenRole": "road",
@@ -5342,7 +5389,8 @@
             "refFieldYMinM": -337.31,
             "refFieldYMaxM": -327.81,
             "labelStyle": {
-              "fontSizePx": 16
+              "fontSizePx": 16,
+              "color": "#D1D5DC"
             },
             "trackGenLatPerBox": [
               0.077891,
@@ -5399,8 +5447,8 @@
                 "f1": 1
               }
             ],
-            "defaultFillColor": "#191f2f",
-            "strokeColor": "#05070a",
+            "defaultFillColor": "#354357",
+            "strokeColor": "#28303E",
             "strokeWidthPx": 1,
             "strokeStyle": "solid",
             "trackGenRole": "road",
@@ -5470,7 +5518,8 @@
             "refFieldYMinM": -343.67,
             "refFieldYMaxM": -333.89,
             "labelStyle": {
-              "fontSizePx": 16
+              "fontSizePx": 16,
+              "color": "#D1D5DC"
             },
             "trackGenLatPerBox": [
               0.071784,
@@ -5536,8 +5585,8 @@
                 "f1": 1
               }
             ],
-            "defaultFillColor": "#191f2f",
-            "strokeColor": "#05070a",
+            "defaultFillColor": "#354357",
+            "strokeColor": "#28303E",
             "strokeWidthPx": 1,
             "strokeStyle": "solid",
             "trackGenRole": "road",
@@ -5580,7 +5629,8 @@
             "refFieldYMinM": -344,
             "refFieldYMaxM": -340.25,
             "labelStyle": {
-              "fontSizePx": 16
+              "fontSizePx": 16,
+              "color": "#D1D5DC"
             },
             "trackGenLatPerBox": [
               0.093275,
@@ -5628,8 +5678,8 @@
                 "f1": 1
               }
             ],
-            "defaultFillColor": "#191f2f",
-            "strokeColor": "#05070a",
+            "defaultFillColor": "#354357",
+            "strokeColor": "#28303E",
             "strokeWidthPx": 1,
             "strokeStyle": "solid",
             "trackGenRole": "road",
@@ -5672,7 +5722,8 @@
             "refFieldYMinM": -343.95,
             "refFieldYMaxM": -340.52,
             "labelStyle": {
-              "fontSizePx": 16
+              "fontSizePx": 16,
+              "color": "#D1D5DC"
             },
             "trackGenLatPerBox": [
               0.093275,
@@ -5720,8 +5771,8 @@
                 "f1": 1
               }
             ],
-            "defaultFillColor": "#191f2f",
-            "strokeColor": "#05070a",
+            "defaultFillColor": "#354357",
+            "strokeColor": "#28303E",
             "strokeWidthPx": 1,
             "strokeStyle": "solid",
             "trackGenRole": "road",
@@ -5764,7 +5815,8 @@
             "refFieldYMinM": -343.88,
             "refFieldYMaxM": -340.44,
             "labelStyle": {
-              "fontSizePx": 16
+              "fontSizePx": 16,
+              "color": "#D1D5DC"
             },
             "trackGenLatPerBox": [
               0.093275,
@@ -5812,8 +5864,8 @@
                 "f1": 1
               }
             ],
-            "defaultFillColor": "#191f2f",
-            "strokeColor": "#05070a",
+            "defaultFillColor": "#354357",
+            "strokeColor": "#28303E",
             "strokeWidthPx": 1,
             "strokeStyle": "solid",
             "trackGenRole": "road",
@@ -5856,7 +5908,8 @@
             "refFieldYMinM": -343.85,
             "refFieldYMaxM": -340.41,
             "labelStyle": {
-              "fontSizePx": 16
+              "fontSizePx": 16,
+              "color": "#D1D5DC"
             },
             "trackGenLatPerBox": [
               0.093275,
@@ -5904,8 +5957,8 @@
                 "f1": 1
               }
             ],
-            "defaultFillColor": "#191f2f",
-            "strokeColor": "#05070a",
+            "defaultFillColor": "#354357",
+            "strokeColor": "#28303E",
             "strokeWidthPx": 1,
             "strokeStyle": "solid",
             "trackGenRole": "road",
@@ -5948,7 +6001,8 @@
             "refFieldYMinM": -344.19,
             "refFieldYMaxM": -340.5,
             "labelStyle": {
-              "fontSizePx": 16
+              "fontSizePx": 16,
+              "color": "#D1D5DC"
             },
             "trackGenLatPerBox": [
               0.093275,
@@ -5996,8 +6050,8 @@
                 "f1": 1
               }
             ],
-            "defaultFillColor": "#191f2f",
-            "strokeColor": "#05070a",
+            "defaultFillColor": "#354357",
+            "strokeColor": "#28303E",
             "strokeWidthPx": 1,
             "strokeStyle": "solid",
             "trackGenRole": "road",
@@ -6045,7 +6099,8 @@
                 "x": 0,
                 "y": 0
               },
-              "labelOffsetCustom": true
+              "labelOffsetCustom": true,
+              "color": "#D1D5DC"
             },
             "trackGenLatPerBox": [
               0.093275,
@@ -6093,8 +6148,8 @@
                 "f1": 1
               }
             ],
-            "defaultFillColor": "#191f2f",
-            "strokeColor": "#05070a",
+            "defaultFillColor": "#354357",
+            "strokeColor": "#28303E",
             "strokeWidthPx": 1,
             "strokeStyle": "solid",
             "trackGenRole": "road",
@@ -6137,7 +6192,8 @@
             "refFieldYMinM": -344.49,
             "refFieldYMaxM": -341.1,
             "labelStyle": {
-              "fontSizePx": 16
+              "fontSizePx": 16,
+              "color": "#D1D5DC"
             },
             "trackGenLatPerBox": [
               0.093275,
@@ -6185,8 +6241,8 @@
                 "f1": 1
               }
             ],
-            "defaultFillColor": "#191f2f",
-            "strokeColor": "#05070a",
+            "defaultFillColor": "#354357",
+            "strokeColor": "#28303E",
             "strokeWidthPx": 1,
             "strokeStyle": "solid",
             "trackGenRole": "road",
@@ -6229,7 +6285,8 @@
             "refFieldYMinM": -340.88,
             "refFieldYMaxM": -330.8,
             "labelStyle": {
-              "fontSizePx": 16
+              "fontSizePx": 16,
+              "color": "#D1D5DC"
             },
             "trackGenLatPerBox": [
               0.124868,
@@ -6277,8 +6334,8 @@
                 "f1": 1
               }
             ],
-            "defaultFillColor": "#191f2f",
-            "strokeColor": "#05070a",
+            "defaultFillColor": "#354357",
+            "strokeColor": "#28303E",
             "strokeWidthPx": 1,
             "strokeStyle": "solid",
             "trackGenRole": "road",
@@ -6321,7 +6378,8 @@
             "refFieldYMinM": -344.38,
             "refFieldYMaxM": -333.87,
             "labelStyle": {
-              "fontSizePx": 16
+              "fontSizePx": 16,
+              "color": "#D1D5DC"
             },
             "trackGenLatPerBox": [
               0.124868,
@@ -6340,11 +6398,11 @@
           "name": "RailCross",
           "customName": "D03/U03",
           "positionMeters": {
-            "x": 2496.045452566304,
+            "x": 2494.669019139875,
             "y": 420.2485137898674
           },
           "areaPosition": {
-            "x": 2522.969405827824,
+            "x": 2521.578125304279,
             "y": 419.4516792587705
           },
           "areaLayoutAnchor": {
@@ -6352,8 +6410,8 @@
             "hPx": 641.4626039268418
           },
           "areaSizePx": {
-            "w": 152.2277463215058,
-            "h": 110.05456622409515
+            "w": 153.61902684505094,
+            "h": 110.05456622409514
           },
           "rotationDeg": 0,
           "parameters": {
@@ -6405,8 +6463,8 @@
                 "f1": 1
               }
             ],
-            "defaultFillColor": "#191f2f",
-            "strokeColor": "#05070a",
+            "defaultFillColor": "#354357",
+            "strokeColor": "#28303E",
             "strokeWidthPx": 1,
             "strokeStyle": "solid",
             "trackGenRole": "road",
@@ -6414,23 +6472,23 @@
             "trackGenLineLengthM": 93.1,
             "crossTrack": {
               "lt": {
-                "at": 0.00003104512270102017,
-                "from": 0,
-                "to": 0.5
+                "at": 0,
+                "from": 0.007387269092063815,
+                "to": 0.5073872690920641
               },
               "lb": {
-                "at": 0,
-                "from": 0.5,
+                "at": 0.009056694031451706,
+                "from": 0.4999999999999997,
                 "to": 1
               },
               "rt": {
                 "at": 1,
                 "from": 0,
-                "to": 0.5
+                "to": 0.4999999999999997
               },
               "rb": {
-                "at": 0.9999957003788433,
-                "from": 0.5,
+                "at": 0.999995739319196,
+                "from": 0.4999999999999997,
                 "to": 1
               },
               "entryDeg": 0
@@ -6527,9 +6585,9 @@
                 0.5
               ]
             ],
-            "refFieldXMinM": -113.22,
+            "refFieldXMinM": -113.21,
             "refFieldXMaxM": -67.45,
-            "refFieldYMinM": -18.01,
+            "refFieldYMinM": -17.91,
             "refFieldYMaxM": 2.49,
             "trackGenPartNames": {
               "up": "D03",
@@ -6538,8 +6596,8 @@
               "diagDown": "C02"
             },
             "trackGenPartColors": {
-              "up": "#191f2f",
-              "down": "#191f2f"
+              "up": "#354357",
+              "down": "#354357"
             },
             "trackGenPartFontPx": {
               "up": 16,
@@ -6598,6 +6656,9 @@
               "rb": "J12",
               "lb": "J67",
               "lt": "J76"
+            },
+            "labelStyle": {
+              "color": "#D1D5DC"
             }
           },
           "currentState": "Idle"
@@ -6627,7 +6688,7 @@
           "parameters": {
             "purpose": "",
             "remarks": "",
-            "defaultFillColor": "#18448b",
+            "defaultFillColor": "#2B7FFF",
             "colorRules": [],
             "refFieldXMinM": 0,
             "refFieldXMaxM": 0,
@@ -6639,7 +6700,8 @@
                 "x": 0,
                 "y": 0
               },
-              "labelOffsetCustom": true
+              "labelOffsetCustom": true,
+              "color": "#F3F4F6"
             }
           },
           "currentState": "Normal"
@@ -6669,7 +6731,7 @@
           "parameters": {
             "purpose": "",
             "remarks": "",
-            "defaultFillColor": "#18448b",
+            "defaultFillColor": "#2B7FFF",
             "colorRules": [],
             "refFieldXMinM": 0,
             "refFieldXMaxM": 0,
@@ -6677,7 +6739,8 @@
             "refFieldYMaxM": 0,
             "mqttInstanceId": "080",
             "labelStyle": {
-              "fontSizePx": 24
+              "fontSizePx": 24,
+              "color": "#F3F4F6"
             }
           },
           "currentState": "Normal"
@@ -6914,44 +6977,10 @@
           "currentState": "Open"
         },
         {
-          "id": "090",
-          "type": "DockingPoint",
-          "name": "DockingPoint",
-          "customName": "N2W上行停靠",
-          "positionMeters": {
-            "x": 2888.7504866417066,
-            "y": 514.855616160402
-          },
-          "areaPosition": {
-            "x": 2919.910409233088,
-            "y": 513.8793968044166
-          },
-          "areaLayoutAnchor": {
-            "wPx": 3151.15614012314,
-            "hPx": 641.4626039268418
-          },
-          "areaSizePx": {
-            "w": 22.831434334627264,
-            "h": 31.27130194143354
-          },
-          "rotationDeg": 0,
-          "parameters": {
-            "stationId": "n2w_d_end",
-            "purpose": "",
-            "refFieldXM": -28.68,
-            "refFieldYM": 0,
-            "labelStyle": {
-              "visible": false
-            },
-            "iconMode": "builtin"
-          },
-          "currentState": "Normal"
-        },
-        {
           "id": "091",
           "type": "DockingPoint",
           "name": "DockingPoint",
-          "customName": "N2W下行出發",
+          "customName": "NWD",
           "positionMeters": {
             "x": 2979.2245748767527,
             "y": 514.8455971633501
@@ -6970,7 +6999,7 @@
           },
           "rotationDeg": 0,
           "parameters": {
-            "stationId": "n2w_d_start",
+            "stationId": "n2w_d",
             "purpose": "",
             "refFieldXM": -14.96,
             "refFieldYM": 0,
@@ -6983,45 +7012,10 @@
           "currentState": "Normal"
         },
         {
-          "id": "092",
-          "type": "DockingPoint",
-          "name": "DockingPoint",
-          "customName": "[備用]N2W上行停靠",
-          "positionMeters": {
-            "x": 2888.760379926369,
-            "y": 402.70296316168566
-          },
-          "areaPosition": {
-            "x": 2919.920409233088,
-            "y": 401.9393968044166
-          },
-          "areaLayoutAnchor": {
-            "wPx": 3151.15614012314,
-            "hPx": 641.4626039268418
-          },
-          "areaSizePx": {
-            "w": 22.831434334627264,
-            "h": 31.27130194143354
-          },
-          "rotationDeg": 0,
-          "parameters": {
-            "stationId": "n2w_u_end",
-            "purpose": "",
-            "refFieldXM": -28.69,
-            "refFieldYM": -8.07,
-            "labelStyle": {
-              "visible": false
-            },
-            "mqttInstanceId": "092",
-            "iconMode": "builtin"
-          },
-          "currentState": "Normal"
-        },
-        {
           "id": "093",
           "type": "DockingPoint",
           "name": "DockingPoint",
-          "customName": "[備用]N2W下行出發",
+          "customName": "NWU",
           "positionMeters": {
             "x": 2979.2245748767527,
             "y": 402.70296316168566
@@ -7040,7 +7034,7 @@
           },
           "rotationDeg": 0,
           "parameters": {
-            "stationId": "n2w_u_start",
+            "stationId": "n2w_u",
             "purpose": "",
             "refFieldXM": -14.97,
             "refFieldYM": -8.09,
@@ -7053,45 +7047,10 @@
           "currentState": "Normal"
         },
         {
-          "id": "094",
-          "type": "DockingPoint",
-          "name": "DockingPoint",
-          "customName": "S2W下行停靠",
-          "positionMeters": {
-            "x": 2888.7504866417066,
-            "y": 65.4735413925421
-          },
-          "areaPosition": {
-            "x": 2919.910409233088,
-            "y": 65.34939680441664
-          },
-          "areaLayoutAnchor": {
-            "wPx": 3151.15614012314,
-            "hPx": 641.4626039268418
-          },
-          "areaSizePx": {
-            "w": 22.831434334627264,
-            "h": 31.27130194143354
-          },
-          "rotationDeg": 0,
-          "parameters": {
-            "stationId": "s2w_d_end",
-            "purpose": "",
-            "refFieldXM": -48.89,
-            "refFieldYM": -337.86,
-            "labelStyle": {
-              "visible": false
-            },
-            "mqttInstanceId": "094",
-            "iconMode": "builtin"
-          },
-          "currentState": "Normal"
-        },
-        {
           "id": "095",
           "type": "DockingPoint",
           "name": "DockingPoint",
-          "customName": "S2W上行出發",
+          "customName": "SWD",
           "positionMeters": {
             "x": 2979.2245748767527,
             "y": 65.46352239549012
@@ -7110,7 +7069,7 @@
           },
           "rotationDeg": 0,
           "parameters": {
-            "stationId": "s2w_d_start",
+            "stationId": "s2w_d",
             "purpose": "",
             "refFieldXM": -25.48,
             "refFieldYM": -337.93,
@@ -7126,7 +7085,7 @@
           "id": "096",
           "type": "DockingPoint",
           "name": "DockingPoint",
-          "customName": "[備用]S2W上行出發",
+          "customName": "SWU",
           "positionMeters": {
             "x": 2979.2146815920905,
             "y": 173.85905149975247
@@ -7145,7 +7104,7 @@
           },
           "rotationDeg": 0,
           "parameters": {
-            "stationId": "s2w_u_start",
+            "stationId": "s2w_u",
             "purpose": "",
             "refFieldXM": -25.87,
             "refFieldYM": -329.79,
@@ -7153,41 +7112,6 @@
               "visible": false
             },
             "mqttInstanceId": "096",
-            "iconMode": "builtin"
-          },
-          "currentState": "Normal"
-        },
-        {
-          "id": "097",
-          "type": "DockingPoint",
-          "name": "DockingPoint",
-          "customName": "[備用]S2W下行停靠",
-          "positionMeters": {
-            "x": 2888.7504866417066,
-            "y": 173.8490325027006
-          },
-          "areaPosition": {
-            "x": 2919.910409233088,
-            "y": 173.5193968044166
-          },
-          "areaLayoutAnchor": {
-            "wPx": 3151.15614012314,
-            "hPx": 641.4626039268418
-          },
-          "areaSizePx": {
-            "w": 22.831434334627264,
-            "h": 31.27130194143354
-          },
-          "rotationDeg": 0,
-          "parameters": {
-            "stationId": "s2w_u_end",
-            "purpose": "",
-            "refFieldXM": -49.21,
-            "refFieldYM": -329.75,
-            "labelStyle": {
-              "visible": false
-            },
-            "mqttInstanceId": "097",
             "iconMode": "builtin"
           },
           "currentState": "Normal"
@@ -7215,8 +7139,8 @@
           },
           "rotationDeg": 0,
           "parameters": {
-            "defaultFillColor": "#191f2f",
-            "strokeColor": "#05070a",
+            "defaultFillColor": "#354357",
+            "strokeColor": "#28303E",
             "strokeWidthPx": 1,
             "strokeStyle": "solid",
             "crossTrack": {
@@ -7249,8 +7173,8 @@
               "diagDown": "C04"
             },
             "trackGenPartColors": {
-              "up": "#191f2f",
-              "down": "#191f2f"
+              "up": "#354357",
+              "down": "#354357"
             },
             "trackGenPartFontPx": {
               "up": 16,
@@ -7386,6 +7310,9 @@
               "rb": "J16",
               "lt": "J40",
               "lb": "J52"
+            },
+            "labelStyle": {
+              "color": "#D1D5DC"
             }
           },
           "currentState": "Idle"
@@ -7413,12 +7340,13 @@
           },
           "rotationDeg": 0,
           "parameters": {
-            "defaultFillColor": "#191f2f",
-            "strokeColor": "#05070a",
+            "defaultFillColor": "#354357",
+            "strokeColor": "#28303E",
             "strokeWidthPx": 1,
             "strokeStyle": "solid",
             "labelStyle": {
-              "fontSizePx": 16
+              "fontSizePx": 16,
+              "color": "#D1D5DC"
             },
             "mqttInstanceId": "100",
             "refFieldXMinM": -771.33,
@@ -7531,12 +7459,13 @@
           },
           "rotationDeg": 0,
           "parameters": {
-            "defaultFillColor": "#191f2f",
-            "strokeColor": "#05070a",
+            "defaultFillColor": "#354357",
+            "strokeColor": "#28303E",
             "strokeWidthPx": 1,
             "strokeStyle": "solid",
             "labelStyle": {
-              "fontSizePx": 16
+              "fontSizePx": 16,
+              "color": "#D1D5DC"
             },
             "mqttInstanceId": "101",
             "trackCornerRadiusMeters": {
@@ -7655,8 +7584,8 @@
           },
           "rotationDeg": 0,
           "parameters": {
-            "defaultFillColor": "#191f2f",
-            "strokeColor": "#05070a",
+            "defaultFillColor": "#354357",
+            "strokeColor": "#28303E",
             "strokeWidthPx": 1,
             "strokeStyle": "solid",
             "labelStyle": {
@@ -7665,7 +7594,8 @@
                 "x": 0,
                 "y": 0
               },
-              "labelOffsetCustom": true
+              "labelOffsetCustom": true,
+              "color": "#D1D5DC"
             },
             "mqttInstanceId": "102",
             "refFieldXMinM": -822.17,
@@ -7774,12 +7704,13 @@
           },
           "rotationDeg": 0,
           "parameters": {
-            "defaultFillColor": "#191f2f",
-            "strokeColor": "#05070a",
+            "defaultFillColor": "#354357",
+            "strokeColor": "#28303E",
             "strokeWidthPx": 1,
             "strokeStyle": "solid",
             "labelStyle": {
-              "fontSizePx": 16
+              "fontSizePx": 16,
+              "color": "#D1D5DC"
             },
             "mqttInstanceId": "103",
             "refFieldXMinM": -822.17,
@@ -7900,8 +7831,8 @@
                 "f1": 1
               }
             ],
-            "defaultFillColor": "#191f2f",
-            "strokeColor": "#05070a",
+            "defaultFillColor": "#354357",
+            "strokeColor": "#28303E",
             "strokeWidthPx": 1,
             "strokeStyle": "solid",
             "trackGenRole": "road",
@@ -7990,7 +7921,8 @@
                 "y": 0
               },
               "labelOffsetCustom": true,
-              "labelRotationDeg": 269.3221067225054
+              "labelRotationDeg": 269.3221067225054,
+              "color": "#D1D5DC"
             },
             "trackGenLatPerBox": [
               0.285715,
@@ -8027,8 +7959,8 @@
           },
           "rotationDeg": 90,
           "parameters": {
-            "defaultFillColor": "#191f2f",
-            "strokeColor": "#05070a",
+            "defaultFillColor": "#354357",
+            "strokeColor": "#28303E",
             "strokeWidthPx": 1,
             "strokeStyle": "solid",
             "labelStyle": {
@@ -8038,7 +7970,8 @@
                 "y": -7.41485366671249e-18
               },
               "labelOffsetCustom": true,
-              "labelRotationDeg": 269.6896092395874
+              "labelRotationDeg": 269.6896092395874,
+              "color": "#D1D5DC"
             },
             "mqttInstanceId": "107",
             "refFieldXMinM": -880.55,
@@ -8177,7 +8110,7 @@
           "parameters": {
             "purpose": "",
             "remarks": "",
-            "defaultFillColor": "#18448b",
+            "defaultFillColor": "#2B7FFF",
             "colorRules": [],
             "refFieldXMinM": 0,
             "refFieldXMaxM": 0,
@@ -8189,7 +8122,8 @@
                 "x": 0,
                 "y": 0
               },
-              "labelOffsetCustom": true
+              "labelOffsetCustom": true,
+              "color": "#F3F4F6"
             },
             "mqttInstanceId": "122"
           },
@@ -8220,7 +8154,7 @@
           "parameters": {
             "defaultFillColor": "transparent",
             "strokeWidthPx": 2,
-            "strokeColor": "#22d3ee",
+            "strokeColor": "#4D87DA",
             "strokeStyle": "dashed",
             "zoneEntranceLinks": [
               {
@@ -8252,7 +8186,8 @@
                 "y": 0
               },
               "labelOffsetCustom": true,
-              "labelRotationDeg": 1.1556476655932784
+              "labelRotationDeg": 1.1556476655932784,
+              "color": "#D1D5DC"
             },
             "zoneEntranceWaypointId": "161"
           },
@@ -8264,26 +8199,26 @@
           "name": "ZonePartition",
           "customName": "整備區",
           "positionMeters": {
-            "x": 1014.9026070631172,
-            "y": 204.41722261375082
+            "x": 1056.167497388801,
+            "y": 228.2436423416918
           },
           "areaPosition": {
-            "x": 1025.85,
-            "y": 204.0296264738844
+            "x": 1067.56,
+            "y": 227.81086885230803
           },
           "areaLayoutAnchor": {
             "wPx": 3151.15614012314,
             "hPx": 641.4626039268418
           },
           "areaSizePx": {
-            "w": 159,
-            "h": 216.5429774529574
+            "w": 236.34365912567512,
+            "h": 164.13173507453376
           },
           "rotationDeg": 0,
           "parameters": {
-            "defaultFillColor": "rgba(34, 211, 238, 0.08)",
+            "defaultFillColor": "#28303E",
             "strokeWidthPx": 1,
-            "strokeColor": "#22d3ee",
+            "strokeColor": "#293444",
             "strokeStyle": "dashed",
             "refFieldXMinM": -900,
             "refFieldXMaxM": -873,
@@ -8291,9 +8226,11 @@
             "refFieldYMaxM": -262,
             "labelStyle": {
               "fontSizePx": 22,
+              "color": "#0ea5e9",
+              "fontWeight": "bold",
               "labelOffsetPx": {
-                "x": -2.37890625,
-                "y": 7.1328125
+                "x": -65.7890625,
+                "y": -60.00390625
               },
               "labelOffsetCustom": true
             },
@@ -8308,32 +8245,34 @@
           "name": "ZonePartition",
           "customName": "調度區",
           "positionMeters": {
-            "x": 804.0866041980984,
-            "y": 201.81853847349208
+            "x": 705.875967357278,
+            "y": 228.23095844278112
           },
           "areaPosition": {
-            "x": 812.76,
-            "y": 201.43586970681181
+            "x": 713.49,
+            "y": 227.79820900337805
           },
           "areaLayoutAnchor": {
             "wPx": 3151.15614012314,
             "hPx": 641.4626039268418
           },
           "areaSizePx": {
-            "w": 177.88093012362057,
-            "h": 216.53673422002996
+            "w": 331.7439279450663,
+            "h": 164.13439492346376
           },
           "rotationDeg": 0,
           "parameters": {
-            "defaultFillColor": "rgba(34, 211, 238, 0.08)",
+            "defaultFillColor": "#28303E",
             "strokeWidthPx": 1,
-            "strokeColor": "#22d3ee",
+            "strokeColor": "#293444",
             "strokeStyle": "dashed",
             "labelStyle": {
               "fontSizePx": 22,
+              "color": "#0ea5e9",
+              "fontWeight": "bold",
               "labelOffsetPx": {
-                "x": 23.9609375,
-                "y": -36.66015625
+                "x": -107.40625,
+                "y": -59.9140625
               },
               "labelOffsetCustom": true
             },
@@ -8353,26 +8292,26 @@
           "name": "ZonePartition",
           "customName": "充電區",
           "positionMeters": {
-            "x": 1259.355777779329,
-            "y": 246.19942342932003
+            "x": 1313.689697143667,
+            "y": 228.24538071235565
           },
           "areaPosition": {
-            "x": 1272.94,
-            "y": 245.73260392684176
+            "x": 1327.86,
+            "y": 227.8126039268418
           },
           "areaLayoutAnchor": {
             "wPx": 3151.15614012314,
             "hPx": 641.4626039268418
           },
           "areaSizePx": {
-            "w": 353.76937927287366,
-            "h": 150
+            "w": 325.4010786392836,
+            "h": 166.75
           },
           "rotationDeg": 0,
           "parameters": {
-            "defaultFillColor": "rgba(34, 211, 238, 0.08)",
+            "defaultFillColor": "#28303E",
             "strokeWidthPx": 1,
-            "strokeColor": "#22d3ee",
+            "strokeColor": "#293444",
             "strokeStyle": "dashed",
             "refFieldXMinM": -290,
             "refFieldXMaxM": -225,
@@ -8380,9 +8319,11 @@
             "refFieldYMaxM": -1,
             "labelStyle": {
               "fontSizePx": 22,
+              "color": "#0ea5e9",
+              "fontWeight": "bold",
               "labelOffsetPx": {
-                "x": -128.17578125,
-                "y": -46.76171875
+                "x": -115.8359375,
+                "y": -57.80078125
               },
               "labelOffsetCustom": true
             },
@@ -8417,7 +8358,7 @@
           "parameters": {
             "defaultFillColor": "transparent",
             "strokeWidthPx": 2,
-            "strokeColor": "#22d3ee",
+            "strokeColor": "#4D87DA",
             "strokeStyle": "dashed",
             "zoneEntranceLinks": [
               {
@@ -8439,7 +8380,8 @@
                 "x": 0,
                 "y": 0
               },
-              "labelOffsetCustom": true
+              "labelOffsetCustom": true,
+              "color": "#D1D5DC"
             },
             "zoneEntranceWaypointId": "160"
           },
@@ -8449,46 +8391,47 @@
           "id": "132",
           "type": "Facility",
           "name": "FacilityArea",
-          "customName": "D1",
+          "customName": "H1",
           "positionMeters": {
-            "x": 821.0832672476128,
-            "y": 346.86028680953297
+            "x": 728.9372139046691,
+            "y": 300.3621214917697
           },
           "areaPosition": {
-            "x": 829.9399999999999,
-            "y": 346.2026039268418
+            "x": 736.8,
+            "y": 299.7926039268418
           },
           "areaLayoutAnchor": {
             "wPx": 3151.15614012314,
             "hPx": 641.4626039268418
           },
           "areaSizePx": {
-            "w": 38,
-            "h": 62.63
+            "w": 91,
+            "h": 47.09
           },
           "rotationDeg": 0,
           "parameters": {
             "purpose": "",
             "remarks": "",
-            "defaultFillColor": "#136881",
+            "defaultFillColor": "#354357",
             "colorRules": [],
             "parentZoneId": "129",
-            "refFieldXMinM": -897.39,
-            "refFieldXMaxM": -891.62,
-            "refFieldYMinM": -346.57,
-            "refFieldYMaxM": -332.11,
+            "refFieldXMinM": -898.1,
+            "refFieldXMaxM": -890.7,
+            "refFieldYMinM": -358.07,
+            "refFieldYMaxM": -343.72,
             "zoneLocalField": {
-              "u": 0.20339448402285848,
-              "v": 0.813172577180866,
-              "du": 0.2136260473429694,
-              "dv": 0.28923498927604424
+              "u": 0.20741901871793791,
+              "v": 0.5820802822468382,
+              "du": 0.274307959647324,
+              "dv": 0.2868990379618981
             },
             "labelStyle": {
               "labelOffsetPx": {
                 "x": 0,
                 "y": 0
               },
-              "labelOffsetCustom": true
+              "labelOffsetCustom": true,
+              "color": "#D1D5DC"
             }
           },
           "currentState": "Normal"
@@ -8497,39 +8440,39 @@
           "id": "138",
           "type": "Facility",
           "name": "FacilityArea",
-          "customName": "D2",
+          "customName": "H2",
           "positionMeters": {
-            "x": 821.0832672476128,
-            "y": 277.99972007197914
+            "x": 831.1744176029706,
+            "y": 300.3621214917697
           },
           "areaPosition": {
-            "x": 829.9399999999999,
-            "y": 277.47260392684177
+            "x": 840.14,
+            "y": 299.7926039268418
           },
           "areaLayoutAnchor": {
             "wPx": 3151.15614012314,
             "hPx": 641.4626039268418
           },
           "areaSizePx": {
-            "w": 38,
-            "h": 62.63
+            "w": 91,
+            "h": 47.09
           },
           "rotationDeg": 0,
           "parameters": {
             "purpose": "",
             "remarks": "",
-            "defaultFillColor": "#136881",
+            "defaultFillColor": "#354357",
             "colorRules": [],
             "parentZoneId": "129",
-            "refFieldXMinM": -897.39,
-            "refFieldXMaxM": -891.62,
-            "refFieldYMinM": -362.44,
-            "refFieldYMaxM": -347.98,
+            "refFieldXMinM": -889.69,
+            "refFieldXMaxM": -882.29,
+            "refFieldYMinM": -358.07,
+            "refFieldYMaxM": -343.72,
             "zoneLocalField": {
-              "u": 0.20339448402285848,
-              "v": 0.495766848090294,
-              "du": 0.2136260473429694,
-              "dv": 0.28923498927604424
+              "u": 0.5189243434427123,
+              "v": 0.5820802822468382,
+              "du": 0.274307959647324,
+              "dv": 0.2868990379618981
             },
             "mqttInstanceId": "138",
             "labelStyle": {
@@ -8537,7 +8480,8 @@
                 "x": 0,
                 "y": 0
               },
-              "labelOffsetCustom": true
+              "labelOffsetCustom": true,
+              "color": "#D1D5DC"
             }
           },
           "currentState": "Normal"
@@ -8546,39 +8490,39 @@
           "id": "139",
           "type": "Facility",
           "name": "FacilityArea",
-          "customName": "D3",
+          "customName": "H3",
           "positionMeters": {
-            "x": 821.0832672476128,
-            "y": 210.63198389515503
+            "x": 928.6430580941324,
+            "y": 300.3621214917697
           },
           "areaPosition": {
-            "x": 829.9399999999999,
-            "y": 210.23260392684176
+            "x": 938.66,
+            "y": 299.7926039268418
           },
           "areaLayoutAnchor": {
             "wPx": 3151.15614012314,
             "hPx": 641.4626039268418
           },
           "areaSizePx": {
-            "w": 38,
-            "h": 62.63
+            "w": 91,
+            "h": 47.09
           },
           "rotationDeg": 0,
           "parameters": {
             "purpose": "",
             "remarks": "",
-            "defaultFillColor": "#136881",
+            "defaultFillColor": "#354357",
             "colorRules": [],
             "parentZoneId": "129",
-            "refFieldXMinM": -897.39,
-            "refFieldXMaxM": -891.62,
-            "refFieldYMinM": -377.97,
-            "refFieldYMaxM": -363.51,
+            "refFieldXMinM": -881.67,
+            "refFieldXMaxM": -874.27,
+            "refFieldYMinM": -358.07,
+            "refFieldYMaxM": -343.72,
             "zoneLocalField": {
-              "u": 0.20339448402285848,
-              "v": 0.18524216856097553,
-              "du": 0.2136260473429694,
-              "dv": 0.28923498927604424
+              "u": 0.8159003894257272,
+              "v": 0.5820802822468382,
+              "du": 0.274307959647324,
+              "dv": 0.2868990379618981
             },
             "mqttInstanceId": "139",
             "labelStyle": {
@@ -8586,7 +8530,8 @@
                 "x": 0,
                 "y": 0
               },
-              "labelOffsetCustom": true
+              "labelOffsetCustom": true,
+              "color": "#D1D5DC"
             }
           },
           "currentState": "Normal"
@@ -8595,39 +8540,39 @@
           "id": "140",
           "type": "Facility",
           "name": "FacilityArea",
-          "customName": "D4",
+          "customName": "H4",
           "positionMeters": {
-            "x": 873.280237124934,
-            "y": 212.3352133939742
+            "x": 728.9372139046691,
+            "y": 242.031520655739
           },
           "areaPosition": {
-            "x": 882.6999999999999,
-            "y": 211.93260392684175
+            "x": 736.8,
+            "y": 241.57260392684177
           },
           "areaLayoutAnchor": {
             "wPx": 3151.15614012314,
             "hPx": 641.4626039268418
           },
           "areaSizePx": {
-            "w": 38,
-            "h": 62.63
+            "w": 91,
+            "h": 47.09
           },
           "rotationDeg": 0,
           "parameters": {
             "purpose": "",
             "remarks": "",
-            "defaultFillColor": "#136881",
+            "defaultFillColor": "#354357",
             "colorRules": [],
             "parentZoneId": "129",
-            "refFieldXMinM": -889.38,
-            "refFieldXMaxM": -883.62,
-            "refFieldYMinM": -377.58,
-            "refFieldYMaxM": -363.11,
+            "refFieldXMinM": -898.1,
+            "refFieldXMaxM": -890.7,
+            "refFieldYMinM": -375.8,
+            "refFieldYMaxM": -361.46,
             "zoneLocalField": {
-              "u": 0.4999973855443075,
-              "v": 0.1930930304764996,
-              "du": 0.2136260473429694,
-              "dv": 0.28923498927604424
+              "u": 0.20741901871793791,
+              "v": 0.22737095988239286,
+              "du": 0.274307959647324,
+              "dv": 0.2868990379618981
             },
             "mqttInstanceId": "140",
             "labelStyle": {
@@ -8635,7 +8580,8 @@
                 "x": 0,
                 "y": 0
               },
-              "labelOffsetCustom": true
+              "labelOffsetCustom": true,
+              "color": "#D1D5DC"
             }
           },
           "currentState": "Normal"
@@ -8644,39 +8590,39 @@
           "id": "141",
           "type": "Facility",
           "name": "FacilityArea",
-          "customName": "D5",
+          "customName": "H5",
           "positionMeters": {
-            "x": 926.1103772206309,
-            "y": 212.3352133939742
+            "x": 831.1744176029706,
+            "y": 242.031520655739
           },
           "areaPosition": {
-            "x": 936.1,
-            "y": 211.93260392684175
+            "x": 840.14,
+            "y": 241.57260392684177
           },
           "areaLayoutAnchor": {
             "wPx": 3151.15614012314,
             "hPx": 641.4626039268418
           },
           "areaSizePx": {
-            "w": 38,
-            "h": 62.63
+            "w": 91,
+            "h": 47.09
           },
           "rotationDeg": 0,
           "parameters": {
             "purpose": "",
             "remarks": "",
-            "defaultFillColor": "#136881",
+            "defaultFillColor": "#354357",
             "colorRules": [],
             "parentZoneId": "129",
-            "refFieldXMinM": -881.28,
-            "refFieldXMaxM": -875.51,
-            "refFieldYMinM": -377.58,
-            "refFieldYMaxM": -363.11,
+            "refFieldXMinM": -889.69,
+            "refFieldXMaxM": -882.29,
+            "refFieldYMinM": -375.8,
+            "refFieldYMaxM": -361.46,
             "zoneLocalField": {
-              "u": 0.8001981994420597,
-              "v": 0.1930930304764996,
-              "du": 0.2136260473429694,
-              "dv": 0.28923498927604424
+              "u": 0.5189243434427123,
+              "v": 0.22737095988239286,
+              "du": 0.274307959647324,
+              "dv": 0.2868990379618981
             },
             "mqttInstanceId": "141",
             "labelStyle": {
@@ -8684,7 +8630,8 @@
                 "x": 0,
                 "y": 0
               },
-              "labelOffsetCustom": true
+              "labelOffsetCustom": true,
+              "color": "#D1D5DC"
             }
           },
           "currentState": "Normal"
@@ -8695,44 +8642,45 @@
           "name": "FacilityArea",
           "customName": "M3",
           "positionMeters": {
-            "x": 1041.1000248483992,
-            "y": 328.23863254162103
+            "x": 1071.6217687239846,
+            "y": 300.35280126902296
           },
           "areaPosition": {
-            "x": 1052.3300000000002,
-            "y": 327.6162582362595
+            "x": 1083.180971055612,
+            "y": 299.78330137619884
           },
           "areaLayoutAnchor": {
             "wPx": 3151.15614012314,
             "hPx": 641.4626039268418
           },
           "areaSizePx": {
-            "w": 38,
-            "h": 62.63
+            "w": 91,
+            "h": 47.09
           },
           "rotationDeg": 0,
           "parameters": {
             "purpose": "",
             "remarks": "",
-            "defaultFillColor": "#216d6d",
+            "defaultFillColor": "#354357",
             "colorRules": [],
             "parentZoneId": "125",
-            "refFieldXMinM": -895.5,
-            "refFieldXMaxM": -889.05,
-            "refFieldYMinM": -291.19,
-            "refFieldYMaxM": -271.52,
+            "refFieldXMinM": -898.22,
+            "refFieldXMaxM": -887.82,
+            "refFieldYMinM": -300.18,
+            "refFieldYMaxM": -280.67,
             "zoneLocalField": {
-              "u": 0.2860377358490582,
-              "v": 0.7153389760516548,
-              "du": 0.2389937106918239,
-              "dv": 0.28922665023208144
+              "u": 0.2586105812261758,
+              "v": 0.58195590560543,
+              "du": 0.3850325425976882,
+              "dv": 0.28690368732540356
             },
             "labelStyle": {
               "labelOffsetPx": {
                 "x": 0,
                 "y": 0
               },
-              "labelOffsetCustom": true
+              "labelOffsetCustom": true,
+              "color": "#D1D5DC"
             }
           },
           "currentState": "Normal"
@@ -8743,44 +8691,45 @@
           "name": "FacilityArea",
           "customName": "M4",
           "positionMeters": {
-            "x": 1040.3580284987406,
-            "y": 220.3640912840564
+            "x": 1071.6193188565262,
+            "y": 242.0222004329923
           },
           "areaPosition": {
-            "x": 1051.5800000000002,
-            "y": 219.94625823625955
+            "x": 1083.178494762306,
+            "y": 241.56330137619875
           },
           "areaLayoutAnchor": {
             "wPx": 3151.15614012314,
             "hPx": 641.4626039268418
           },
           "areaSizePx": {
-            "w": 38,
-            "h": 62.63
+            "w": 91,
+            "h": 47.09
           },
           "rotationDeg": 0,
           "parameters": {
             "purpose": "",
             "remarks": "",
-            "defaultFillColor": "#216d6d",
+            "defaultFillColor": "#354357",
             "colorRules": [],
             "parentZoneId": "125",
-            "refFieldXMinM": -895.63,
-            "refFieldXMaxM": -889.18,
-            "refFieldYMinM": -325,
-            "refFieldYMaxM": -305.33,
+            "refFieldXMinM": -898.22,
+            "refFieldXMaxM": -887.82,
+            "refFieldYMinM": -324.3,
+            "refFieldYMaxM": -304.79,
             "zoneLocalField": {
-              "u": 0.2813207547169827,
-              "v": 0.21811666357379758,
-              "du": 0.2389937106918239,
-              "dv": 0.28922665023208144
+              "u": 0.2586001037151007,
+              "v": 0.22724083497291744,
+              "du": 0.3850325425976882,
+              "dv": 0.28690368732540356
             },
             "labelStyle": {
               "labelOffsetPx": {
                 "x": 0,
                 "y": 0
               },
-              "labelOffsetCustom": true
+              "labelOffsetCustom": true,
+              "color": "#D1D5DC"
             },
             "mqttInstanceId": "144"
           },
@@ -8792,44 +8741,45 @@
           "name": "FacilityArea",
           "customName": "M1",
           "positionMeters": {
-            "x": 1100.6180253756859,
-            "y": 328.23863254162103
+            "x": 1169.6123034347802,
+            "y": 300.35280126902296
           },
           "areaPosition": {
-            "x": 1112.49,
-            "y": 327.6162582362595
+            "x": 1182.228494762306,
+            "y": 299.78330137619884
           },
           "areaLayoutAnchor": {
             "wPx": 3151.15614012314,
             "hPx": 641.4626039268418
           },
           "areaSizePx": {
-            "w": 38,
-            "h": 62.63
+            "w": 91,
+            "h": 47.09
           },
           "rotationDeg": 0,
           "parameters": {
             "purpose": "",
             "remarks": "",
-            "defaultFillColor": "#216d6d",
+            "defaultFillColor": "#354357",
             "colorRules": [],
             "parentZoneId": "125",
-            "refFieldXMinM": -885.29,
-            "refFieldXMaxM": -878.83,
-            "refFieldYMinM": -291.19,
-            "refFieldYMaxM": -271.52,
+            "refFieldXMinM": -886.9,
+            "refFieldXMaxM": -876.5,
+            "refFieldYMinM": -300.18,
+            "refFieldYMaxM": -280.67,
             "zoneLocalField": {
-              "u": 0.664402515723271,
-              "v": 0.7153389760516548,
-              "du": 0.2389937106918239,
-              "dv": 0.28922665023208144
+              "u": 0.6776932173887381,
+              "v": 0.58195590560543,
+              "du": 0.3850325425976882,
+              "dv": 0.28690368732540356
             },
             "labelStyle": {
               "labelOffsetPx": {
                 "x": 0,
                 "y": 0
               },
-              "labelOffsetCustom": true
+              "labelOffsetCustom": true,
+              "color": "#D1D5DC"
             },
             "mqttInstanceId": "145"
           },
@@ -8841,44 +8791,45 @@
           "name": "FacilityArea",
           "customName": "M2",
           "positionMeters": {
-            "x": 1100.6180253756859,
-            "y": 220.3640912840564
+            "x": 1169.6123034347802,
+            "y": 242.03221943004417
           },
           "areaPosition": {
-            "x": 1112.49,
-            "y": 219.94625823625955
+            "x": 1182.228494762306,
+            "y": 241.57330137619874
           },
           "areaLayoutAnchor": {
             "wPx": 3151.15614012314,
             "hPx": 641.4626039268418
           },
           "areaSizePx": {
-            "w": 38,
-            "h": 62.63
+            "w": 91,
+            "h": 47.09
           },
           "rotationDeg": 0,
           "parameters": {
             "purpose": "",
             "remarks": "",
-            "defaultFillColor": "#216d6d",
+            "defaultFillColor": "#354357",
             "colorRules": [],
             "parentZoneId": "125",
-            "refFieldXMinM": -885.29,
-            "refFieldXMaxM": -878.83,
-            "refFieldYMinM": -325,
-            "refFieldYMaxM": -305.33,
+            "refFieldXMinM": -886.9,
+            "refFieldXMaxM": -876.5,
+            "refFieldYMinM": -324.3,
+            "refFieldYMaxM": -304.79,
             "zoneLocalField": {
-              "u": 0.664402515723271,
-              "v": 0.21811666357379758,
-              "du": 0.2389937106918239,
-              "dv": 0.28922665023208144
+              "u": 0.6776932173887381,
+              "v": 0.22730176164255542,
+              "du": 0.3850325425976882,
+              "dv": 0.28690368732540356
             },
             "labelStyle": {
               "labelOffsetPx": {
                 "x": 0,
                 "y": 0
               },
-              "labelOffsetCustom": true
+              "labelOffsetCustom": true,
+              "color": "#D1D5DC"
             },
             "mqttInstanceId": "146"
           },
@@ -8890,44 +8841,45 @@
           "name": "FacilityArea",
           "customName": "E1",
           "positionMeters": {
-            "x": 1485.0216009221836,
-            "y": 338.1237213802958
+            "x": 1518.9159941745909,
+            "y": 298.45851205191286
           },
           "areaPosition": {
-            "x": 1501.0400000000004,
-            "y": 337.4826039268418
+            "x": 1535.3,
+            "y": 297.89260392684173
           },
           "areaLayoutAnchor": {
             "wPx": 3151.15614012314,
             "hPx": 641.4626039268418
           },
           "areaSizePx": {
-            "w": 82,
-            "h": 38.65
+            "w": 91,
+            "h": 47.09
           },
           "rotationDeg": 0,
           "parameters": {
             "purpose": "",
             "remarks": "",
-            "defaultFillColor": "#1e3a1d",
+            "defaultFillColor": "#354357",
             "colorRules": [],
             "parentZoneId": "130",
-            "refFieldXMinM": -248.09,
-            "refFieldXMaxM": -233.02,
-            "refFieldYMinM": -4.49,
-            "refFieldYMaxM": -2.18,
+            "refFieldXMinM": -248.56,
+            "refFieldXMaxM": -230.39,
+            "refFieldYMinM": -6.22,
+            "refFieldYMaxM": -3.68,
             "zoneLocalField": {
-              "u": 0.760665042726705,
-              "v": 0.7405000000000003,
-              "du": 0.23178942216124016,
-              "dv": 0.25766666666666665
+              "u": 0.7773176446055708,
+              "v": 0.561469265367316,
+              "du": 0.27965488123312615,
+              "dv": 0.2823988005997002
             },
             "labelStyle": {
               "labelOffsetPx": {
                 "x": 0,
                 "y": 0
               },
-              "labelOffsetCustom": true
+              "labelOffsetCustom": true,
+              "color": "#D1D5DC"
             }
           },
           "currentState": "Normal"
@@ -8938,44 +8890,45 @@
           "name": "FacilityArea",
           "customName": "E2",
           "positionMeters": {
-            "x": 1372.782286430483,
-            "y": 336.54071984609914
+            "x": 1422.0508440478181,
+            "y": 297.306327390947
           },
           "areaPosition": {
-            "x": 1387.5900000000001,
-            "y": 335.9026039268418
+            "x": 1437.39,
+            "y": 296.74260392684175
           },
           "areaLayoutAnchor": {
             "wPx": 3151.15614012314,
             "hPx": 641.4626039268418
           },
           "areaSizePx": {
-            "w": 82,
-            "h": 38.65
+            "w": 91,
+            "h": 47.09
           },
           "rotationDeg": 0,
           "parameters": {
             "purpose": "",
             "remarks": "",
-            "defaultFillColor": "#1e3a1d",
+            "defaultFillColor": "#354357",
             "colorRules": [],
             "parentZoneId": "130",
-            "refFieldXMinM": -268.93,
-            "refFieldXMaxM": -253.87,
-            "refFieldYMinM": -4.59,
-            "refFieldYMaxM": -2.27,
+            "refFieldXMinM": -268.12,
+            "refFieldXMaxM": -249.94,
+            "refFieldYMinM": -6.28,
+            "refFieldYMaxM": -3.74,
             "zoneLocalField": {
-              "u": 0.4399758970658177,
-              "v": 0.7299666666666667,
-              "du": 0.23178942216124016,
-              "dv": 0.25766666666666665
+              "u": 0.47642743118210557,
+              "v": 0.5545727136431782,
+              "du": 0.27965488123312615,
+              "dv": 0.2823988005997002
             },
             "labelStyle": {
               "labelOffsetPx": {
                 "x": 0,
                 "y": 0
               },
-              "labelOffsetCustom": true
+              "labelOffsetCustom": true,
+              "color": "#D1D5DC"
             },
             "mqttInstanceId": "148"
           },
@@ -8987,44 +8940,45 @@
           "name": "FacilityArea",
           "customName": "E3",
           "positionMeters": {
-            "x": 1485.0216009221836,
-            "y": 257.5309090949935
+            "x": 1518.579622496079,
+            "y": 242.02150165868716
           },
           "areaPosition": {
-            "x": 1501.0400000000004,
-            "y": 257.0426039268418
+            "x": 1534.96,
+            "y": 241.56260392684177
           },
           "areaLayoutAnchor": {
             "wPx": 3151.15614012314,
             "hPx": 641.4626039268418
           },
           "areaSizePx": {
-            "w": 82,
-            "h": 38.65
+            "w": 91,
+            "h": 47.09
           },
           "rotationDeg": 0,
           "parameters": {
             "purpose": "",
             "remarks": "",
-            "defaultFillColor": "#1e3a1d",
+            "defaultFillColor": "#354357",
             "colorRules": [],
             "parentZoneId": "130",
-            "refFieldXMinM": -248.09,
-            "refFieldXMaxM": -233.02,
-            "refFieldYMinM": -9.32,
-            "refFieldYMaxM": -7,
+            "refFieldXMinM": -248.63,
+            "refFieldXMaxM": -230.45,
+            "refFieldYMinM": -9.26,
+            "refFieldYMaxM": -6.72,
             "zoneLocalField": {
-              "u": 0.760665042726705,
-              "v": 0.20423333333333366,
-              "du": 0.23178942216124016,
-              "dv": 0.25766666666666665
+              "u": 0.7762727802141507,
+              "v": 0.2236581709145425,
+              "du": 0.27965488123312615,
+              "dv": 0.2823988005997002
             },
             "labelStyle": {
               "labelOffsetPx": {
                 "x": 0,
                 "y": 0
               },
-              "labelOffsetCustom": true
+              "labelOffsetCustom": true,
+              "color": "#D1D5DC"
             },
             "mqttInstanceId": "149"
           },
@@ -9036,44 +8990,45 @@
           "name": "FacilityArea",
           "customName": "E4",
           "positionMeters": {
-            "x": 1372.782286430483,
-            "y": 257.5309090949935
+            "x": 1422.0508440478181,
+            "y": 242.02150165868716
           },
           "areaPosition": {
-            "x": 1387.5900000000001,
-            "y": 257.0426039268418
+            "x": 1437.39,
+            "y": 241.56260392684177
           },
           "areaLayoutAnchor": {
             "wPx": 3151.15614012314,
             "hPx": 641.4626039268418
           },
           "areaSizePx": {
-            "w": 82,
-            "h": 38.65
+            "w": 91,
+            "h": 47.09
           },
           "rotationDeg": 0,
           "parameters": {
             "purpose": "",
             "remarks": "",
-            "defaultFillColor": "#1e3a1d",
+            "defaultFillColor": "#354357",
             "colorRules": [],
             "parentZoneId": "130",
-            "refFieldXMinM": -268.93,
-            "refFieldXMaxM": -253.87,
-            "refFieldYMinM": -9.32,
-            "refFieldYMaxM": -7,
+            "refFieldXMinM": -268.12,
+            "refFieldXMaxM": -249.94,
+            "refFieldYMinM": -9.26,
+            "refFieldYMaxM": -6.72,
             "zoneLocalField": {
-              "u": 0.4399758970658177,
-              "v": 0.20423333333333366,
-              "du": 0.23178942216124016,
-              "dv": 0.25766666666666665
+              "u": 0.47642743118210557,
+              "v": 0.2236581709145425,
+              "du": 0.27965488123312615,
+              "dv": 0.2823988005997002
             },
             "labelStyle": {
               "labelOffsetPx": {
-                "x": -1.859375,
+                "x": 0,
                 "y": 0
               },
-              "labelOffsetCustom": true
+              "labelOffsetCustom": true,
+              "color": "#D1D5DC"
             },
             "mqttInstanceId": "150"
           },
@@ -9085,44 +9040,45 @@
           "name": "FacilityArea",
           "customName": "W1",
           "positionMeters": {
-            "x": 1275.5411914865504,
-            "y": 296.2543327004999
+            "x": 1325.0429559597465,
+            "y": 295.7834398390616
           },
           "areaPosition": {
-            "x": 1289.3000000000004,
-            "y": 295.6926039268418
+            "x": 1339.3357223751525,
+            "y": 295.22260392684177
           },
           "areaLayoutAnchor": {
             "wPx": 3151.15614012314,
             "hPx": 641.4626039268418
           },
           "areaSizePx": {
-            "w": 82,
-            "h": 38.65
+            "w": 91,
+            "h": 47.09
           },
           "rotationDeg": 0,
           "parameters": {
             "purpose": "",
             "remarks": "",
-            "defaultFillColor": "#17708b",
+            "defaultFillColor": "#354357",
             "colorRules": [],
             "parentZoneId": "130",
-            "refFieldXMinM": -286.99,
-            "refFieldXMaxM": -271.93,
-            "refFieldYMinM": -7,
-            "refFieldYMaxM": -4.68,
+            "refFieldXMinM": -287.71,
+            "refFieldXMaxM": -269.53,
+            "refFieldYMinM": -6.36,
+            "refFieldYMaxM": -3.82,
             "zoneLocalField": {
-              "u": 0.16213952750205876,
-              "v": 0.46190000000000014,
-              "du": 0.23178942216124016,
-              "dv": 0.25766666666666665
+              "u": 0.1750938337801634,
+              "v": 0.5454572713643178,
+              "du": 0.27965488123312615,
+              "dv": 0.2823988005997002
             },
             "labelStyle": {
               "labelOffsetPx": {
-                "x": 0.125,
+                "x": 0,
                 "y": 0
               },
-              "labelOffsetCustom": true
+              "labelOffsetCustom": true,
+              "color": "#D1D5DC"
             },
             "mqttInstanceId": "151"
           },
@@ -9247,7 +9203,7 @@
           "id": "156",
           "type": "DockingPoint",
           "name": "DockingPoint",
-          "customName": "T3上行",
+          "customName": "T3U",
           "positionMeters": {
             "x": 189.1398161703239,
             "y": 284.1113082736244
@@ -9281,7 +9237,7 @@
           "id": "157",
           "type": "DockingPoint",
           "name": "DockingPoint",
-          "customName": "T3下行",
+          "customName": "T3D",
           "positionMeters": {
             "x": 61.447191036399296,
             "y": 329.46730792747366
@@ -9365,7 +9321,7 @@
               }
             ],
             "strokeWidthPx": 1,
-            "strokeColor": "#000000",
+            "strokeColor": "#28303E",
             "strokeStyle": "solid",
             "trackGenRealPath": [
               [
@@ -9405,7 +9361,11 @@
             "trackGenEnds": {
               "start": "J2",
               "end": "J69"
-            }
+            },
+            "labelStyle": {
+              "color": "#D1D5DC"
+            },
+            "defaultFillColor": "#354357"
           },
           "currentState": "Idle"
         },
@@ -9432,8 +9392,8 @@
           },
           "rotationDeg": 0,
           "parameters": {
-            "defaultFillColor": "#191f2f",
-            "strokeColor": "#05070a",
+            "defaultFillColor": "#354357",
+            "strokeColor": "#28303E",
             "strokeWidthPx": 1,
             "strokeStyle": "solid",
             "labelStyle": {
@@ -9442,7 +9402,8 @@
                 "x": 0.125,
                 "y": 0
               },
-              "labelOffsetCustom": true
+              "labelOffsetCustom": true,
+              "color": "#D1D5DC"
             },
             "mqttInstanceId": "159",
             "trackGenRealPath": [
@@ -9495,7 +9456,7 @@
           "id": "160",
           "type": "Waypoint",
           "name": "Waypoint",
-          "customName": "充電洗車入口點",
+          "customName": "CHG",
           "positionMeters": {
             "x": 2307.628434007762,
             "y": 576.6359651972907
@@ -9527,7 +9488,7 @@
           "id": "161",
           "type": "Waypoint",
           "name": "Waypoint",
-          "customName": "整備調度入口點",
+          "customName": "MAT",
           "positionMeters": {
             "x": 64.08869804118413,
             "y": 125.54041990458177
@@ -9588,7 +9549,8 @@
                 "y": -1.296875
               },
               "labelOffsetCustom": true,
-              "labelRotationDeg": 89.0392279090857
+              "labelRotationDeg": 89.0392279090857,
+              "color": "#D1D5DC"
             },
             "trackGenRealPath": [
               [
@@ -9628,7 +9590,8 @@
             "trackGenEnds": {
               "start": "J6",
               "end": "J71"
-            }
+            },
+            "defaultFillColor": "#354357"
           },
           "currentState": "Idle"
         },
@@ -9665,10 +9628,11 @@
                 "y": 2.3984375000000018
               },
               "labelOffsetCustom": true,
-              "labelRotationDeg": 269.26988125133295
+              "labelRotationDeg": 269.26988125133295,
+              "color": "#D1D5DC"
             },
             "strokeWidthPx": 1,
-            "strokeColor": "#000000",
+            "strokeColor": "#28303E",
             "strokeStyle": "solid",
             "trackGenRealPath": [
               [
@@ -9708,7 +9672,8 @@
                 "f0": 0,
                 "f1": 1
               }
-            ]
+            ],
+            "defaultFillColor": "#354357"
           },
           "currentState": "Idle"
         },
@@ -9745,7 +9710,8 @@
                 "y": 2.33203125
               },
               "labelOffsetCustom": true,
-              "labelRotationDeg": 270.6688189246945
+              "labelRotationDeg": 270.6688189246945,
+              "color": "#D1D5DC"
             },
             "trackGenRealPath": [
               [
@@ -9776,7 +9742,7 @@
               "end": "J72"
             },
             "strokeWidthPx": 1,
-            "strokeColor": "#000000",
+            "strokeColor": "#28303E",
             "strokeStyle": "solid",
             "trackGenSpans": [
               {
@@ -9788,7 +9754,8 @@
                 "f0": 0,
                 "f1": 1
               }
-            ]
+            ],
+            "defaultFillColor": "#354357"
           },
           "currentState": "Idle"
         },
@@ -9877,10 +9844,11 @@
                 "x": 0,
                 "y": 0
               },
-              "labelOffsetCustom": true
+              "labelOffsetCustom": true,
+              "color": "#D1D5DC"
             },
             "strokeWidthPx": 1,
-            "strokeColor": "#000000",
+            "strokeColor": "#28303E",
             "strokeStyle": "solid",
             "pinToTop": true,
             "trackGenSpans": [
@@ -9893,7 +9861,8 @@
                 "f0": 0,
                 "f1": 1
               }
-            ]
+            ],
+            "defaultFillColor": "#354357"
           },
           "currentState": "Idle"
         },
@@ -9983,7 +9952,8 @@
                 "y": -42.10546875
               },
               "labelOffsetCustom": true,
-              "labelRotationDeg": 2.3024315015182992
+              "labelRotationDeg": 2.3024315015182992,
+              "color": "#D1D5DC"
             },
             "trackGenEnds": {
               "start": "J72",
@@ -10060,7 +10030,7 @@
               "end": "J76"
             },
             "strokeWidthPx": 1,
-            "strokeColor": "#000000",
+            "strokeColor": "#28303E",
             "strokeStyle": "solid",
             "trackGenSpans": [
               {
@@ -10072,7 +10042,11 @@
                 "f0": 0,
                 "f1": 1
               }
-            ]
+            ],
+            "labelStyle": {
+              "color": "#D1D5DC"
+            },
+            "defaultFillColor": "#354357"
           },
           "currentState": "Idle"
         },
@@ -10164,7 +10138,8 @@
                 "x": 0,
                 "y": 0
               },
-              "labelOffsetCustom": true
+              "labelOffsetCustom": true,
+              "color": "#D1D5DC"
             },
             "trackGenSpans": [
               {
@@ -10195,12 +10170,12 @@
           "name": "Light",
           "customName": "T01",
           "positionMeters": {
-            "x": 2680.348040368301,
-            "y": 529.6468690239855
+            "x": 2637.124279679518,
+            "y": 523.8057937427409
           },
           "areaPosition": {
-            "x": 2709.26,
-            "y": 528.6426039268418
+            "x": 2665.57,
+            "y": 522.8126039268418
           },
           "areaLayoutAnchor": {
             "wPx": 3151.15614012314,
@@ -10215,8 +10190,8 @@
             "mountDirection": "right",
             "defaultLamp": "offline",
             "iconRules": [],
-            "refFieldXM": -59.88,
-            "refFieldYM": 2.22,
+            "refFieldXM": -66.86,
+            "refFieldYM": 1.72,
             "labelStyle": {
               "labelOffsetPx": {
                 "x": -32.51893027702184,
@@ -10234,12 +10209,12 @@
           "name": "Light",
           "customName": "T02",
           "positionMeters": {
-            "x": 2685.215536422061,
-            "y": 377.0174679356841
+            "x": 2637.124279679518,
+            "y": 385.5536534238837
           },
           "areaPosition": {
-            "x": 2714.18,
-            "y": 376.3026039268418
+            "x": 2665.57,
+            "y": 384.8226039268418
           },
           "areaLayoutAnchor": {
             "wPx": 3151.15614012314,
@@ -10254,8 +10229,8 @@
             "mountDirection": "left",
             "defaultLamp": "offline",
             "iconRules": [],
-            "refFieldXM": -58.37,
-            "refFieldYM": -10.52,
+            "refFieldXM": -65.55,
+            "refFieldYM": -10.94,
             "labelStyle": {
               "labelOffsetPx": {
                 "x": 33.16153125,
@@ -10834,12 +10809,12 @@
           "name": "Light",
           "customName": "T17",
           "positionMeters": {
-            "x": 2686.274117880908,
-            "y": 37.78424675616501
+            "x": 2637.124279679518,
+            "y": 44.7775066983755
           },
           "areaPosition": {
-            "x": 2715.25,
-            "y": 37.71260392684176
+            "x": 2665.57,
+            "y": 44.69260392684178
           },
           "areaLayoutAnchor": {
             "wPx": 3151.15614012314,
@@ -10854,8 +10829,8 @@
             "mountDirection": "left",
             "defaultLamp": "offline",
             "iconRules": [],
-            "refFieldXM": -111.95,
-            "refFieldYM": -338.31,
+            "refFieldXM": -131.28,
+            "refFieldYM": -338.39,
             "labelStyle": {
               "labelOffsetPx": {
                 "x": 30.591218750000003,
@@ -10874,12 +10849,12 @@
           "name": "Light",
           "customName": "T18",
           "positionMeters": {
-            "x": 2686.274117880908,
-            "y": 188.06920253432696
+            "x": 2637.124279679518,
+            "y": 182.61886813810563
           },
           "areaPosition": {
-            "x": 2715.25,
-            "y": 187.71260392684175
+            "x": 2665.57,
+            "y": 182.27260392684175
           },
           "areaLayoutAnchor": {
             "wPx": 3151.15614012314,
@@ -10894,8 +10869,8 @@
             "mountDirection": "right",
             "defaultLamp": "offline",
             "iconRules": [],
-            "refFieldXM": -112.14,
-            "refFieldYM": -327.7,
+            "refFieldXM": -131.26,
+            "refFieldYM": -327.38,
             "labelStyle": {
               "labelOffsetPx": {
                 "x": -32.01502402702184,
@@ -11416,8 +11391,8 @@
         },
         {
           "id": "J76",
-          "px": 2522.97,
-          "py": 501.48,
+          "px": 2522.51,
+          "py": 501.21,
           "xM": -112.41,
           "yM": -14.6
         }
@@ -11458,7 +11433,9 @@
         "route_11",
         "route_12",
         "route_13",
-        "route_14"
+        "route_14",
+        "route_15",
+        "route_16"
       ],
       "createdAt": "2026-09-16T17:11:56.517Z",
       "updatedAt": "2026-09-16T17:11:56.517Z"
@@ -11469,177 +11446,163 @@
       "routeId": "route_1",
       "displayName": "N2W下行>T3下行",
       "stationIds": [
-        "n2w_d_start",
+        "n2w_d",
         "t3_d"
       ],
       "pathWaypoints": [
         {
-          "px": 3022.34,
-          "py": 113.49,
-          "stationId": "n2w_d_start"
+          "px": 3022.78,
+          "py": 111.96,
+          "stationId": "n2w_d"
         },
         {
-          "px": 2833.8,
-          "py": 113.49,
-          "x": 2803.99,
+          "px": 2832.23,
+          "py": 111.96,
+          "x": 2802,
           "y": 530.51
         },
         {
-          "px": 2691.29,
-          "py": 142.84,
-          "x": 2663,
-          "y": 501.11
+          "px": 2669.99,
+          "py": 139.47,
+          "x": 2641.5,
+          "y": 502.95
         },
         {
-          "px": 2355.03,
-          "py": 142.84,
-          "x": 2330.33,
-          "y": 501.11
+          "px": 2347.82,
+          "py": 139.47,
+          "x": 2322.76,
+          "y": 502.95
         },
         {
-          "px": 2177.02,
-          "py": 168.52,
-          "x": 2154.22,
+          "px": 2169.47,
+          "py": 166.98,
+          "x": 2146.31,
           "y": 475.38
         },
         {
-          "px": 1973.26,
-          "py": 168.52,
-          "x": 1952.64,
+          "px": 1969.44,
+          "py": 166.98,
+          "x": 1948.42,
           "y": 475.38
         },
         {
-          "px": 1755.81,
-          "py": 113.49,
-          "x": 1737.51,
-          "y": 530.52
-        },
-        {
-          "px": 233.54,
-          "py": 114.36,
-          "x": 231.48,
+          "px": 1750.45,
+          "py": 112.82,
+          "x": 1731.77,
           "y": 529.64
         },
         {
-          "px": 160.1,
-          "py": 134.8,
-          "x": 158.83,
-          "y": 509.17
+          "px": 175.34,
+          "py": 112.82,
+          "x": 173.47,
+          "y": 529.64
         },
         {
-          "px": 142.9,
-          "py": 196.6,
-          "x": 141.81,
-          "y": 447.25
+          "px": 140.08,
+          "py": 195.18,
+          "x": 138.59,
+          "y": 447.13
         },
         {
-          "px": 73.17,
-          "py": 276.91,
-          "x": 72.82,
-          "y": 366.79
+          "px": 103.24,
+          "py": 236.01,
+          "x": 102.14,
+          "y": 406.22
         },
         {
-          "px": 73.17,
-          "py": 300.82,
+          "px": 73.61,
+          "py": 299.28,
           "stationId": "t3_d"
         }
       ],
+      "avgTravelTimeSeconds": 170,
+      "minTravelTimeSeconds": 140,
       "createdAt": "2026-09-13T07:51:43.455Z",
-      "updatedAt": "2026-09-13T12:21:59.717Z"
+      "updatedAt": "2026-11-11T16:09:23.717Z"
     },
     {
       "routeId": "route_2",
       "displayName": "T3下行>S2W下行",
       "stationIds": [
         "t3_d",
-        "s2w_d_end",
-        "s2w_d_start"
+        "s2w_d"
       ],
       "pathWaypoints": [
         {
-          "px": 73.17,
-          "py": 300.82,
+          "px": 73.61,
+          "py": 299.28,
           "stationId": "t3_d"
         },
         {
-          "px": 73.17,
-          "py": 365.86,
+          "px": 73.61,
+          "py": 367.22,
           "x": 72.82,
-          "y": 277.67
+          "y": 274.77
         },
         {
-          "px": 148.43,
-          "py": 469.93,
-          "x": 147.28,
-          "y": 173.4
+          "px": 145.85,
+          "py": 467.76,
+          "x": 144.3,
+          "y": 174.04
         },
         {
-          "px": 161.71,
-          "py": 527.52,
-          "x": 160.42,
-          "y": 115.7
+          "px": 175.51,
+          "py": 531.55,
+          "x": 173.64,
+          "y": 110.12
         },
         {
-          "px": 227.98,
-          "py": 550.16,
-          "x": 225.98,
+          "px": 232.63,
+          "py": 548.62,
+          "x": 230.15,
           "y": 93.02
         },
         {
-          "px": 1747.9,
-          "py": 550.16,
-          "x": 1729.68,
-          "y": 93.02
+          "px": 1748.68,
+          "py": 548.6,
+          "x": 1730.02,
+          "y": 93.03
         },
         {
-          "px": 1967.17,
-          "py": 522.63,
-          "x": 1946.61,
+          "px": 1966.94,
+          "py": 521.09,
+          "x": 1945.95,
           "y": 120.6
         },
         {
-          "px": 2166.9,
-          "py": 522.63,
-          "x": 2144.21,
+          "px": 2170.05,
+          "py": 521.09,
+          "x": 2146.89,
           "y": 120.6
         },
         {
-          "px": 2368.34,
-          "py": 536.38,
-          "x": 2343.5,
+          "px": 2370.05,
+          "py": 534.85,
+          "x": 2344.76,
           "y": 106.82
         },
         {
-          "px": 2519.74,
-          "py": 536.38,
-          "x": 2493.28,
+          "px": 2672.9,
+          "py": 534.85,
+          "x": 2644.38,
           "y": 106.82
         },
         {
-          "px": 2670.42,
-          "py": 536.38,
-          "x": 2642.36,
-          "y": 106.82
-        },
-        {
-          "px": 2835.19,
-          "py": 563.9,
-          "x": 2805.37,
+          "px": 2833.3,
+          "py": 562.36,
+          "x": 2803.07,
           "y": 79.25
         },
         {
-          "px": 2930.89,
-          "py": 562.01,
-          "stationId": "s2w_d_end"
-        },
-        {
-          "px": 3022.34,
-          "py": 562.02,
-          "stationId": "s2w_d_start"
+          "px": 3022.78,
+          "py": 560.49,
+          "stationId": "s2w_d"
         }
       ],
+      "avgTravelTimeSeconds": 150,
+      "minTravelTimeSeconds": 125,
       "createdAt": "2026-09-13T10:25:31.381Z",
-      "updatedAt": "2026-09-13T12:22:38.332Z"
+      "updatedAt": "2026-11-11T16:20:55.551Z"
     },
     {
       "routeId": "route_3",
@@ -11648,248 +11611,262 @@
         "t3_d",
         "s2w_d2u_back_start",
         "s2w_d2u_back_end",
-        "s2w_u_end",
-        "s2w_u_start"
+        "s2w_u"
       ],
       "pathWaypoints": [
         {
-          "px": 73.17,
-          "py": 300.82,
+          "px": 73.61,
+          "py": 299.28,
           "stationId": "t3_d"
         },
         {
-          "px": 73.17,
-          "py": 360.32
+          "px": 73.61,
+          "py": 364.53,
+          "x": 72.82,
+          "y": 277.45
         },
         {
-          "px": 149.48,
-          "py": 475.81,
-          "x": 148.32,
-          "y": 167.51
+          "px": 148.24,
+          "py": 469.41,
+          "x": 146.65,
+          "y": 172.38
         },
         {
-          "px": 149.48,
-          "py": 513.7,
-          "x": 148.32,
-          "y": 129.55
+          "px": 175.51,
+          "py": 530.78,
+          "x": 173.64,
+          "y": 110.89
         },
         {
-          "px": 202.58,
-          "py": 550.14,
-          "x": 200.85,
-          "y": 93.04
+          "px": 227.58,
+          "py": 548.62,
+          "x": 225.16,
+          "y": 93.02
         },
         {
-          "px": 1755.24,
-          "py": 550.14,
-          "x": 1736.94,
-          "y": 93.04
+          "px": 1752.17,
+          "py": 548.62,
+          "x": 1733.47,
+          "y": 93.02
         },
         {
-          "px": 1975.29,
-          "py": 522.63,
-          "x": 1954.64,
+          "px": 1970.82,
+          "py": 521.09,
+          "x": 1949.78,
           "y": 120.6
         },
         {
-          "px": 2170.75,
-          "py": 522.63,
-          "x": 2148.02,
+          "px": 2167.92,
+          "py": 521.09,
+          "x": 2144.78,
           "y": 120.6
         },
         {
-          "px": 2375.78,
-          "py": 536.38,
-          "x": 2350.86,
+          "px": 2372.5,
+          "py": 534.85,
+          "x": 2347.18,
           "y": 106.82
         },
         {
-          "px": 2522.72,
-          "py": 536.38,
+          "px": 2523.16,
+          "py": 534.85,
+          "x": -180.97,
+          "y": -333.99,
           "stationId": "s2w_d2u_back_start"
         },
         {
-          "px": 2674.06,
-          "py": 481.36,
+          "px": 2674.5,
+          "py": 479.82,
+          "x": -135.15,
+          "y": -331.35,
           "stationId": "s2w_d2u_back_end"
         },
         {
-          "px": 2831.08,
-          "py": 453.84,
-          "x": 2801.3,
+          "px": 2830.31,
+          "py": 452.3,
+          "x": 2800.11,
           "y": 189.52
         },
         {
-          "px": 2930.89,
-          "py": 453.84,
-          "stationId": "s2w_u_end"
-        },
-        {
-          "px": 3022.33,
-          "py": 453.83,
-          "stationId": "s2w_u_start"
+          "px": 3022.77,
+          "py": 452.3,
+          "stationId": "s2w_u"
         }
       ],
+      "avgTravelTimeSeconds": 150,
+      "minTravelTimeSeconds": 125,
       "createdAt": "2026-09-13T10:27:26.413Z",
-      "updatedAt": "2026-09-13T12:23:27.919Z"
+      "updatedAt": "2026-11-11T16:22:26.915Z"
     },
     {
       "routeId": "route_4",
       "displayName": "[備用]N2W下行>T3下行",
       "stationIds": [
-        "n2w_u_start",
+        "n2w_u",
         "n2w_u2d_go_start",
         "n2w_u2d_go_end",
         "t3_d"
       ],
       "pathWaypoints": [
         {
-          "px": 3022.34,
-          "py": 225.42,
-          "stationId": "n2w_u_start"
+          "px": 3022.78,
+          "py": 223.89,
+          "stationId": "n2w_u"
         },
         {
-          "px": 2830.37,
-          "py": 225.42,
-          "x": 2800.6,
+          "px": 2831.16,
+          "py": 223.89,
+          "x": 2800.95,
           "y": 418.37
         },
         {
-          "px": 2674.76,
-          "py": 196.03,
+          "px": 2675.2,
+          "py": 194.5,
+          "x": -67.15,
+          "y": -8.52,
           "stationId": "n2w_u2d_go_start"
         },
         {
-          "px": 2522.54,
-          "py": 141.01,
+          "px": 2521.58,
+          "py": 140.28,
+          "x": -112.41,
+          "y": -14.6,
           "stationId": "n2w_u2d_go_end"
         },
         {
-          "px": 2352.17,
-          "py": 141.01,
-          "x": 2327.51,
+          "px": 2351.91,
+          "py": 139.47,
+          "x": 2326.81,
           "y": 502.95
         },
         {
-          "px": 2168.35,
-          "py": 168.52,
-          "x": 2145.65,
+          "px": 2170.37,
+          "py": 166.98,
+          "x": 2147.21,
           "y": 475.38
         },
         {
-          "px": 1966.1,
-          "py": 168.52,
-          "x": 1945.56,
+          "px": 1967.82,
+          "py": 166.98,
+          "x": 1946.82,
           "y": 475.38
         },
         {
-          "px": 1743.99,
-          "py": 113.49,
-          "x": 1725.81,
+          "px": 1750.4,
+          "py": 111.96,
+          "x": 1731.72,
           "y": 530.51
         },
         {
-          "px": 202.41,
-          "py": 114.36,
-          "x": 200.68,
-          "y": 529.64
+          "px": 233.33,
+          "py": 111.96,
+          "x": 230.84,
+          "y": 530.51
         },
         {
-          "px": 163.01,
-          "py": 128.93,
-          "x": 161.71,
-          "y": 515.05
+          "px": 164.02,
+          "py": 132.89,
+          "x": 162.27,
+          "y": 509.54
         },
         {
-          "px": 141.85,
-          "py": 195.18,
-          "x": 140.77,
-          "y": 448.67
+          "px": 142.53,
+          "py": 189.99,
+          "x": 141.01,
+          "y": 452.33
         },
         {
-          "px": 73.17,
-          "py": 279.5
-        },
-        {
-          "px": 73.17,
-          "py": 300.82,
+          "px": 73.61,
+          "py": 299.28,
           "stationId": "t3_d"
         }
       ],
+      "avgTravelTimeSeconds": 170,
+      "minTravelTimeSeconds": 140,
       "createdAt": "2026-09-13T10:28:53.881Z",
-      "updatedAt": "2026-09-13T12:20:44.912Z"
+      "updatedAt": "2026-11-11T16:23:57.947Z"
     },
     {
       "routeId": "route_5",
       "displayName": "S2W上行>T3上行",
       "stationIds": [
-        "s2w_d_start",
+        "s2w_d",
         "s2w_d2u_go_start",
         "s2w_d2u_go_end",
         "t3_u"
       ],
       "pathWaypoints": [
         {
-          "px": 3022.34,
-          "py": 562.02,
-          "stationId": "s2w_d_start"
+          "px": 3022.78,
+          "py": 560.49,
+          "stationId": "s2w_d"
         },
         {
-          "px": 2837.95,
-          "py": 563.9,
-          "x": 2808.1,
+          "px": 2834.71,
+          "py": 562.36,
+          "x": 2804.46,
           "y": 79.25
         },
         {
-          "px": 2674.06,
-          "py": 536.38,
+          "px": 2674.5,
+          "py": 534.85,
+          "x": -135.18,
+          "y": -334.85,
           "stationId": "s2w_d2u_go_start"
         },
         {
-          "px": 2522.72,
-          "py": 481.36,
+          "px": 2523.16,
+          "py": 479.82,
+          "x": -180.83,
+          "y": -330.5,
           "stationId": "s2w_d2u_go_end"
         },
         {
-          "px": 2372.54,
-          "py": 481.36,
-          "x": 2347.66,
+          "px": 2376.28,
+          "py": 479.82,
+          "x": 2350.92,
           "y": 161.95
         },
         {
-          "px": 2173.1,
-          "py": 467.6,
-          "x": 2150.34,
+          "px": 2172.51,
+          "py": 466.06,
+          "x": 2149.33,
           "y": 175.73
         },
         {
-          "px": 1970.67,
-          "py": 467.6,
-          "x": 1950.07,
+          "px": 1966.14,
+          "py": 466.06,
+          "x": 1945.15,
           "y": 175.73
         },
         {
-          "px": 1746.4,
-          "py": 495.11,
-          "x": 1728.2,
+          "px": 1752.38,
+          "py": 493.58,
+          "x": 1733.68,
           "y": 148.17
         },
         {
-          "px": 202.58,
-          "py": 495.14,
-          "x": 200.85,
+          "px": 218.04,
+          "py": 493.6,
+          "x": 215.72,
           "y": 148.14
         },
         {
-          "px": 202.26,
-          "py": 344.26,
+          "px": 203.02,
+          "py": 462.01,
+          "x": 200.86,
+          "y": 179.79
+        },
+        {
+          "px": 202.68,
+          "py": 344.55,
           "stationId": "t3_u"
         }
       ],
       "avgTravelTimeSeconds": 145,
       "minTravelTimeSeconds": 120,
       "createdAt": "2026-09-13T13:27:17.053Z",
-      "updatedAt": "2026-09-13T13:42:31.725Z"
+      "updatedAt": "2026-11-11T16:26:31.230Z"
     },
     {
       "routeId": "route_6",
@@ -11898,256 +11875,266 @@
         "t3_u",
         "n2w_u2d_back_start",
         "n2w_u2d_back_end",
-        "n2w_d_end",
-        "n2w_d_start"
+        "n2w_d"
       ],
       "pathWaypoints": [
         {
-          "px": 202.26,
-          "py": 344.26,
+          "px": 202.68,
+          "py": 344.55,
           "stationId": "t3_u"
         },
         {
-          "px": 202.26,
-          "py": 167.36,
-          "x": 200.54,
+          "px": 202.85,
+          "py": 179.06,
+          "x": 200.68,
+          "y": 463.28
+        },
+        {
+          "px": 232.28,
+          "py": 165.83,
+          "x": 229.8,
           "y": 476.54
         },
         {
-          "px": 1747.61,
-          "py": 168.52,
-          "x": 1729.39,
+          "px": 1748.89,
+          "py": 166.98,
+          "x": 1730.23,
           "y": 475.38
         },
         {
-          "px": 1966.46,
-          "py": 223.55,
-          "x": 1945.91,
+          "px": 1971.32,
+          "py": 222.01,
+          "x": 1950.28,
           "y": 420.25
         },
         {
-          "px": 2168.55,
-          "py": 223.55,
-          "x": 2145.84,
+          "px": 2169.5,
+          "py": 222.01,
+          "x": 2146.35,
           "y": 420.25
         },
         {
-          "px": 2348.7,
-          "py": 196.03,
-          "x": 2324.07,
-          "y": 447.82
+          "px": 2354.53,
+          "py": 194.5,
+          "x": 2329.4,
+          "y": 447.81
         },
         {
-          "px": 2522.53,
-          "py": 196.03,
+          "px": 2522.97,
+          "py": 194.5,
+          "x": -113.22,
+          "y": -12.88,
           "stationId": "n2w_u2d_back_start"
         },
         {
-          "px": 2674.76,
-          "py": 141.01,
+          "px": 2675.2,
+          "py": 139.47,
+          "x": -68.03,
+          "y": -0.96,
           "stationId": "n2w_u2d_back_end"
         },
         {
-          "px": 2828.89,
-          "py": 113.49,
-          "x": 2799.13,
+          "px": 2828.63,
+          "py": 111.96,
+          "x": 2798.44,
           "y": 530.51
         },
         {
-          "px": 2930.89,
-          "py": 113.48,
-          "stationId": "n2w_d_end"
-        },
-        {
-          "px": 3022.34,
-          "py": 113.49,
-          "stationId": "n2w_d_start"
+          "px": 3022.78,
+          "py": 111.96,
+          "stationId": "n2w_d"
         }
       ],
       "avgTravelTimeSeconds": 175,
       "minTravelTimeSeconds": 145,
       "createdAt": "2026-09-13T13:30:32.781Z",
-      "updatedAt": "2026-09-13T13:42:08.445Z"
+      "updatedAt": "2026-11-11T16:27:52.577Z"
     },
     {
       "routeId": "route_7",
       "displayName": "T3上行>[備用]N2W上行停靠",
       "stationIds": [
         "t3_u",
-        "n2w_u_end",
-        "n2w_u_start"
+        "n2w_u"
       ],
       "pathWaypoints": [
         {
-          "px": 202.26,
-          "py": 344.26,
+          "px": 202.68,
+          "py": 344.55,
           "stationId": "t3_u"
         },
         {
-          "px": 202.41,
-          "py": 167.36,
+          "px": 202.85,
+          "py": 193.96,
           "x": 200.68,
+          "y": 448.35
+        },
+        {
+          "px": 217.2,
+          "py": 165.83,
+          "x": 214.88,
           "y": 476.54
         },
         {
-          "px": 1743.32,
-          "py": 167.36,
-          "x": 1725.15,
-          "y": 476.54
+          "px": 1750.4,
+          "py": 166.98,
+          "x": 1731.72,
+          "y": 475.38
         },
         {
-          "px": 1969.32,
-          "py": 223.55,
-          "x": 1948.74,
+          "px": 1968.52,
+          "py": 222.01,
+          "x": 1947.52,
           "y": 420.25
         },
         {
-          "px": 2164.77,
-          "py": 223.55,
-          "x": 2142.1,
+          "px": 2170.06,
+          "py": 222.01,
+          "x": 2146.9,
           "y": 420.25
         },
         {
-          "px": 2351,
-          "py": 194.54,
-          "x": 2326.35,
-          "y": 449.31
+          "px": 2352.39,
+          "py": 194.5,
+          "x": 2327.29,
+          "y": 447.81
         },
         {
-          "px": 2669.99,
-          "py": 194.54,
-          "x": 2641.93,
-          "y": 449.31
+          "px": 2673.6,
+          "py": 192.8,
+          "x": 2645.07,
+          "y": 449.51
         },
         {
-          "px": 2831.64,
-          "py": 225.42,
-          "x": 2801.86,
-          "y": 418.37
+          "px": 2829.05,
+          "py": 222.01,
+          "x": 2798.86,
+          "y": 420.25
         },
         {
-          "px": 2930.9,
-          "py": 225.42,
-          "stationId": "n2w_u_end"
-        },
-        {
-          "px": 3022.34,
-          "py": 225.42,
-          "stationId": "n2w_u_start"
+          "px": 3022.78,
+          "py": 223.89,
+          "stationId": "n2w_u"
         }
       ],
       "avgTravelTimeSeconds": 165,
       "minTravelTimeSeconds": 135,
       "createdAt": "2026-09-13T13:32:01.677Z",
-      "updatedAt": "2026-09-13T13:33:09.181Z"
+      "updatedAt": "2026-11-11T16:29:24.607Z"
     },
     {
       "routeId": "route_8",
       "displayName": "[備用]S2W上行出發>T3上行",
       "stationIds": [
-        "s2w_u_start",
+        "s2w_u",
         "t3_u"
       ],
       "pathWaypoints": [
         {
-          "px": 3022.33,
-          "py": 453.83,
-          "stationId": "s2w_u_start"
+          "px": 3022.77,
+          "py": 452.3,
+          "stationId": "s2w_u"
         },
         {
-          "px": 2837.37,
-          "py": 453.84,
-          "x": 2807.53,
+          "px": 2830.5,
+          "py": 452.3,
+          "x": 2800.29,
           "y": 189.52
         },
         {
-          "px": 2669.41,
-          "py": 486.34,
-          "x": 2641.36,
-          "y": 156.95
+          "px": 2674.88,
+          "py": 479.82,
+          "x": 2646.34,
+          "y": 161.95
         },
         {
-          "px": 2373.33,
-          "py": 486.34,
-          "x": 2348.43,
-          "y": 156.95
+          "px": 2374.13,
+          "py": 479.82,
+          "x": 2348.8,
+          "y": 161.95
         },
         {
-          "px": 2177.65,
-          "py": 467.6,
-          "x": 2154.84,
+          "px": 2167.94,
+          "py": 466.06,
+          "x": 2144.8,
           "y": 175.73
         },
         {
-          "px": 1973.71,
-          "py": 467.6,
-          "x": 1953.08,
+          "px": 1966.27,
+          "py": 466.06,
+          "x": 1945.29,
           "y": 175.73
         },
         {
-          "px": 1753.95,
-          "py": 495.11,
-          "x": 1735.66,
-          "y": 148.17
-        },
-        {
-          "px": 202.58,
-          "py": 495.14,
-          "x": 200.86,
+          "px": 1748.84,
+          "py": 493.6,
+          "x": 1730.18,
           "y": 148.14
         },
         {
-          "px": 202.26,
-          "py": 344.26,
+          "px": 222.81,
+          "py": 493.6,
+          "x": 220.43,
+          "y": 148.14
+        },
+        {
+          "px": 202.68,
+          "py": 466.25,
+          "x": 200.52,
+          "y": 175.55
+        },
+        {
+          "px": 202.68,
+          "py": 344.55,
           "stationId": "t3_u"
         }
       ],
       "avgTravelTimeSeconds": 145,
       "minTravelTimeSeconds": 120,
       "createdAt": "2026-09-13T13:34:07.019Z",
-      "updatedAt": "2026-09-13T13:35:07.063Z"
+      "updatedAt": "2026-11-11T16:34:37.406Z"
     },
     {
       "routeId": "route_9",
       "displayName": "N2W>充電洗車區",
       "stationIds": [
-        "n2w_d_start",
+        "n2w_d",
         "charge_and_wash_waypoint"
       ],
       "pathWaypoints": [
         {
-          "px": 3022.34,
-          "py": 113.49,
-          "stationId": "n2w_d_start"
+          "px": 3022.78,
+          "py": 111.96,
+          "stationId": "n2w_d"
         },
         {
-          "px": 2833.07,
-          "py": 113.49,
-          "x": 2803.27,
+          "px": 2830.82,
+          "py": 111.96,
+          "x": 2800.61,
           "y": 530.51
         },
         {
-          "px": 2677.03,
-          "py": 142.09,
-          "x": 2648.9,
-          "y": 501.86
+          "px": 2673.48,
+          "py": 139.47,
+          "x": 2644.95,
+          "y": 502.95
         },
         {
-          "px": 2526.03,
-          "py": 142.09,
-          "x": 2499.5,
-          "y": 501.86
+          "px": 2520.62,
+          "py": 139.47,
+          "x": 2493.72,
+          "y": 502.95
         },
         {
-          "px": 2340.9,
-          "py": 58.28,
+          "px": 2341.34,
+          "py": 56.92,
           "stationId": "charge_and_wash_waypoint"
         }
       ],
-      "avgTravelTimeSeconds": 30,
-      "minTravelTimeSeconds": 30,
+      "avgTravelTimeSeconds": 50,
+      "minTravelTimeSeconds": 50,
       "createdAt": "2026-09-16T17:22:46.895Z",
-      "updatedAt": "2026-09-17T04:19:53.087Z"
+      "updatedAt": "2026-11-11T16:35:32.060Z"
     },
     {
       "routeId": "route_10",
@@ -12200,40 +12187,42 @@
       "displayName": "充電洗車區>N2W",
       "stationIds": [
         "charge_and_wash_waypoint",
-        "n2w_d_start"
+        "n2w_d"
       ],
       "pathWaypoints": [
         {
-          "px": 2340.9,
-          "py": 58.46,
+          "px": 2341.34,
+          "py": 56.92,
           "stationId": "charge_and_wash_waypoint"
         },
         {
-          "px": 2516.76,
-          "py": 139.38,
-          "x": 2490.33,
-          "y": 504.57
+          "px": 2522.82,
+          "py": 139.47,
+          "x": 2495.89,
+          "y": 502.95
         },
         {
-          "px": 2677.76,
-          "py": 139.38,
-          "x": 2649.62,
-          "y": 504.57
+          "px": 2674.34,
+          "py": 139.47,
+          "x": 2645.8,
+          "y": 502.95
         },
         {
-          "px": 2832.3,
-          "py": 113.49,
-          "x": 2802.51,
+          "px": 2828.05,
+          "py": 111.96,
+          "x": 2797.87,
           "y": 530.51
         },
         {
-          "px": 3022.34,
-          "py": 113.49,
-          "stationId": "n2w_d_start"
+          "px": 3022.78,
+          "py": 111.96,
+          "stationId": "n2w_d"
         }
       ],
+      "avgTravelTimeSeconds": 50,
+      "minTravelTimeSeconds": 50,
       "createdAt": "2026-09-17T04:20:26.279Z",
-      "updatedAt": "2026-09-17T04:23:30.655Z"
+      "updatedAt": "2026-11-11T16:36:12.063Z"
     },
     {
       "routeId": "route_13",
@@ -12280,6 +12269,90 @@
       ],
       "createdAt": "2026-09-17T04:22:44.889Z",
       "updatedAt": "2026-09-20T13:15:32.270Z"
+    },
+    {
+      "routeId": "route_15",
+      "displayName": "充電洗車區>N2W2",
+      "stationIds": [
+        "charge_and_wash_waypoint",
+        "n2w_u"
+      ],
+      "pathWaypoints": [
+        {
+          "px": 2341.34,
+          "py": 56.92,
+          "stationId": "charge_and_wash_waypoint"
+        },
+        {
+          "px": 2521.06,
+          "py": 139.47,
+          "x": 2494.16,
+          "y": 502.95
+        },
+        {
+          "px": 2670.48,
+          "py": 193.48,
+          "x": 2641.98,
+          "y": 448.83
+        },
+        {
+          "px": 2831.73,
+          "py": 222.01,
+          "x": 2801.51,
+          "y": 420.25
+        },
+        {
+          "px": 3022.78,
+          "py": 223.89,
+          "stationId": "n2w_u"
+        }
+      ],
+      "avgTravelTimeSeconds": 50,
+      "minTravelTimeSeconds": 50,
+      "createdAt": "2026-11-10T07:28:14.740Z",
+      "updatedAt": "2026-11-11T16:36:48.853Z"
+    },
+    {
+      "routeId": "route_16",
+      "displayName": "N2W2>充電洗車區",
+      "stationIds": [
+        "n2w_u",
+        "charge_and_wash_waypoint"
+      ],
+      "pathWaypoints": [
+        {
+          "px": 3022.78,
+          "py": 223.89,
+          "stationId": "n2w_u"
+        },
+        {
+          "px": 2832.65,
+          "py": 223.89,
+          "x": 2802.42,
+          "y": 418.37
+        },
+        {
+          "px": 2675.28,
+          "py": 195.27,
+          "x": 2646.73,
+          "y": 447.04
+        },
+        {
+          "px": 2522.7,
+          "py": 139.47,
+          "x": 2495.78,
+          "y": 502.95
+        },
+        {
+          "px": 2341.34,
+          "py": 56.92,
+          "stationId": "charge_and_wash_waypoint"
+        }
+      ],
+      "avgTravelTimeSeconds": 50,
+      "minTravelTimeSeconds": 50,
+      "createdAt": "2026-11-10T07:37:35.840Z",
+      "updatedAt": "2026-11-11T16:37:15.417Z"
     }
   ],
   "visibleRouteIds": [],
@@ -12287,55 +12360,28 @@
     "version": 1,
     "nodes": [
       {
-        "id": "092",
-        "kind": "docking",
-        "label": "[備用]N2W上行停靠",
-        "stationId": "n2w_u_end",
-        "x": 879.22265625,
-        "y": 672.45703125,
-        "color": "#5b5fc7"
-      },
-      {
         "id": "093",
         "kind": "docking",
-        "label": "[備用]N2W下行出發",
-        "stationId": "n2w_u_start",
-        "x": 879.22265625,
-        "y": 165.734375,
+        "label": "NWU",
+        "stationId": "n2w_u",
+        "x": 1034.98828125,
+        "y": 672.45703125,
         "color": "#5b5fc7"
       },
       {
         "id": "096",
         "kind": "docking",
-        "label": "[備用]S2W上行出發",
-        "stationId": "s2w_u_start",
-        "x": -34.93359375,
+        "label": "SWU",
+        "stationId": "s2w_u",
+        "x": -109.7734375,
         "y": 672.45703125,
-        "color": "#5b5fc7"
-      },
-      {
-        "id": "097",
-        "kind": "docking",
-        "label": "[備用]S2W下行停靠",
-        "stationId": "s2w_u_end",
-        "x": -34.93359375,
-        "y": 165.734375,
-        "color": "#5b5fc7"
-      },
-      {
-        "id": "090",
-        "kind": "docking",
-        "label": "N2W上行停靠",
-        "stationId": "n2w_d_end",
-        "x": 1034.98828125,
-        "y": 547.26953125,
         "color": "#5b5fc7"
       },
       {
         "id": "091",
         "kind": "docking",
-        "label": "N2W下行出發",
-        "stationId": "n2w_d_start",
+        "label": "NWD",
+        "stationId": "n2w_d",
         "x": 1034.98828125,
         "y": 72,
         "color": "#5b5fc7"
@@ -12343,25 +12389,16 @@
       {
         "id": "095",
         "kind": "docking",
-        "label": "S2W上行出發",
-        "stationId": "s2w_d_start",
-        "x": -190.8203125,
-        "y": 547.26953125,
-        "color": "#5b5fc7"
-      },
-      {
-        "id": "094",
-        "kind": "docking",
-        "label": "S2W下行停靠",
-        "stationId": "s2w_d_end",
-        "x": -190.8203125,
+        "label": "SWD",
+        "stationId": "s2w_d",
+        "x": -109.7734375,
         "y": 72,
         "color": "#5b5fc7"
       },
       {
         "id": "156",
         "kind": "docking",
-        "label": "T3上行",
+        "label": "T3U",
         "stationId": "t3_u",
         "x": 448.359375,
         "y": 672.45703125,
@@ -12370,7 +12407,7 @@
       {
         "id": "157",
         "kind": "docking",
-        "label": "T3下行",
+        "label": "T3D",
         "stationId": "t3_d",
         "x": 448.359375,
         "y": 72,
@@ -12444,14 +12481,14 @@
         "kind": "cross-waypoint",
         "label": "下行轉S2W正線終點",
         "stationId": "s2w_d2u_back_end",
-        "x": 142.640625,
+        "x": 142.890625,
         "y": 165.734375,
         "color": "#6d9e9b"
       },
       {
         "id": "132",
         "kind": "facility",
-        "label": "D1",
+        "label": "H1",
         "x": 666.71484375,
         "y": 355.09375,
         "color": "#4a9e6e"
@@ -12459,7 +12496,7 @@
       {
         "id": "138",
         "kind": "facility",
-        "label": "D2",
+        "label": "H2",
         "x": 743.296875,
         "y": 420.71875,
         "color": "#4a9e6e"
@@ -12467,7 +12504,7 @@
       {
         "id": "139",
         "kind": "facility",
-        "label": "D3",
+        "label": "H3",
         "x": 743.296875,
         "y": 295.625,
         "color": "#4a9e6e"
@@ -12475,7 +12512,7 @@
       {
         "id": "140",
         "kind": "facility",
-        "label": "D4",
+        "label": "H4",
         "x": 611.97265625,
         "y": 268.72265625,
         "color": "#4a9e6e"
@@ -12483,7 +12520,7 @@
       {
         "id": "141",
         "kind": "facility",
-        "label": "D5",
+        "label": "H5",
         "x": 611.97265625,
         "y": 433.98046875,
         "color": "#4a9e6e"
@@ -12492,32 +12529,32 @@
         "id": "147",
         "kind": "facility",
         "label": "E1",
-        "x": 1210.6875,
-        "y": -147.2578125,
+        "x": 1500.30078125,
+        "y": 512.13671875,
         "color": "#4a9e6e"
       },
       {
         "id": "148",
         "kind": "facility",
         "label": "E2",
-        "x": 1127.16796875,
-        "y": -208.02734375,
+        "x": 1576.96875,
+        "y": 451.98046875,
         "color": "#4a9e6e"
       },
       {
         "id": "149",
         "kind": "facility",
         "label": "E3",
-        "x": 1034.98828125,
-        "y": -253.51171875,
+        "x": 1576.96875,
+        "y": 268.72265625,
         "color": "#4a9e6e"
       },
       {
         "id": "150",
         "kind": "facility",
         "label": "E4",
-        "x": 941.8046875,
-        "y": -208.02734375,
+        "x": 1500.30078125,
+        "y": 198.59375,
         "color": "#4a9e6e"
       },
       {
@@ -12556,22 +12593,22 @@
         "id": "151",
         "kind": "facility",
         "label": "W1",
-        "x": 854.28515625,
-        "y": -147.2578125,
+        "x": 1649.9140625,
+        "y": 355.09375,
         "color": "#4a9e6e"
       },
       {
         "id": "160",
         "kind": "waypoint",
-        "label": "充電洗車入口點",
-        "x": 1034.98828125,
-        "y": -59.6484375,
+        "label": "CHG",
+        "x": 1320.6406860351562,
+        "y": 355.09375,
         "color": "#3b8fb8"
       },
       {
         "id": "161",
         "kind": "waypoint",
-        "label": "整備調度入口點",
+        "label": "MAT",
         "x": 448.359375,
         "y": 355.09375,
         "color": "#3b8fb8"
@@ -12584,7 +12621,7 @@
         "toNodeId": "157",
         "minTravelTimeSeconds": 140,
         "avgTravelTimeSeconds": 170,
-        "distanceMeters": 307.1,
+        "distanceMeters": 307.3,
         "curveOffsetX": null,
         "curveOffsetY": null
       },
@@ -12602,8 +12639,8 @@
         "id": "e:147->160",
         "fromNodeId": "147",
         "toNodeId": "160",
-        "minTravelTimeSeconds": 30,
-        "avgTravelTimeSeconds": 30,
+        "minTravelTimeSeconds": 50,
+        "avgTravelTimeSeconds": 50,
         "distanceMeters": 50,
         "curveOffsetX": null,
         "curveOffsetY": null
@@ -12612,8 +12649,8 @@
         "id": "e:148->160",
         "fromNodeId": "148",
         "toNodeId": "160",
-        "minTravelTimeSeconds": 30,
-        "avgTravelTimeSeconds": 30,
+        "minTravelTimeSeconds": 50,
+        "avgTravelTimeSeconds": 50,
         "distanceMeters": 50,
         "curveOffsetX": null,
         "curveOffsetY": null
@@ -12622,8 +12659,8 @@
         "id": "e:149->160",
         "fromNodeId": "149",
         "toNodeId": "160",
-        "minTravelTimeSeconds": 30,
-        "avgTravelTimeSeconds": 30,
+        "minTravelTimeSeconds": 50,
+        "avgTravelTimeSeconds": 50,
         "distanceMeters": 50,
         "curveOffsetX": null,
         "curveOffsetY": null
@@ -12632,8 +12669,8 @@
         "id": "e:150->160",
         "fromNodeId": "150",
         "toNodeId": "160",
-        "minTravelTimeSeconds": 30,
-        "avgTravelTimeSeconds": 30,
+        "minTravelTimeSeconds": 50,
+        "avgTravelTimeSeconds": 50,
         "distanceMeters": 50,
         "curveOffsetX": null,
         "curveOffsetY": null
@@ -12642,8 +12679,8 @@
         "id": "e:151->160",
         "fromNodeId": "151",
         "toNodeId": "160",
-        "minTravelTimeSeconds": 30,
-        "avgTravelTimeSeconds": 30,
+        "minTravelTimeSeconds": 50,
+        "avgTravelTimeSeconds": 50,
         "distanceMeters": 50,
         "curveOffsetX": null,
         "curveOffsetY": null
@@ -12679,26 +12716,6 @@
         "curveOffsetY": null
       },
       {
-        "id": "e:xcwp:099:rt->097",
-        "fromNodeId": "xcwp:099:rt",
-        "toNodeId": "097",
-        "minTravelTimeSeconds": 5,
-        "avgTravelTimeSeconds": 5,
-        "distanceMeters": 25.9,
-        "curveOffsetX": null,
-        "curveOffsetY": null
-      },
-      {
-        "id": "e:157->094",
-        "fromNodeId": "157",
-        "toNodeId": "094",
-        "minTravelTimeSeconds": 125,
-        "avgTravelTimeSeconds": 150,
-        "distanceMeters": 303,
-        "curveOffsetX": null,
-        "curveOffsetY": null
-      },
-      {
         "id": "e:xcwp:072:lt->157",
         "fromNodeId": "xcwp:072:lt",
         "toNodeId": "157",
@@ -12709,42 +12726,12 @@
         "curveOffsetY": null
       },
       {
-        "id": "e:092->093",
-        "fromNodeId": "092",
-        "toNodeId": "093",
-        "minTravelTimeSeconds": 0,
-        "avgTravelTimeSeconds": 0,
-        "distanceMeters": 9.1,
-        "curveOffsetX": null,
-        "curveOffsetY": null
-      },
-      {
         "id": "e:xcwp:072:lb->xcwp:072:rt",
         "fromNodeId": "xcwp:072:lb",
         "toNodeId": "xcwp:072:rt",
         "minTravelTimeSeconds": 5,
         "avgTravelTimeSeconds": 5,
         "distanceMeters": 16.2,
-        "curveOffsetX": null,
-        "curveOffsetY": null
-      },
-      {
-        "id": "e:xcwp:072:rt->090",
-        "fromNodeId": "xcwp:072:rt",
-        "toNodeId": "090",
-        "minTravelTimeSeconds": 5,
-        "avgTravelTimeSeconds": 5,
-        "distanceMeters": 25.9,
-        "curveOffsetX": null,
-        "curveOffsetY": null
-      },
-      {
-        "id": "e:156->092",
-        "fromNodeId": "156",
-        "toNodeId": "092",
-        "minTravelTimeSeconds": 135,
-        "avgTravelTimeSeconds": 165,
-        "distanceMeters": 291.7,
         "curveOffsetX": null,
         "curveOffsetY": null
       },
@@ -12789,42 +12776,12 @@
         "curveOffsetY": null
       },
       {
-        "id": "e:094->095",
-        "fromNodeId": "094",
-        "toNodeId": "095",
-        "minTravelTimeSeconds": 0,
-        "avgTravelTimeSeconds": 0,
-        "distanceMeters": 9.1,
-        "curveOffsetX": null,
-        "curveOffsetY": null
-      },
-      {
-        "id": "e:097->096",
-        "fromNodeId": "097",
-        "toNodeId": "096",
-        "minTravelTimeSeconds": 0,
-        "avgTravelTimeSeconds": 0,
-        "distanceMeters": 9.1,
-        "curveOffsetX": null,
-        "curveOffsetY": null
-      },
-      {
         "id": "e:096->156",
         "fromNodeId": "096",
         "toNodeId": "156",
         "minTravelTimeSeconds": 120,
         "avgTravelTimeSeconds": 145,
-        "distanceMeters": 297.6,
-        "curveOffsetX": null,
-        "curveOffsetY": null
-      },
-      {
-        "id": "e:090->091",
-        "fromNodeId": "090",
-        "toNodeId": "091",
-        "minTravelTimeSeconds": 0,
-        "avgTravelTimeSeconds": 0,
-        "distanceMeters": 9.1,
+        "distanceMeters": 296,
         "curveOffsetX": null,
         "curveOffsetY": null
       },
@@ -12832,8 +12789,8 @@
         "id": "e:157->161",
         "fromNodeId": "157",
         "toNodeId": "161",
-        "minTravelTimeSeconds": 30,
-        "avgTravelTimeSeconds": 30,
+        "minTravelTimeSeconds": 50,
+        "avgTravelTimeSeconds": 50,
         "distanceMeters": 100,
         "curveOffsetX": null,
         "curveOffsetY": null
@@ -12842,8 +12799,8 @@
         "id": "e:091->160",
         "fromNodeId": "091",
         "toNodeId": "160",
-        "minTravelTimeSeconds": 30,
-        "avgTravelTimeSeconds": 30,
+        "minTravelTimeSeconds": 50,
+        "avgTravelTimeSeconds": 50,
         "distanceMeters": 100,
         "curveOffsetX": null,
         "curveOffsetY": null
@@ -12852,8 +12809,8 @@
         "id": "e:160->148",
         "fromNodeId": "160",
         "toNodeId": "148",
-        "minTravelTimeSeconds": 30,
-        "avgTravelTimeSeconds": 30,
+        "minTravelTimeSeconds": 50,
+        "avgTravelTimeSeconds": 50,
         "distanceMeters": 50,
         "curveOffsetX": null,
         "curveOffsetY": null
@@ -12862,8 +12819,8 @@
         "id": "e:160->147",
         "fromNodeId": "160",
         "toNodeId": "147",
-        "minTravelTimeSeconds": 30,
-        "avgTravelTimeSeconds": 30,
+        "minTravelTimeSeconds": 50,
+        "avgTravelTimeSeconds": 50,
         "distanceMeters": 50,
         "curveOffsetX": null,
         "curveOffsetY": null
@@ -12872,8 +12829,8 @@
         "id": "e:160->149",
         "fromNodeId": "160",
         "toNodeId": "149",
-        "minTravelTimeSeconds": 30,
-        "avgTravelTimeSeconds": 30,
+        "minTravelTimeSeconds": 50,
+        "avgTravelTimeSeconds": 50,
         "distanceMeters": 50,
         "curveOffsetX": null,
         "curveOffsetY": null
@@ -12882,8 +12839,8 @@
         "id": "e:160->150",
         "fromNodeId": "160",
         "toNodeId": "150",
-        "minTravelTimeSeconds": 30,
-        "avgTravelTimeSeconds": 30,
+        "minTravelTimeSeconds": 50,
+        "avgTravelTimeSeconds": 50,
         "distanceMeters": 50,
         "curveOffsetX": null,
         "curveOffsetY": null
@@ -12892,8 +12849,8 @@
         "id": "e:160->151",
         "fromNodeId": "160",
         "toNodeId": "151",
-        "minTravelTimeSeconds": 30,
-        "avgTravelTimeSeconds": 30,
+        "minTravelTimeSeconds": 50,
+        "avgTravelTimeSeconds": 50,
         "distanceMeters": 50,
         "curveOffsetX": null,
         "curveOffsetY": null
@@ -12902,8 +12859,8 @@
         "id": "e:156->161",
         "fromNodeId": "156",
         "toNodeId": "161",
-        "minTravelTimeSeconds": 30,
-        "avgTravelTimeSeconds": 30,
+        "minTravelTimeSeconds": 50,
+        "avgTravelTimeSeconds": 50,
         "distanceMeters": 100,
         "curveOffsetX": null,
         "curveOffsetY": null
@@ -12912,8 +12869,8 @@
         "id": "e:144->161",
         "fromNodeId": "144",
         "toNodeId": "161",
-        "minTravelTimeSeconds": 30,
-        "avgTravelTimeSeconds": 30,
+        "minTravelTimeSeconds": 50,
+        "avgTravelTimeSeconds": 50,
         "distanceMeters": 100,
         "curveOffsetX": null,
         "curveOffsetY": null
@@ -12922,8 +12879,8 @@
         "id": "e:142->161",
         "fromNodeId": "142",
         "toNodeId": "161",
-        "minTravelTimeSeconds": 30,
-        "avgTravelTimeSeconds": 30,
+        "minTravelTimeSeconds": 50,
+        "avgTravelTimeSeconds": 50,
         "distanceMeters": 100,
         "curveOffsetX": null,
         "curveOffsetY": null
@@ -12932,8 +12889,8 @@
         "id": "e:145->161",
         "fromNodeId": "145",
         "toNodeId": "161",
-        "minTravelTimeSeconds": 30,
-        "avgTravelTimeSeconds": 30,
+        "minTravelTimeSeconds": 50,
+        "avgTravelTimeSeconds": 50,
         "distanceMeters": 100,
         "curveOffsetX": null,
         "curveOffsetY": null
@@ -12942,8 +12899,8 @@
         "id": "e:146->161",
         "fromNodeId": "146",
         "toNodeId": "161",
-        "minTravelTimeSeconds": 30,
-        "avgTravelTimeSeconds": 30,
+        "minTravelTimeSeconds": 50,
+        "avgTravelTimeSeconds": 50,
         "distanceMeters": 100,
         "curveOffsetX": null,
         "curveOffsetY": null
@@ -12952,8 +12909,8 @@
         "id": "e:132->161",
         "fromNodeId": "132",
         "toNodeId": "161",
-        "minTravelTimeSeconds": 30,
-        "avgTravelTimeSeconds": 30,
+        "minTravelTimeSeconds": 50,
+        "avgTravelTimeSeconds": 50,
         "distanceMeters": 100,
         "curveOffsetX": null,
         "curveOffsetY": null
@@ -12962,8 +12919,8 @@
         "id": "e:140->161",
         "fromNodeId": "140",
         "toNodeId": "161",
-        "minTravelTimeSeconds": 30,
-        "avgTravelTimeSeconds": 30,
+        "minTravelTimeSeconds": 50,
+        "avgTravelTimeSeconds": 50,
         "distanceMeters": 100,
         "curveOffsetX": null,
         "curveOffsetY": null
@@ -12972,8 +12929,8 @@
         "id": "e:141->161",
         "fromNodeId": "141",
         "toNodeId": "161",
-        "minTravelTimeSeconds": 30,
-        "avgTravelTimeSeconds": 30,
+        "minTravelTimeSeconds": 50,
+        "avgTravelTimeSeconds": 50,
         "distanceMeters": 100,
         "curveOffsetX": null,
         "curveOffsetY": null
@@ -12982,8 +12939,8 @@
         "id": "e:139->161",
         "fromNodeId": "139",
         "toNodeId": "161",
-        "minTravelTimeSeconds": 30,
-        "avgTravelTimeSeconds": 30,
+        "minTravelTimeSeconds": 50,
+        "avgTravelTimeSeconds": 50,
         "distanceMeters": 100,
         "curveOffsetX": null,
         "curveOffsetY": null
@@ -12992,8 +12949,8 @@
         "id": "e:138->161",
         "fromNodeId": "138",
         "toNodeId": "161",
-        "minTravelTimeSeconds": 30,
-        "avgTravelTimeSeconds": 30,
+        "minTravelTimeSeconds": 50,
+        "avgTravelTimeSeconds": 50,
         "distanceMeters": 100,
         "curveOffsetX": null,
         "curveOffsetY": null
@@ -13002,8 +12959,8 @@
         "id": "e:161->140",
         "fromNodeId": "161",
         "toNodeId": "140",
-        "minTravelTimeSeconds": 30,
-        "avgTravelTimeSeconds": 30,
+        "minTravelTimeSeconds": 50,
+        "avgTravelTimeSeconds": 50,
         "distanceMeters": 100,
         "curveOffsetX": null,
         "curveOffsetY": null
@@ -13012,8 +12969,8 @@
         "id": "e:161->139",
         "fromNodeId": "161",
         "toNodeId": "139",
-        "minTravelTimeSeconds": 30,
-        "avgTravelTimeSeconds": 30,
+        "minTravelTimeSeconds": 50,
+        "avgTravelTimeSeconds": 50,
         "distanceMeters": 100,
         "curveOffsetX": null,
         "curveOffsetY": null
@@ -13022,8 +12979,8 @@
         "id": "e:161->132",
         "fromNodeId": "161",
         "toNodeId": "132",
-        "minTravelTimeSeconds": 30,
-        "avgTravelTimeSeconds": 30,
+        "minTravelTimeSeconds": 50,
+        "avgTravelTimeSeconds": 50,
         "distanceMeters": 100,
         "curveOffsetX": null,
         "curveOffsetY": null
@@ -13032,8 +12989,8 @@
         "id": "e:161->138",
         "fromNodeId": "161",
         "toNodeId": "138",
-        "minTravelTimeSeconds": 30,
-        "avgTravelTimeSeconds": 30,
+        "minTravelTimeSeconds": 50,
+        "avgTravelTimeSeconds": 50,
         "distanceMeters": 100,
         "curveOffsetX": null,
         "curveOffsetY": null
@@ -13042,8 +12999,8 @@
         "id": "e:161->141",
         "fromNodeId": "161",
         "toNodeId": "141",
-        "minTravelTimeSeconds": 30,
-        "avgTravelTimeSeconds": 30,
+        "minTravelTimeSeconds": 50,
+        "avgTravelTimeSeconds": 50,
         "distanceMeters": 100,
         "curveOffsetX": null,
         "curveOffsetY": null
@@ -13052,8 +13009,8 @@
         "id": "e:161->144",
         "fromNodeId": "161",
         "toNodeId": "144",
-        "minTravelTimeSeconds": 30,
-        "avgTravelTimeSeconds": 30,
+        "minTravelTimeSeconds": 50,
+        "avgTravelTimeSeconds": 50,
         "distanceMeters": 100,
         "curveOffsetX": null,
         "curveOffsetY": null
@@ -13062,8 +13019,8 @@
         "id": "e:161->142",
         "fromNodeId": "161",
         "toNodeId": "142",
-        "minTravelTimeSeconds": 30,
-        "avgTravelTimeSeconds": 30,
+        "minTravelTimeSeconds": 50,
+        "avgTravelTimeSeconds": 50,
         "distanceMeters": 100,
         "curveOffsetX": null,
         "curveOffsetY": null
@@ -13072,8 +13029,8 @@
         "id": "e:161->145",
         "fromNodeId": "161",
         "toNodeId": "145",
-        "minTravelTimeSeconds": 30,
-        "avgTravelTimeSeconds": 30,
+        "minTravelTimeSeconds": 50,
+        "avgTravelTimeSeconds": 50,
         "distanceMeters": 100,
         "curveOffsetX": null,
         "curveOffsetY": null
@@ -13082,8 +13039,8 @@
         "id": "e:161->146",
         "fromNodeId": "161",
         "toNodeId": "146",
-        "minTravelTimeSeconds": 30,
-        "avgTravelTimeSeconds": 30,
+        "minTravelTimeSeconds": 50,
+        "avgTravelTimeSeconds": 50,
         "distanceMeters": 100,
         "curveOffsetX": null,
         "curveOffsetY": null
@@ -13092,8 +13049,8 @@
         "id": "e:160->091",
         "fromNodeId": "160",
         "toNodeId": "091",
-        "minTravelTimeSeconds": 30,
-        "avgTravelTimeSeconds": 30,
+        "minTravelTimeSeconds": 50,
+        "avgTravelTimeSeconds": 50,
         "distanceMeters": 100,
         "curveOffsetX": null,
         "curveOffsetY": null
@@ -13102,8 +13059,8 @@
         "id": "e:161->157",
         "fromNodeId": "161",
         "toNodeId": "157",
-        "minTravelTimeSeconds": 30,
-        "avgTravelTimeSeconds": 30,
+        "minTravelTimeSeconds": 50,
+        "avgTravelTimeSeconds": 50,
         "distanceMeters": 100,
         "curveOffsetX": null,
         "curveOffsetY": null
@@ -13112,12 +13069,73 @@
         "id": "e:161->156",
         "fromNodeId": "161",
         "toNodeId": "156",
-        "minTravelTimeSeconds": 30,
-        "avgTravelTimeSeconds": 30,
+        "minTravelTimeSeconds": 50,
+        "avgTravelTimeSeconds": 50,
         "distanceMeters": 100,
+        "curveOffsetX": null,
+        "curveOffsetY": null
+      },
+      {
+        "id": "e:160->093",
+        "fromNodeId": "160",
+        "toNodeId": "093",
+        "minTravelTimeSeconds": 50,
+        "avgTravelTimeSeconds": 50,
+        "distanceMeters": 100,
+        "curveOffsetX": null,
+        "curveOffsetY": null
+      },
+      {
+        "id": "e:093->160",
+        "fromNodeId": "093",
+        "toNodeId": "160",
+        "minTravelTimeSeconds": 50,
+        "avgTravelTimeSeconds": 50,
+        "distanceMeters": 100,
+        "curveOffsetX": null,
+        "curveOffsetY": null
+      },
+      {
+        "id": "e:xcwp:099:rt->096",
+        "fromNodeId": "xcwp:099:rt",
+        "toNodeId": "096",
+        "minTravelTimeSeconds": 5,
+        "avgTravelTimeSeconds": 5,
+        "distanceMeters": 35.1,
+        "curveOffsetX": null,
+        "curveOffsetY": null
+      },
+      {
+        "id": "e:157->095",
+        "fromNodeId": "157",
+        "toNodeId": "095",
+        "minTravelTimeSeconds": 125,
+        "avgTravelTimeSeconds": 150,
+        "distanceMeters": 311.6,
+        "curveOffsetX": null,
+        "curveOffsetY": null
+      },
+      {
+        "id": "e:xcwp:072:rt->091",
+        "fromNodeId": "xcwp:072:rt",
+        "toNodeId": "091",
+        "minTravelTimeSeconds": 5,
+        "avgTravelTimeSeconds": 5,
+        "distanceMeters": 25.9,
+        "curveOffsetX": null,
+        "curveOffsetY": null
+      },
+      {
+        "id": "e:156->093",
+        "fromNodeId": "156",
+        "toNodeId": "093",
+        "minTravelTimeSeconds": 135,
+        "avgTravelTimeSeconds": 165,
+        "distanceMeters": 299.9,
         "curveOffsetX": null,
         "curveOffsetY": null
       }
     ]
-  }
+  },
+  "idHighWater": 194
 }

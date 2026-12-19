@@ -1,0 +1,1 @@
+function o(e,n,r){return Math.min(r,Math.max(n,e))}function d(e=1){let n=o(1/Math.max(.15,e),1,2.75);return{bandTop:Math.round(24*n),bandLeft:Math.round(48*n)}}function i(e,n,r,b=1){let{bandTop:t,bandLeft:u}=d(b),a=n>=-t&&n<0&&e>=-u&&e<=Number.POSITIVE_INFINITY,m=e>=-u&&e<0&&n>=-t&&n<=r;return a||m}export{d as getAreaRulerBandPx,i as isInAreaRulerBand};

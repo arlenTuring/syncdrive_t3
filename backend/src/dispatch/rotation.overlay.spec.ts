@@ -1,5 +1,5 @@
 import type { PlannedDispatch } from './dispatch.plan';
-import { applyRotationOverlay, assignByHandover, fleetAfterRotations, handoverDoneAt, type RotationOverlay } from './rotation.overlay';
+import { applyRotationOverlay, assignByHandover, fleetAfterRotations, handoverDoneAt, type RotationOverlay } from '@syncdrive/dispatch-rotation-core';
 import { vehicleForRow } from './dispatch.plan';
 
 const planned = (orderId: string, departAt: number) => ({ orderId, departAt }) as PlannedDispatch;

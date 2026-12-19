@@ -1,0 +1,61 @@
+import type { MapAreaObject, MapPixelOrigin, MapPixelSize } from '../types/area';
+import type { MapFileV2, MapPlannedRoute, MapRouteGroup } from '../types/mapFile';
+import type { PointTopology } from '../types/pointTopology';
+export declare const MAP_REVISION_DB_NAME = "syncdrive-map-revisions-v1";
+export declare const MAP_REVISION_DB_VERSION = 1;
+export declare const MAX_REVISIONS_PER_MAP = 40;
+export declare const AUTOSAVE_MIN_INTERVAL_MS = 45000;
+export type MapRevisionReason = 'autosave' | 'session-enter' | 'session-save' | 'manual-bookmark';
+export type MapRevisionSummary = {
+    areaCount: number;
+    facilityCount: number;
+    routeCount: number;
+    topologyNodeCount: number;
+    topologyEdgeCount: number;
+};
+export type MapRevisionMeta = {
+    id: string;
+    libraryId: string;
+    mapId: string;
+    createdAt: number;
+    reason: MapRevisionReason;
+    label: string;
+    contentHash: string;
+    byteSize: number;
+    summary: MapRevisionSummary;
+};
+export type MapRevisionPayload = {
+    mapDocument: MapFileV2;
+};
+export type MapRevisionEditorState = {
+    libraryId: string;
+    mapId: string;
+    displayName: string;
+    version: string;
+    pixelSize: MapPixelSize;
+    pixelOrigin: MapPixelOrigin;
+    areas: MapAreaObject[];
+    routes: MapPlannedRoute[];
+    routeGroups: MapRouteGroup[];
+    pointTopology: PointTopology;
+    visibleRouteIds?: string[];
+};
+type RecordMapRevisionOptions = {
+    reason: MapRevisionReason;
+    label?: string;
+    force?: boolean;
+};
+export declare function buildRevisionSummary(areas: MapAreaObject[], routes: MapPlannedRoute[], pointTopology: PointTopology): MapRevisionSummary;
+export declare function hashRevisionContent(json: string): string;
+export declare function buildRevisionMapDocument(state: MapRevisionEditorState): MapFileV2;
+export declare function defaultRevisionLabel(reason: MapRevisionReason, at?: Date): string;
+export declare function isMilestoneReason(reason: MapRevisionReason): boolean;
+export declare function pickRevisionIdsToDelete(metas: MapRevisionMeta[], maxKeep: number): string[];
+export declare function listMapRevisionMetas(libraryId: string): Promise<MapRevisionMeta[]>;
+export declare function getMapRevisionPayload(revisionId: string): Promise<MapRevisionPayload | null>;
+export declare function deleteMapRevision(revisionId: string): Promise<void>;
+export declare function clearMapRevisionsForLibrary(libraryId: string): Promise<void>;
+export declare function recordMapRevision(state: MapRevisionEditorState, options: RecordMapRevisionOptions): Promise<MapRevisionMeta | null>;
+export declare function formatRevisionByteSize(byteSize: number): string;
+export declare function revisionReasonLabel(reason: MapRevisionReason): string;
+export {};

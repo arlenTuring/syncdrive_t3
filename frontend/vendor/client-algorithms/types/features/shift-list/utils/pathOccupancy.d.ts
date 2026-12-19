@@ -1,0 +1,57 @@
+import type { PointTopology } from '../../map-editor/types/pointTopology';
+import type { ShiftScheduleSelectedRoute } from '../types/create';
+import type { GeneratedScheduleBlock, GeneratedScheduleTimeline } from './schedule-engine/types';
+export type TrajectoryKind = 'passenger' | 'move' | 'stay';
+export type TrajectoryVisit = {
+    nodeId: string;
+    nodeLabel: string;
+    arriveSecond: number;
+    departSecond: number;
+    berth?: boolean;
+    yardSlot?: boolean;
+};
+export type VehicleTrajectory = {
+    blockId: string;
+    timelineRow: number;
+    kind: TrajectoryKind;
+    label: string;
+    visits: TrajectoryVisit[];
+};
+export type PathConflictKind = 'node' | 'overtake' | 'head-on';
+export type PathConflict = {
+    kind: PathConflictKind;
+    mine: VehicleTrajectory;
+    other: VehicleTrajectory;
+    nodeId: string;
+    nodeLabel: string;
+    toNodeId?: string;
+    toNodeLabel?: string;
+    mineSecond: number;
+    otherSecond: number;
+    mineExitSecond?: number;
+    otherExitSecond?: number;
+    aisle?: boolean;
+    gapSeconds?: number;
+    requiredGapSeconds?: number;
+};
+export declare function resourceIdOf(topology: PointTopology, nodeId: string): string;
+export declare function moveCardOwnSegment(block: GeneratedScheduleBlock, ids: readonly string[], topology: PointTopology): [number, number];
+export declare function moveTrajectory(block: GeneratedScheduleBlock, timelineRow: number, topology: PointTopology, startSecondOverride?: number, aliases?: ReadonlyMap<string, string>): VehicleTrajectory | null;
+export declare function moveOwnVisits(block: GeneratedScheduleBlock, topology: PointTopology, startSecondOverride?: number, aliases?: ReadonlyMap<string, string>): TrajectoryVisit[] | null;
+export declare function passengerTrajectory(block: GeneratedScheduleBlock, timelineRow: number, selectedRoutes: ShiftScheduleSelectedRoute[] | null | undefined, topology: PointTopology): VehicleTrajectory | null;
+export declare function facilityAliases(timelines: GeneratedScheduleTimeline[]): Map<string, string>;
+export declare function collectTrajectories(timelines: GeneratedScheduleTimeline[], selectedRoutes: ShiftScheduleSelectedRoute[] | null | undefined, topology: PointTopology | null | undefined): VehicleTrajectory[];
+export declare function movePassBufferSeconds(collisionProtectionSeconds: number | null | undefined): number;
+export declare function conflictsBetween(mine: VehicleTrajectory, other: VehicleTrajectory, bufferSeconds: number): PathConflict[];
+export declare function conflictsForTrajectory(subject: VehicleTrajectory, others: readonly VehicleTrajectory[], bufferSeconds: number): PathConflict[];
+export declare function findPathConflicts(trajectories: readonly VehicleTrajectory[], bufferSeconds: number): PathConflict[];
+export declare function escapeShiftsFor(conflicts: readonly PathConflict[], bufferSeconds: number): number[];
+export declare function describePathConflict(conflict: PathConflict, formatSecond: (second: number) => string): string;
+export declare function yardSlotNodeIds(topology: PointTopology): Set<string>;
+export declare function yardAisleOf(fromNodeId: string, fromIsSlot: boolean, toNodeId: string, toIsSlot: boolean): {
+    entrance: string;
+    outbound: boolean;
+} | null;
+export declare function resolveMoveViaNodeIds(block: GeneratedScheduleBlock, topology: PointTopology, aliases?: ReadonlyMap<string, string>): Array<string | null>;
+export declare function topologyLabelOf(topology: PointTopology, nodeId: string): string;
+export declare function stampMoveViaNodeIds(timelines: GeneratedScheduleTimeline[], topology: PointTopology | null | undefined): void;

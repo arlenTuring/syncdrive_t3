@@ -1,0 +1,567 @@
+@import 'tailwindcss';
+@source '../../../frontend/src/components/ui';
+@import '@fontsource-variable/noto-sans-tc';
+@import '../../../frontend/src/styles/design-tokens.css';
+@import '../../../frontend/src/components/ui/styles.css';
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--surface-sub-background);
+  color: var(--text-primary);
+  font-family: var(--font-primary);
+  -webkit-font-smoothing: antialiased;
+}
+
+* {
+  box-sizing: border-box;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-tertiary) transparent;
+}
+
+::selection {
+  background: var(--border-theme-light-trn);
+  color: var(--text-primary);
+}
+
+/* 路徑、雜湊、映像 ID、計數：資料本身用等寬字，對齊好讀 */
+.installer-data {
+  /* 等寬字沒有中文字形，中文退回系統字型，避免混到別的黑體 */
+  font-family: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, var(--font-primary), monospace;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+
+/* ── 外框：深底，頂端一道主題色光 ── */
+.installer-shell {
+  min-width: 1024px;
+  min-height: 700px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background:
+    radial-gradient(80% 38% at 50% 0%, var(--surface-theme-light) 0%, transparent 72%),
+    var(--surface-sub-background);
+  font-variant-numeric: tabular-nums;
+}
+
+.installer-header {
+  background: color-mix(in srgb, var(--surface-background) 82%, transparent);
+  border-bottom: 1px solid var(--border-quaternary);
+  backdrop-filter: blur(10px);
+}
+
+.installer-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  color: var(--text-theme);
+  background: var(--surface-theme-light);
+  border: 1px solid var(--border-theme-light-trn);
+}
+
+.installer-card-wrap {
+  max-width: 1220px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.installer-card {
+  max-width: 1220px;
+  width: 100%;
+  margin: 0 auto;
+  background: var(--surface-background);
+  border: 1px solid var(--border-tertiary);
+  border-radius: 16px;
+  box-shadow: 0 24px 48px -24px var(--color-black-50);
+}
+
+.installer-shell .t3-table th {
+  padding: 14px 16px;
+  font: 500 16px/22px var(--font-primary);
+  color: var(--text-secondary);
+}
+
+.installer-shell .t3-table td {
+  padding: 16px 16px;
+  font: 400 16px/24px var(--font-primary);
+}
+
+/* ── 步驟列：七個節點用連接線串起來，做完的線段亮主題色 ── */
+.installer-step-bar {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  align-items: center;
+  height: 64px;
+}
+
+.installer-step {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  height: 40px;
+  padding-right: 12px;
+  font: 400 16px/20px var(--font-primary);
+  letter-spacing: 0.25px;
+  color: var(--text-quaternary);
+  user-select: none;
+  border-radius: 999px;
+  outline: none;
+  transition: color 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.installer-step-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.installer-step-link {
+  flex: 1 1 auto;
+  min-width: 12px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--border-quaternary);
+  overflow: hidden;
+}
+
+.installer-step-link > span {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: var(--link-theme-filled);
+  transition: width 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.installer-step[data-complete='true'] .installer-step-link > span {
+  width: 100%;
+}
+
+.installer-step-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  font: 500 13px/16px var(--font-primary);
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+  background: var(--surface-background);
+  color: var(--text-quaternary);
+  border: 1px solid var(--border-tertiary);
+  transition:
+    background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.installer-step[data-state='done'] {
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.installer-step[data-state='done'] .installer-step-badge {
+  background: var(--surface-theme-light);
+  color: var(--text-theme);
+  border-color: var(--border-theme-light-trn);
+}
+
+.installer-step[data-state='done']:hover {
+  color: var(--text-primary);
+}
+
+.installer-step[data-state='done']:hover .installer-step-badge {
+  border-color: var(--border-theme);
+}
+
+.installer-step:focus-visible .installer-step-badge {
+  box-shadow: 0 0 0 3px var(--border-theme-light-trn);
+  border-color: var(--border-theme);
+}
+
+.installer-step[data-state='current'] {
+  color: var(--text-primary);
+  font-weight: 500;
+}
+
+.installer-step[data-state='current'] .installer-step-badge {
+  background: var(--link-theme-filled);
+  color: var(--text-primary);
+  border-color: var(--link-theme-filled);
+  box-shadow: 0 0 0 4px var(--border-theme-light-trn);
+}
+
+.installer-step[data-state='locked'] {
+  color: var(--text-disabled);
+  cursor: not-allowed;
+}
+
+.installer-step[data-state='locked'] .installer-step-badge {
+  color: var(--text-disabled);
+  border-color: var(--border-quaternary);
+}
+
+/* 背景上傳：「目標」節點下方一條細進度線 */
+.installer-step-upload-track {
+  position: absolute;
+  left: 0;
+  right: 12px;
+  bottom: -6px;
+  height: 2px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--surface-tertiary);
+}
+
+.installer-step-upload-fill {
+  display: block;
+  height: 100%;
+  background: var(--link-theme-filled);
+  transition: width 200ms ease-out;
+}
+
+/* ── 步驟一：放入更新包 ── */
+.installer-dropzone {
+  flex: 1 0 auto;
+  min-height: 240px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  border: 1.5px dashed var(--border-tertiary);
+  border-radius: 16px;
+  background: var(--surface-gray);
+  transition:
+    border-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.installer-dropzone[data-dragover='true'] {
+  border-color: var(--border-theme);
+  background: var(--surface-theme-light);
+}
+
+.installer-dropzone-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 72px;
+  height: 72px;
+  border-radius: 20px;
+  color: var(--text-theme);
+  background: var(--surface-theme-light);
+  border: 1px solid var(--border-theme-light-trn);
+}
+
+/* ── 步驟一：更新包資訊 ── */
+.installer-manifest {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border-quaternary);
+  border-radius: 14px;
+  background: var(--surface-primary);
+  overflow: hidden;
+}
+
+.installer-manifest-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 20px 24px;
+  border-bottom: 1px solid var(--border-quaternary);
+  background: linear-gradient(90deg, var(--surface-theme-light), transparent 60%);
+}
+
+.installer-spec-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.installer-spec {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 16px 24px;
+  border-bottom: 1px solid var(--border-quaternary);
+}
+
+.installer-spec + .installer-spec:not(.installer-spec-wide) {
+  border-left: 1px solid var(--border-quaternary);
+}
+
+.installer-spec-wide {
+  grid-column: 1 / -1;
+}
+
+.installer-spec:last-child {
+  border-bottom: 0;
+}
+
+/* ── 步驟二：本機／遠端 ── */
+.installer-mode-grid {
+  flex-shrink: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.installer-mode-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 18px 20px;
+  border-radius: 14px;
+  text-align: left;
+  background: var(--surface-primary);
+  border: 1px solid var(--border-tertiary);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition:
+    background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.installer-mode-card:hover:not(:disabled) {
+  background: var(--surface-gray-light);
+  border-color: var(--border-secondary);
+  color: var(--text-primary);
+}
+
+.installer-mode-card:focus-visible {
+  outline: 2px solid var(--border-theme);
+  outline-offset: 2px;
+}
+
+.installer-mode-card:disabled {
+  cursor: default;
+}
+
+.installer-mode-card[aria-checked='true'] {
+  background: var(--surface-theme-light);
+  border-color: var(--border-theme);
+  color: var(--text-primary);
+}
+
+.installer-mode-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  flex-shrink: 0;
+  color: var(--text-tertiary);
+  background: var(--surface-secondary);
+}
+
+.installer-mode-card[aria-checked='true'] .installer-mode-icon {
+  color: var(--text-theme);
+  background: var(--surface-theme-light);
+}
+
+.installer-mode-radio {
+  margin-left: auto;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border-secondary);
+  flex-shrink: 0;
+  transition:
+    border-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-width 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.installer-mode-card[aria-checked='true'] .installer-mode-radio {
+  border-color: var(--link-theme-filled);
+  border-width: 5px;
+}
+
+/* ── 分析面板：一條總進度 + 一列一階段的時間軸 ── */
+.installer-progress-track {
+  position: relative;
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--surface-tertiary);
+}
+
+.installer-progress-fill {
+  position: relative;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--link-theme-filled);
+  overflow: hidden;
+  transition: width 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* 進行中：一道亮光沿著已完成的部分掃過，讓長時間停在同一格時也看得出還在跑 */
+.installer-progress-fill[data-running='true']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent 0%, var(--color-white-40) 50%, transparent 100%);
+  transform: translateX(-100%);
+  animation: installer-sheen 1.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@keyframes installer-sheen {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+.installer-progress-fill[data-failed='true'] {
+  background: var(--status-error);
+}
+
+@keyframes installer-indeterminate-slide {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(300%);
+  }
+}
+
+.installer-progress-indeterminate {
+  width: 35%;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--link-theme-filled);
+  animation: installer-indeterminate-slide 1.4s ease-in-out infinite;
+}
+
+.installer-timeline {
+  display: flex;
+  flex-direction: column;
+}
+
+.installer-stage {
+  position: relative;
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 14px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 10px;
+  transition: background-color 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* 階段之間的連接線：從這一格的圖示中心接到下一格 */
+.installer-stage:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  left: 27px;
+  top: 32px;
+  height: 24px;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--border-quaternary);
+}
+
+.installer-stage[data-status='done']:not(:last-child)::before {
+  background: var(--border-theme-light-trn);
+}
+
+.installer-stage[data-status='active'] {
+  background: var(--surface-theme-light);
+}
+
+.installer-stage[data-status='failed'] {
+  background: var(--status-error-light);
+}
+
+.installer-stage-icon {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: var(--surface-background);
+  border: 1px solid var(--border-tertiary);
+  color: var(--text-quaternary);
+}
+
+.installer-stage[data-status='done'] .installer-stage-icon {
+  border-color: var(--border-theme-light-trn);
+  background: var(--surface-theme-light);
+  color: var(--text-theme);
+}
+
+.installer-stage[data-status='active'] .installer-stage-icon {
+  border-color: var(--border-theme);
+  color: var(--text-theme);
+}
+
+.installer-stage[data-status='failed'] .installer-stage-icon {
+  border-color: var(--status-error);
+  background: var(--status-error-light);
+  color: var(--status-error-emphasis);
+}
+
+/* 步驟七：完成標記 */
+.installer-done-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  color: var(--status-success-emphasis);
+  background: var(--status-success-light);
+  border: 1px solid var(--status-success);
+}
+
+/* 步驟六左右分欄：右欄清單超過時只捲清單本身，按鈕列固定在底部 */
+.installer-sync-grid {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: 16px;
+  min-height: 0;
+  flex: 1 1 auto;
+}
+
+/* 進場：換步驟時內容由下往上淡入，只有這一個動作 */
+.installer-step-enter {
+  animation: installer-enter 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes installer-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .installer-step-enter,
+  .installer-progress-fill[data-running='true']::after,
+  .installer-progress-indeterminate {
+    animation: none;
+  }
+  .installer-step-link > span,
+  .installer-progress-fill {
+    transition: none;
+  }
+}

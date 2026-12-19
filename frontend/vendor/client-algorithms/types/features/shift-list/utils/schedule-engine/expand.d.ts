@@ -1,0 +1,10 @@
+import { type ScheduleTask } from '../../../time-templates/types/editor';
+import { type ShiftScheduleSelectedRoute } from '../../types/create';
+import { ROUTE_ASSIGNMENT_ALGORITHM } from './assignRoutes';
+import type { MaintenanceFirstTripOrigin } from '../maintenanceFirstTripOrigins';
+import type { FeasibilityIssue, GeneratedScheduleBlock, ResolvedTemplateTask, SchedulingContext } from './types';
+export { ROUTE_ASSIGNMENT_ALGORITHM };
+export declare function sortTemplateTasks(tasks: ScheduleTask[]): ScheduleTask[];
+export declare function groupTasksByRow(tasks: ScheduleTask[]): Map<number, ScheduleTask[]>;
+export declare function resolveTemplateTasks(confirmedTasks: ScheduleTask[], ctx: SchedulingContext, maintenanceBody: Record<string, unknown> | null, errors: FeasibilityIssue[], warnings?: FeasibilityIssue[], firstTripOrigins?: MaintenanceFirstTripOrigin[]): Map<string, ResolvedTemplateTask>;
+export declare function expandRowBlocks(rowTasks: ScheduleTask[], resolvedByTaskId: Map<string, ResolvedTemplateTask>, errors: FeasibilityIssue[], minimumRecoveryTimeSeconds: number, rotationRoutes?: ShiftScheduleSelectedRoute[]): GeneratedScheduleBlock[];

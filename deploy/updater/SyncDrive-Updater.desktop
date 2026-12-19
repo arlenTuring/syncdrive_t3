@@ -1,0 +1,13 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=SyncDrive T3 安裝更新器
+Name[zh_TW]=SyncDrive T3 安裝更新器
+Name[en_US]=SyncDrive T3 Installer & Updater
+Comment=掃描本機或遠端系統狀態並從 GCP 更新倉庫升級系統與同步資料
+Comment[en_US]=Scan local or remote system status and update from GCP release repository
+Exec=/opt/syncdrive_t3/updater/launch-updater.sh
+Icon=system-software-update
+Terminal=false
+Categories=System;Settings;Utility;
+StartupNotify=true

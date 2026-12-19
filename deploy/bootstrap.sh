@@ -41,6 +41,7 @@ die() { printf '\033[1;31m失敗：\033[0m %s\n' "$*" >&2; exit 1; }
 COMPOSE_FILE="deploy/docker-compose.prod.yml"
 ENV_FILE="$ROOT/deploy/.env"
 IMAGE_DIR="$ROOT/deploy/images"
+mkdir -p "$ROOT/releases"
 
 # ── 1. Docker ───────────────────────────────────────────────
 if command -v docker >/dev/null 2>&1; then
@@ -110,12 +111,16 @@ done
 [ -n "$(read_env VIDEO_SECRET_KEY)" ] || set_env VIDEO_SECRET_KEY "$(openssl rand -hex 32)"
 
 if [ -z "$(read_env MQTT_PUBLIC_HOST)" ]; then
-  DETECTED_IP="$(curl -fsS -m 3 https://ifconfig.me 2>/dev/null || true)"
+  DETECTED_IP="$(hostname -I 2>/dev/null | awk '{print $1}' || true)"
+  if [ -z "$DETECTED_IP" ] && command -v curl >/dev/null 2>&1; then
+    DETECTED_IP="$(curl -fsS -m 3 https://ifconfig.me 2>/dev/null || true)"
+  fi
   if [ -n "$DETECTED_IP" ]; then
     set_env MQTT_PUBLIC_HOST "$DETECTED_IP"
-    log "MQTT_PUBLIC_HOST 未設定，已自動偵測並填入：${DETECTED_IP}（如非對外位址請手動修正 deploy/.env）"
+    log "MQTT_PUBLIC_HOST 未設定，已自動偵測本機位址並填入：${DETECTED_IP}（如非對外位址請手動修正 deploy/.env）"
   else
-    log "警告：MQTT_PUBLIC_HOST 未設定且自動偵測失敗，回應中的 mqtt.host 將是 127.0.0.1，廠商連不上。請手動設定 deploy/.env 後重啟 backend"
+    set_env MQTT_PUBLIC_HOST "127.0.0.1"
+    log "警告：MQTT_PUBLIC_HOST 未偵測到網卡 IP，暫填 127.0.0.1；如需外部車輛連線請修改 deploy/.env 後重啟 backend"
   fi
 fi
 # WebRTC 的 ICE 位址：瀏覽器要直連媒體服務的 UDP 8189，預設與 MQTT 對外位址相同
@@ -167,6 +172,30 @@ make_htpasswd "$ROOT/deploy/.htpasswd-vendor" \
 cat "$ROOT/deploy/.htpasswd" "$ROOT/deploy/.htpasswd-vendor" > "$ROOT/deploy/.htpasswd-web"
 chmod 644 "$ROOT/deploy/.htpasswd-web"
 
+# ── 2c-0. 先匯入／建置映像（讓下方離線產生 MQTT 密碼檔時已有 mosquitto 映像）──
+IMAGE_TAG_VALUE="$(grep '^IMAGE_TAG=' "$ENV_FILE" | cut -d= -f2)"
+IMAGE_TAG_VALUE="${IMAGE_TAG_VALUE:-latest}"
+have_local_images() {
+  docker image inspect "syncdrive-backend:$IMAGE_TAG_VALUE" >/dev/null 2>&1 \
+    && docker image inspect "syncdrive-web:$IMAGE_TAG_VALUE" >/dev/null 2>&1
+}
+
+if [ -d "$IMAGE_DIR" ] && compgen -G "$IMAGE_DIR/*.tar" >/dev/null; then
+  log "由安裝包匯入離線映像（不碰網路）"
+  for tarball in "$IMAGE_DIR"/*.tar; do
+    log "  docker load < $(basename "$tarball")"
+    docker load -i "$tarball"
+  done
+elif have_local_images; then
+  log "使用本機既有映像 :$IMAGE_TAG_VALUE"
+elif [ "$ALLOW_BUILD" = true ]; then
+  warn "在這台機器建置映像——會拉取鎖定 digest 的 base image 與 npm 套件"
+  $COMPOSE build
+else
+  die "找不到映像（deploy/images/*.tar 不存在，本機也沒有 :${IMAGE_TAG_VALUE}）。
+   正常安裝請使用離線安裝包，或加 --build 在此建置。"
+fi
+
 # ── 2c. MQTT 帳密與 ACL ─────────────────────────────────────
 # broker 以 mosquitto.prod.conf 啟動（關閉匿名），沒有帳密檔就沒有人連得進來。
 # 用一次性容器產生，不能等服務起來再產——服務起不來正是因為缺這個檔。
@@ -176,7 +205,11 @@ if [ -f "$MQTT_PWFILE" ]; then
   log "MQTT 帳密檔已存在，保留不動"
 else
   log "產生 MQTT 帳密（僅後端內部連線用）"
-  MOSQ_IMAGE="$(awk '$1=="mosquitto" {print $2"@"$3}' "$ROOT/deploy/images.lock")"
+  if docker image inspect syncdrive-offline/mosquitto:2 >/dev/null 2>&1; then
+    MOSQ_IMAGE="syncdrive-offline/mosquitto:2"
+  else
+    MOSQ_IMAGE="$(awk '$1=="mosquitto" {print $2"@"$3}' "$ROOT/deploy/images.lock")"
+  fi
   mosq_passwd() {  # mosq_passwd <-c|""> user pass
     docker run --rm -v "$ROOT/mosquitto/config:/mosquitto/config" "$MOSQ_IMAGE" \
       mosquitto_passwd $1 -b /mosquitto/config/passwordfile "$2" "$3"
@@ -205,6 +238,17 @@ else
   log "車輛帳密已寫入 deploy/mqtt-credentials.txt（600）"
 fi
 
+# ── 2d. MQTT TLS 憑證體系（8883 雙向憑證與車端簽發中介 CA）────
+CERT_DIR="$ROOT/mosquitto/certs"
+if [ -f "$CERT_DIR/server.crt" ] && [ -f "$CERT_DIR/client-ca.key" ] && [ -f "$CERT_DIR/ca-chain.crt" ]; then
+  log "MQTT TLS 憑證已存在，保留不動"
+else
+  CERT_HOST="$(read_env MQTT_PUBLIC_HOST)"
+  CERT_HOST="${CERT_HOST:-127.0.0.1}"
+  log "產生 MQTT TLS 根 CA、中介 CA 與伺服器憑證（主機位址：${CERT_HOST}）"
+  "$ROOT/deploy/mqtt-certs.sh" "$CERT_HOST"
+fi
+
 # ── 3. 主機防火牆 ───────────────────────────────────────────
 # 只放行 SSH、80（我方）、3100（協力廠商）。雲端上這是第二道（第一道是 VPC
 # 規則）；進場主機上這往往是唯一一道，所以三種常見工具都要能處理。
@@ -229,57 +273,55 @@ else
   warn "請自行確認只有 ${open_ports[*]} 對外開放——尤其 3100 是給協力廠商的唯一入口。"
 fi
 
-# ── 4. 取得映像 ─────────────────────────────────────────────
-IMAGE_TAG_VALUE="$(grep '^IMAGE_TAG=' "$ENV_FILE" | cut -d= -f2)"
-IMAGE_TAG_VALUE="${IMAGE_TAG_VALUE:-latest}"
-have_local_images() {
-  docker image inspect "syncdrive-backend:$IMAGE_TAG_VALUE" >/dev/null 2>&1 \
-    && docker image inspect "syncdrive-web:$IMAGE_TAG_VALUE" >/dev/null 2>&1
-}
-
-if [ -d "$IMAGE_DIR" ] && compgen -G "$IMAGE_DIR/*.tar" >/dev/null; then
-  log "由安裝包匯入映像（不碰網路）"
-  for tarball in "$IMAGE_DIR"/*.tar; do
-    log "  docker load < $(basename "$tarball")"
-    docker load -i "$tarball"
-  done
-  $COMPOSE up -d --no-build
-elif have_local_images; then
-  log "使用本機既有映像 :$IMAGE_TAG_VALUE"
-  $COMPOSE up -d --no-build
-elif [ "$ALLOW_BUILD" = true ]; then
-  warn "在這台機器建置——會拉取 base image 與 npm 套件，裝出來的內容取決於當下的 registry"
-  $COMPOSE up -d --build
-else
-  die "找不到映像（deploy/images/*.tar 不存在，本機也沒有 :${IMAGE_TAG_VALUE}）。
-   正常安裝請使用 pack-offline.sh 產出的安裝包。
-   若這台就是打包機、確實要在此建置，請改跑：sudo ./deploy/bootstrap.sh --build"
-fi
-
-# ── 5. 等待資料庫 ───────────────────────────────────────────
-if $COMPOSE ps --services 2>/dev/null | grep -qx postgres; then
-  log "等待內建資料庫就緒"
+# ── 5. 先啟動資料庫、執行基礎建表與 Migration，再拉起全套服務 ──
+COMPOSE_PROFILES_VAL="$(grep '^COMPOSE_PROFILES=' "$ENV_FILE" 2>/dev/null | cut -d= -f2 || echo bundled-db)"
+if printf '%s' "${COMPOSE_PROFILES_VAL:-bundled-db}" | grep -q "bundled-db"; then
+  log "啟動內建資料庫並等待就緒"
+  DB_U="$(grep '^DB_USER=' "$ENV_FILE" | cut -d= -f2)"
+  DB_N="$(grep '^DB_NAME=' "$ENV_FILE" | cut -d= -f2)"
+  $COMPOSE up -d --no-build postgres
   for _ in $(seq 1 60); do
-    $COMPOSE exec -T postgres pg_isready -q && break
+    $COMPOSE exec -T postgres sh -c 'pg_isready -h 127.0.0.1 -p 5432 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -q && psql -h 127.0.0.1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT 1" >/dev/null 2>&1' && break
     sleep 2
   done
 
+  log "檢查並初始化空資料庫基礎資料表與 Migration"
+  $COMPOSE run --rm --no-deps --entrypoint node backend --no-flush-bytecode dist/database/init-empty-schema.js
+  if [ -x "$ROOT/deploy/migrate.sh" ]; then
+    DOCKER=docker DB_CONTAINER=syncdrive_postgres "$ROOT/deploy/migrate.sh"
+    DOCKER=docker DB_CONTAINER=syncdrive_postgres "$ROOT/deploy/migrate.sh" --verify
+  fi
+
   # ── 6. 時序資料壓縮政策 ─────────────────────────────────
-  # 預設是「7 天後壓縮、7 天後刪」——壓縮永遠等不到生效就被刪了。
-  # 改成 1 天後壓縮，磁碟大致省 5–10 倍，查詢舊資料仍然可用。
-  log "收緊時序資料壓縮政策（1 天後壓縮、7 天後刪除）"
+  log "收緊時序資料壓縮政策（1 天後壓縮）"
   DB_U="$(grep '^DB_USER=' "$ENV_FILE" | cut -d= -f2)"
   DB_N="$(grep '^DB_NAME=' "$ENV_FILE" | cut -d= -f2)"
   $COMPOSE exec -T postgres psql -U "$DB_U" -d "$DB_N" <<'SQL' \
-    || warn "政策調整略過（資料表可能尚未建立，之後再跑一次即可）"
+    || warn "政策調整略過"
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM timescaledb_information.hypertables
+    WHERE hypertable_name = 'telemetry_logs' AND NOT compression_enabled
+  ) THEN
+    ALTER TABLE telemetry_logs SET (
+      timescaledb.compress,
+      timescaledb.compress_segmentby = 'vehicle_code'
+    );
+  END IF;
+END $$;
 SELECT remove_compression_policy('telemetry_logs', if_exists => true);
 SELECT add_compression_policy('telemetry_logs', INTERVAL '1 day');
 SQL
 else
-  log "使用外部資料庫（COMPOSE_PROFILES 未含 bundled-db），略過內建資料庫設定"
+  log "使用外部資料庫（COMPOSE_PROFILES 未含 bundled-db），執行基礎資料表初始化"
+  $COMPOSE run --rm --no-deps --entrypoint node backend --no-flush-bytecode dist/database/init-empty-schema.js
 fi
 
+log "啟動全套服務容器"
+$COMPOSE up -d --no-build
+
 log "完成。接著跑 ./deploy/healthcheck.sh 驗收"
-if [ -f "$ROOT/deploy/seed/seed.dump" ]; then
-  log "偵測到種子資料，可用 ./deploy/seed-restore.sh 匯入班表與地圖"
+if [ -f "$ROOT/deploy/seed/data.sql" ] || [ -f "$ROOT/deploy/seed/seed.dump" ]; then
+  log "偵測到種子資料，可用 ./deploy/seed-restore.sh 匯入班表、地圖與內建媒體"
 fi

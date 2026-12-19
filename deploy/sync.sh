@@ -67,7 +67,7 @@ SOURCE_SHA="$(git -C "$ROOT" rev-parse "origin/$BRANCH")"
 LOCAL_SHA="$(git -C "$ROOT" rev-parse HEAD)"
 [ "$LOCAL_SHA" = "$SOURCE_SHA" ] || die "本機 HEAD ${LOCAL_SHA:0:12} 不是 GitHub $BRANCH ${SOURCE_SHA:0:12}。請先提交、推送並更新本機。"
 
-dirty="$(git -C "$ROOT" status --porcelain -- backend/src frontend/src deploy scripts/sync-local-with-gcp.sh)"
+dirty="$(git -C "$ROOT" status --porcelain -- backend/src frontend/src deploy installer scripts/sync-local-with-gcp.sh)"
 [ -z "$dirty" ] || {
   printf '%s\n' "$dirty" >&2
   die "存在會影響部署／資料格式的未提交檔案；不會自動提交或忽略。請先整理後重試。"

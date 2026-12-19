@@ -1,0 +1,1 @@
+var _={width:1920,height:1080};function M(t){let e=Number(t.width),P=Number(t.height);return{width:Math.min(8192,Math.max(320,Number.isFinite(e)?Math.round(e):1920)),height:Math.min(8192,Math.max(320,Number.isFinite(P)?Math.round(P):1080))}}export{_ as a,M as b};

@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { OperatingClockService } from '../operating-day/operating-clock.service';
-import { handoverDoneAt, type RotationOverlay } from './rotation.overlay';
+import { handoverDoneAt, type RotationOverlay } from '@syncdrive/dispatch-rotation-core';
 
 const NEVER = '9999-12-31';
 

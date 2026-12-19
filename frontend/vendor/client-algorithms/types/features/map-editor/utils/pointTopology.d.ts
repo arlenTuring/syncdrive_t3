@@ -1,0 +1,94 @@
+import type { MapAreaObject } from '../types/area';
+import type { FacilityObject } from '../types/facility';
+import { type PointTopology, type PointTopologyEdge, type PointTopologyNode, type PointTopologyNodeKind } from '../types/pointTopology';
+declare const NODE_RADIUS_PX = 36;
+export declare const FACILITY_DOCKING_TOPOLOGY_ID_PREFIX = "fdock:";
+export declare function facilityDockingTopologyNodeId(facilityId: string): string;
+export declare function parseFacilityIdFromFacilityDockingTopologyNodeId(nodeId: string): string | null;
+export declare const TOPOLOGY_KIND_COLORS: Record<PointTopologyNodeKind, string>;
+export declare function colorForTopologyNodeKind(kind: PointTopologyNodeKind): string;
+export declare function isTopologyLoadableFacility(facility: FacilityObject): boolean;
+export declare function labelForTopologyFacility(facility: FacilityObject): string;
+export declare function resolveTopologyNodeLabelFromAreas(nodeId: string, areas: readonly MapAreaObject[]): string | null;
+export declare function kindForTopologyFacility(facility: FacilityObject): PointTopologyNodeKind;
+export type TopologyLoadCandidate = {
+    nodeId: string;
+    facilityId: string;
+    areaId: string;
+    areaName: string;
+    kind: PointTopologyNodeKind;
+    label: string;
+    alreadyInTopology: boolean;
+};
+export declare function listTopologyLoadCandidates(areas: MapAreaObject[], topology: PointTopology | null | undefined): TopologyLoadCandidate[];
+export declare function createPointTopologyEdgeId(fromNodeId: string, toNodeId: string): string;
+export declare function hasCustomEdgeBend(edge: Pick<PointTopologyEdge, 'curveOffsetX' | 'curveOffsetY'>): boolean;
+export type PointTopologyEdgePathGeometry = {
+    x1: number;
+    y1: number;
+    x2: number;
+    y2: number;
+    cx: number;
+    cy: number;
+    midX: number;
+    midY: number;
+    nx: number;
+    ny: number;
+    pathD: string;
+    hasCustomBend: boolean;
+};
+export declare function resolvePointTopologyEdgePath(from: Pick<PointTopologyNode, 'x' | 'y'>, to: Pick<PointTopologyNode, 'x' | 'y'>, options?: {
+    parallelIndex?: 0 | 1;
+    fanIndex?: number;
+    fanCount?: number;
+    isDispatch?: boolean;
+    curveOffsetX?: number | null;
+    curveOffsetY?: number | null;
+}): PointTopologyEdgePathGeometry;
+export declare function curveOffsetFromDesiredMidpoint(x1: number, y1: number, x2: number, y2: number, midX: number, midY: number): {
+    curveOffsetX: number;
+    curveOffsetY: number;
+};
+export declare function hasDirectedEdge(topology: PointTopology, fromNodeId: string, toNodeId: string): boolean;
+export declare function canAddDirectedEdge(topology: PointTopology, fromNodeId: string, toNodeId: string): boolean;
+export declare function canReconnectDirectedEdge(topology: PointTopology, edgeId: string, end: 'from' | 'to', newNodeId: string): boolean;
+export declare function reconnectPointTopologyEdge(topology: PointTopology, edgeId: string, end: 'from' | 'to', newNodeId: string): {
+    topology: PointTopology;
+    newEdgeId: string | null;
+};
+export declare function isPointTopologyEdgeTravelInvalid(edge: PointTopologyEdge): boolean;
+export declare function listInvalidTravelEdges(topology: PointTopology): PointTopologyEdge[];
+export declare function buildTopologyFacilityFingerprint(areas: MapAreaObject[]): string;
+export declare function parsePointTopology(raw: unknown): PointTopology;
+export declare function syncPointTopologyWithAreas(topology: PointTopology | null | undefined, areas: MapAreaObject[]): PointTopology;
+export declare function addFacilitiesToPointTopology(topology: PointTopology, areas: MapAreaObject[], nodeIds: readonly string[]): PointTopology;
+export declare function removeNodesFromPointTopology(topology: PointTopology, nodeIds: readonly string[]): PointTopology;
+export declare function updatePointTopologyNodePosition(topology: PointTopology, nodeId: string, x: number, y: number): PointTopology;
+export declare function addDirectedEdge(topology: PointTopology, fromNodeId: string, toNodeId: string): PointTopology;
+export declare function isDispatchAfterServiceEdge(from: PointTopologyNode | undefined, to: PointTopologyNode | undefined): boolean;
+export declare function isDockingLikeTopologyKind(kind: PointTopologyNodeKind | undefined): boolean;
+export declare function isServiceFacilityLinkEdge(from: PointTopologyNode | undefined, to: PointTopologyNode | undefined): boolean;
+export declare function findFacilityDispatchDockingId(topology: PointTopology, facilityNodeId: string): string | null;
+export declare function setFacilityDispatchDocking(topology: PointTopology, facilityNodeId: string, dockingNodeId: string | null): PointTopology;
+export declare function removePointTopologyEdge(topology: PointTopology, edgeId: string): PointTopology;
+export declare function updatePointTopologyEdge(topology: PointTopology, edgeId: string, patch: Partial<Pick<PointTopologyEdge, 'minTravelTimeSeconds' | 'avgTravelTimeSeconds' | 'distanceMeters' | 'curveOffsetX' | 'curveOffsetY'>>): PointTopology;
+export declare function canReversePointTopologyEdge(topology: PointTopology, edgeId: string): boolean;
+export declare function reversePointTopologyEdge(topology: PointTopology, edgeId: string): {
+    topology: PointTopology;
+    newEdgeId: string | null;
+};
+export declare function makePointTopologyEdgeBidirectional(topology: PointTopology, edgeId: string): {
+    topology: PointTopology;
+    newEdgeId: string | null;
+};
+export declare function isPointTopologyEdgeBidirectional(topology: PointTopology, edgeId: string): boolean;
+export declare function findOppositePointTopologyEdgeId(topology: PointTopology, edgeId: string): string | null;
+export declare function collectSubtreeNodeIds(topology: PointTopology, rootNodeId: string): string[];
+export declare function movePointTopologyNodesByDelta(topology: PointTopology, nodeIds: ReadonlySet<string> | readonly string[], dx: number, dy: number): PointTopology;
+export declare function findPointTopologyEdge(topology: PointTopology, edgeId: string): PointTopologyEdge | null;
+export declare function labelForTopologyNode(topology: PointTopology, nodeId: string, areas?: readonly MapAreaObject[]): string;
+export declare function isSubtreeDragModifierPressed(event: {
+    altKey: boolean;
+}): boolean;
+export declare function topologySubtreeDragModifierLabel(platform?: string): string;
+export { NODE_RADIUS_PX };

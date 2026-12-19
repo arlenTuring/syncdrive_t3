@@ -86,17 +86,23 @@ cp deploy/docker-compose.prod.yml "$PKG/deploy/"
 cp deploy/nginx.conf "$PKG/deploy/"
 cp deploy/.env.example deploy/images.lock "$PKG/deploy/"
 cp deploy/install.sh deploy/bootstrap.sh deploy/deploy.sh deploy/healthcheck.sh "$PKG/deploy/"
+cp deploy/mqtt-certs.sh deploy/mqtt-certs-renew.sh deploy/migrate.sh "$PKG/deploy/"
 cp deploy/seed-restore.sh "$PKG/deploy/" 2>/dev/null || true
 cp deploy/README.md "$PKG/deploy/"
+cp -R deploy/mediamtx "$PKG/deploy/"
+cp -R deploy/migrations "$PKG/deploy/"
+mkdir -p "$PKG/backend/src/database"
+cp -R backend/src/database/migrations "$PKG/backend/src/database/"
 mkdir -p "$PKG/mosquitto"
 cp -R mosquitto/config "$PKG/mosquitto/"
+rm -f "$PKG/mosquitto/config/passwordfile"
 
 # 映像標籤要寫進 .env.example，否則 bootstrap 會去找 :latest 而載入的是 :$TAG
 sed -i.bak "s|^IMAGE_TAG=.*|IMAGE_TAG=${TAG}|" "$PKG/deploy/.env.example"
 rm -f "$PKG/deploy/.env.example.bak"
 
-# 種子資料（班表與地圖）有就帶
-if [ -f "$ROOT/deploy/seed/seed.dump" ]; then
+# 種子資料（班表、地圖與媒體）有就帶
+if [ -f "$ROOT/deploy/seed/data.sql" ] || [ -f "$ROOT/deploy/seed/seed.dump" ]; then
   log "帶上種子資料"
   mkdir -p "$PKG/deploy/seed"
   cp -R "$ROOT/deploy/seed/." "$PKG/deploy/seed/"

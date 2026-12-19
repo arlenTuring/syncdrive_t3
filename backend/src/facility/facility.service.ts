@@ -14,6 +14,7 @@ export class FacilityService implements OnModuleInit {
   ) {}
 
   async onModuleInit() {
+    if (process.env.SYNCDRIVE_SKIP_STARTUP_DEMO_SEED === 'true') return;
     // 初始化一些測試資料
     const count = await this.slotRepo.count();
     if (count === 0) {

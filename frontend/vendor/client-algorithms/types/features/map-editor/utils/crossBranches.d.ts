@@ -1,0 +1,27 @@
+import type { MapAreaObject } from '../types/area';
+import type { FacilityObject } from '../types/facility';
+import { type CrossPortalKey, type CrossRouteKey } from './crossTrackPortals';
+import { type PathXY } from './trackGenPaths';
+import { type SwitchHandleKey } from './trackShapes';
+export type SwitchBranchKey = 'straight' | 'branch';
+export declare const CROSS_BRANCH_SUFFIX: Record<CrossRouteKey, string>;
+export declare const CROSS_BRANCH_ID_SEPARATOR = "~";
+export type CrossBranch = {
+    code: string;
+    name: string | null;
+    facilityId: string;
+    parentId: string;
+    route: CrossRouteKey | SwitchBranchKey;
+    from: CrossPortalKey | SwitchHandleKey;
+    to: CrossPortalKey | SwitchHandleKey;
+    bidirectional: boolean;
+    real: PathXY;
+    local: PathXY;
+    lengthM: number;
+};
+export declare function crossBranchFacilityId(parentId: string, route: CrossRouteKey): string;
+export declare function parentFacilityIdOfBranch(id: string): string;
+export declare function deriveCrossBranches(facility: FacilityObject, area: MapAreaObject): CrossBranch[];
+export declare function deriveSwitchBranches(facility: FacilityObject, area: MapAreaObject): CrossBranch[];
+export declare function crossBranchToFacility(parent: FacilityObject, branch: CrossBranch): FacilityObject;
+export declare function withCrossBranchTracks(areas: MapAreaObject[]): MapAreaObject[];
