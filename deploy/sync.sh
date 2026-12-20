@@ -115,5 +115,6 @@ if [ "$INSTALLED" = "v$VERSION" ]; then
   exit 0
 fi
 log "[4/4] 更新 GCP 主機 ${INSTALLED:-未安裝} → v$VERSION"
-gcp_ssh "sudo '$UPDATER' update '$REMOTE_SDPKG'"
+# 用倉庫裡這次發布的更新器跑（跟啟動腳本一樣先換新），新版的安裝步驟才會生效；它也會把自己裝成新的更新代理
+gcp_ssh "b='$REMOTE_DIR/releases/latest/syncdrive-installer-linux-x64'; [ -x \"\$b\" ] || b='$UPDATER'; sudo \"\$b\" update '$REMOTE_SDPKG'"
 log "完成：GCP 主機 v$VERSION（${SOURCE_SHA:0:12}）"
