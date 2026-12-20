@@ -3,7 +3,7 @@
 # MQTT TLS 憑證體系：建立與續簽。
 #
 #   ./deploy/mqtt-certs.sh [主機位址]
-#   ./deploy/mqtt-certs.sh 34.80.84.224
+#   ./deploy/mqtt-certs.sh 34.80.212.207
 #
 # 這支是<strong>冪等</strong>的：第一次執行建立整套，之後每天執行只做該做的續簽。
 # 由 deploy/mqtt-certs.timer 每日觸發，不需要人記得。

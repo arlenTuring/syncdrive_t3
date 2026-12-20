@@ -9045,7 +9045,7 @@
           "host": {
             "type": "string",
             "description": "MQTT broker 位址",
-            "example": "34.80.84.224"
+            "example": "34.80.212.207"
           },
           "port": {
             "type": "number",

@@ -228,7 +228,7 @@ export function App({ loggedIn = false }: { loggedIn?: boolean }) {
 
   const [advancedMode, setAdvancedMode] = useState(false);
   const [sourceMode, setSourceMode] = useState<'repo' | 'offline'>('repo');
-  const [repoUrl, setRepoUrl] = useState('https://34.80.84.224:9443/v1/repo');
+  const [repoUrl, setRepoUrl] = useState('https://34.80.212.207:9443/v1/repo');
   const [repoIndex, setRepoIndex] = useState<ReleaseRepoIndex | null>(null);
   const [remoteRepoReachable, setRemoteRepoReachable] = useState(false);
   const [remoteRepoAuthRequired, setRemoteRepoAuthRequired] = useState(false);
@@ -241,7 +241,7 @@ export function App({ loggedIn = false }: { loggedIn?: boolean }) {
   const [dragOver, setDragOver] = useState(false);
 
   const [targetMode, setTargetMode] = useState<'local' | 'remote'>('local');
-  const [remoteIp, setRemoteIp] = useState('34.80.84.224');
+  const [remoteIp, setRemoteIp] = useState('34.80.212.207');
   const [remotePort, setRemotePort] = useState('9443');
   const [remoteToken, setRemoteToken] = useState('');
   const [targetConnectError, setTargetConnectError] = useState<string | null>(null);
@@ -1390,7 +1390,7 @@ export function App({ loggedIn = false }: { loggedIn?: boolean }) {
                               className="installer-data"
                               value={remoteIp}
                               disabled={isReadOnlyHistoryView}
-                              placeholder="34.80.84.224"
+                              placeholder="34.80.212.207"
                               onChange={(ev) => setRemoteIp(ev.target.value)}
                             />
                           </label>

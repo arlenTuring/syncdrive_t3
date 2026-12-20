@@ -108,8 +108,8 @@ if [ -z "$BIN" ]; then
     echo "找不到更新器，這台電腦也沒有 curl 可以下載：請把更新器執行檔 $TOOL 放在本腳本旁邊" >&2
     exit 1
   fi
-  REPO_HOST="${SYNCDRIVE_REPO_HOST:-34.80.84.224:9443}"
-  REPO_PIN="${SYNCDRIVE_REPO_PIN:-sha256//SLdSteWRhaeReamzJb3lXF7FDQsFG2c4vWW99WbV7NA=}"
+  REPO_HOST="${SYNCDRIVE_REPO_HOST:-34.80.212.207:9443}"
+  REPO_PIN="${SYNCDRIVE_REPO_PIN:-sha256//e5P8aC7f6WwmE1eKVQWluPR8q1/nLHm97dYLAwqFrc4=}"
   PASSWORD="${SYNCDRIVE_UPDATE_PASSWORD:-}"
   if [ -z "$PASSWORD" ]; then
     read -rsp "本機沒有更新器，要從 GCP 下載。請輸入更新密碼: " PASSWORD

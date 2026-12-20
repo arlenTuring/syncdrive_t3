@@ -2,11 +2,14 @@ import * as crypto from 'node:crypto';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as zlib from 'node:zlib';
+import * as http from 'node:http';
 import * as https from 'node:https';
 import * as net from 'node:net';
 import * as path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { readEnvMap } from './env-file';
+import type { PortProbeResult } from './port-probe';
+import { DEFAULT_GCP_HOST } from './release-repo';
 import { TarWriter } from './tar-writer';
 import { SIM_GATE_PORT, scanSimulator, simulatorStatus } from './simulator';
 import type { ProgressEvent } from './types';
@@ -20,7 +23,8 @@ import { scanWipeResidue } from './wipe';
  * 所以不需要密碼，也不能被拿去掃別人。
  */
 
-export const DEFAULT_PROBE_URL = 'http://34.80.84.224:8080/probe';
+/** 外部埠探測在更新倉庫主機的更新代理上（自簽憑證） */
+export const DEFAULT_PROBE_URL = `https://${DEFAULT_GCP_HOST}:9443/v1/probe`;
 
 /** 該對外的 TCP 埠；8883 只在 MQTT_BIND=0.0.0.0 時算 */
 const PUBLIC_TCP = [22, 80, 3100, 9443];
@@ -329,9 +333,28 @@ function checkHostFirewall(expectedTcp: number[]): CheckItem[] {
   return items;
 }
 
-interface ProbeResult {
-  ip: string;
-  results: Array<{ port: number; state: 'open' | 'closed' | 'filtered'; detail?: string }>;
+type ProbeResult = PortProbeResult;
+
+/** 探測服務在更新代理上，用自簽憑證：只拿埠的通不通，不驗憑證 */
+function getProbeJson(url: string): Promise<ProbeResult> {
+  return new Promise((resolve, reject) => {
+    const lib = url.startsWith('https:') ? https : http;
+    const req = lib.get(url, { rejectUnauthorized: false, timeout: 60000 }, (res) => {
+      let body = '';
+      res.setEncoding('utf8');
+      res.on('data', (c: string) => (body += c));
+      res.on('end', () => {
+        if (res.statusCode !== 200) return reject(new Error(`HTTP ${res.statusCode}`));
+        try {
+          resolve(JSON.parse(body) as ProbeResult);
+        } catch (err) {
+          reject(err as Error);
+        }
+      });
+    });
+    req.on('timeout', () => req.destroy(new Error('逾時')));
+    req.on('error', reject);
+  });
 }
 
 async function checkExternal(
@@ -343,9 +366,7 @@ async function checkExternal(
   const ports = absent ? [...new Set([...SYSTEM_TCP, ...MUST_CLOSE_TCP])] : [...expectedTcp, ...MUST_CLOSE_TCP];
   let probe: ProbeResult;
   try {
-    const res = await fetch(`${probeUrl}/scan?ports=${ports.join(',')}`, { signal: AbortSignal.timeout(60000) });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    probe = (await res.json()) as ProbeResult;
+    probe = await getProbeJson(`${probeUrl}/scan?ports=${ports.join(',')}`);
   } catch (err) {
     return {
       items: [{ label: '外部探測服務', ok: null, detail: `連不到 ${probeUrl}：${(err as Error).message}` }],

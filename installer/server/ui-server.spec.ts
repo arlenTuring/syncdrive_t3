@@ -244,7 +244,7 @@ describe('本機介面 HTTP 服務、一次性存取碼、NDJSON 串流與介面
     }
   });
 
-  it('更新檔倉庫元資料 (.sdmeta.json) 免下載完整 .sdpkg 即可驗簽並比對系統差異，且預設遠端主機為 GCP 34.80.84.224', async () => {
+  it('更新檔倉庫元資料 (.sdmeta.json) 免下載完整 .sdpkg 即可驗簽並比對系統差異，且預設遠端主機為 GCP 34.80.212.207', async () => {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'installer-repo-'));
     fs.writeFileSync(path.join(tmpDir, 'index.html'), '<!doctype html><html><body>OK</body></html>');
     const sdpkgPath = path.join(tmpDir, 'syncdrive-t3-v9.0.0.sdpkg');
@@ -276,7 +276,7 @@ describe('本機介面 HTTP 服務、一次性存取碼、NDJSON 串流與介面
     assert.equal(repoIndex.releases.length, 1);
     assert.equal(repoIndex.releases[0].isLatest, true);
 
-    // 3. 驗證 session 預設遠端主機為 34.80.84.224，且 /api/startup/scan 能自動掃描系統與倉庫並算出 systemDiff
+    // 3. 驗證 session 預設遠端主機為 34.80.212.207，且 /api/startup/scan 能自動掃描系統與倉庫並算出 systemDiff
     const srv = await startInstallerUiServer({
       port: 0,
       staticUiDir: tmpDir,
@@ -298,7 +298,7 @@ describe('本機介面 HTTP 服務、一次性存取碼、NDJSON 串流與介面
           bundleSummary: { manifest: { appVersion: string } } | null;
         };
       };
-      assert.equal(sessBody.session.remoteHost, '34.80.84.224');
+      assert.equal(sessBody.session.remoteHost, '34.80.212.207');
       assert.equal(sessBody.session.remotePort, 9443);
       assert.equal(sessBody.session.sourceMode, 'repo');
       assert.equal(sessBody.session.selectedVersion, '9.0.0');

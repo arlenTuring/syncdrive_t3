@@ -25,7 +25,7 @@ import type {
   TargetState,
 } from './types';
 
-export const DEFAULT_GCP_HOST = '34.80.84.224';
+export const DEFAULT_GCP_HOST = '34.80.212.207';
 export const DEFAULT_REMOTE_PORT = 9443;
 export const DEFAULT_REPO_URL =
   process.env.SYNCDRIVE_REPO_URL ?? `https://${DEFAULT_GCP_HOST}:${DEFAULT_REMOTE_PORT}/v1/repo`;

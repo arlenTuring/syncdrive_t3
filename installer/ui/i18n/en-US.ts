@@ -113,7 +113,7 @@ export const enUS = {
     modeRemote: 'Remote Host (default GCP host)',
     localCardTitle: 'Local system (scan expected installation path directly)',
     localCardSub: 'Automatically inspect /opt/syncdrive_t3 installation state, version, schema and data',
-    remoteCardTitle: 'Remote target host (default GCP 34.80.84.224:9443)',
+    remoteCardTitle: 'Remote target host (default GCP 34.80.212.207:9443)',
     remoteCardSub: 'Connect to remote status port to inspect current version and schema differences',
     currentStatusTitle: 'Current Target System Scan Result',
     labelInstallState: 'Installation state',

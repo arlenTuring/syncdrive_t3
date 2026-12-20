@@ -74,7 +74,7 @@ class MqttClientCertificateDto {
 }
 
 class MqttBundleDto {
-  @ApiProperty({ description: 'MQTT broker 位址', example: '34.80.84.224' })
+  @ApiProperty({ description: 'MQTT broker 位址', example: '34.80.212.207' })
   host!: string;
 
   @ApiProperty({ description: 'MQTT broker 埠', example: 8883 })

@@ -2,11 +2,13 @@ import * as crypto from 'node:crypto';
 import * as fs from 'node:fs';
 import * as http from 'node:http';
 import * as https from 'node:https';
+import * as net from 'node:net';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { generateRandomToken, readEnvMap } from '../core/env-file';
 import { INSTALLER_AGENT_VERSION, INSTALLER_PROTOCOL_VERSION } from '../core/local-target';
 import { discoverLocalReleaseCatalog, latestUpdaterHashes } from '../core/release-repo';
+import { parseProbePorts, probePorts, PROBE_MAX_PORTS } from '../core/port-probe';
 import { analyzeLocalSystem } from '../core/target-analyzer';
 import type { Selection } from '../core/types';
 import { ensureAgentTlsCert, type TlsMaterial } from './agent-tls';
@@ -187,6 +189,7 @@ export async function startUpdateAgentServer(opts?: StartAgentServerOptions): Pr
   const maxFailures = opts?.maxAuthFailures ?? 5;
   const lockoutMs = opts?.lockoutDurationMs ?? 10 * 60 * 1000; // 10 分鐘 (§4)
   const authFailuresByIp = new Map<string, { count: number; lockedUntilMs: number }>();
+  const lastProbeByIp = new Map<string, number>();
 
   const runner = new JobRunner({
     heartbeatMs: opts?.heartbeatMs ?? 5000,
@@ -252,6 +255,26 @@ export async function startUpdateAgentServer(opts?: StartAgentServerOptions): Pr
 
         const urlObj = new URL(req.url ?? '/', 'https://127.0.0.1');
         const pathname = urlObj.pathname;
+
+        // ── GET /v1/probe/scan?ports=…（外部埠探測：只掃連進來的那台，不需要金鑰）──
+        if (pathname === '/v1/probe/scan' && req.method === 'GET') {
+          if (!net.isIPv4(clientIp)) {
+            sendJson(res, 400, { code: 'PROBE_IPV4_ONLY', message: '只支援 IPv4 來源' });
+            return;
+          }
+          const ports = parseProbePorts(urlObj.searchParams.get('ports'));
+          if (!ports) {
+            sendJson(res, 400, { code: 'PROBE_BAD_PORTS', message: `ports 要 1～${PROBE_MAX_PORTS} 個` });
+            return;
+          }
+          if (now - (lastProbeByIp.get(clientIp) ?? 0) < 5000) {
+            sendJson(res, 429, { code: 'PROBE_TOO_OFTEN', message: '太頻繁，5 秒後再試' });
+            return;
+          }
+          lastProbeByIp.set(clientIp, now);
+          sendJson(res, 200, await probePorts(clientIp, ports));
+          return;
+        }
 
         // 3. Bearer Token 驗證
         //    - 預留埠狀態檢查 (GET /v1/hello、POST /v1/analyze) 在未帶金鑰時免驗，供步驟二先檢查系統狀態與差異

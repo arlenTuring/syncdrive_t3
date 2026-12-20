@@ -113,7 +113,7 @@ export const zhTW = {
     modeRemote: '遠端主機（預設 GCP 主機）',
     localCardTitle: '本機系統（直接掃描預期安裝路徑）',
     localCardSub: '自動讀取 /opt/syncdrive_t3 安裝狀態、服務版本、資料庫結構與業務資料',
-    remoteCardTitle: '遠端目標主機（預設 GCP 34.80.84.224:9443）',
+    remoteCardTitle: '遠端目標主機（預設 GCP 34.80.212.207:9443）',
     remoteCardSub: '連線至遠端主機狀態埠讀取目前系統版本與結構差異',
     currentStatusTitle: '目前目標系統掃描結果',
     labelInstallState: '安裝狀態',
