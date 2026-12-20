@@ -218,6 +218,7 @@ cp -R "$ROOT/deploy/mediamtx" "$PKG/deploy/mediamtx"
 cp -R "$ROOT/deploy/migrations" "$PKG/deploy/migrations"
 cp -R "$ROOT/deploy/portal" "$PKG/deploy/portal"
 [ -d "$ROOT/deploy/updater" ] && cp -R "$ROOT/deploy/updater" "$PKG/deploy/updater"
+cp -R "$ROOT/deploy/systemd" "$PKG/deploy/systemd"
 
 for f in mosquitto.conf mosquitto.prod.conf aclfile; do
   [ -f "$ROOT/mosquitto/config/$f" ] && cp "$ROOT/mosquitto/config/$f" "$PKG/mosquitto/config/$f"

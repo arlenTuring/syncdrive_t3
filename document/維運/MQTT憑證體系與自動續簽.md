@@ -195,7 +195,7 @@ mosquitto 的憑證是以 bind mount 掛進去的，綁的是掛載當時解析�
 sudo /opt/syncdrive_t3/deploy/mqtt-certs.sh 34.80.212.207
 ```
 
-之後掛上 timer：
+用安裝更新器安裝或更新時，timer 會自動裝好並啟用（2026-12-21 起）。手動部署的主機要自己掛上 timer：
 
 ```bash
 sudo cp /opt/syncdrive_t3/deploy/systemd/mqtt-certs.* /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now mqtt-certs.timer

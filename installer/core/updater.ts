@@ -153,6 +153,27 @@ function extractBundleAppFiles(args: {
   }
 }
 
+export const MQTT_CERT_UNITS = ['mqtt-certs.service', 'mqtt-certs.timer'];
+
+// 每日續簽 MQTT 憑證；單元檔寫死 /opt/syncdrive_t3，換成實際安裝位置
+export function installMqttCertRenewTimer(installRoot: string, logger: UpdaterLogger, unitDir = '/etc/systemd/system'): boolean {
+  const srcDir = path.join(installRoot, 'deploy', 'systemd');
+  if (!MQTT_CERT_UNITS.every((u) => fs.existsSync(path.join(srcDir, u)))) {
+    logger.info('更新包沒有 deploy/systemd 的 MQTT 憑證續簽排程，略過');
+    return false;
+  }
+  for (const u of MQTT_CERT_UNITS) {
+    const text = fs.readFileSync(path.join(srcDir, u), 'utf8').split('/opt/syncdrive_t3/').join(`${installRoot}/`);
+    fs.writeFileSync(path.join(unitDir, u), text, 'utf8');
+  }
+  if (unitDir === '/etc/systemd/system') {
+    spawnSync('systemctl', ['daemon-reload']);
+    spawnSync('systemctl', ['enable', '--now', 'mqtt-certs.timer']);
+  }
+  logger.info('已啟用每日 MQTT 憑證續簽 mqtt-certs.timer');
+  return true;
+}
+
 function installAgentBinaryAndSystemdUnit(
   bundle: BundleReader,
   installRoot: string,
@@ -232,6 +253,7 @@ WantedBy=multi-user.target
       spawnSync('systemctl', ['daemon-reload']);
       spawnSync('systemctl', ['enable', 'syncdrive-update-agent']);
       logger.info('已寫入並啟用更新器、桌面捷徑與 systemd 服務 syncdrive-update-agent');
+      installMqttCertRenewTimer(installRoot, logger);
       if (agentReplaced) {
         // 換了執行檔就重開代理才會用新版；延後 30 秒，工作可能就在代理裡跑，要先把結果送完
         spawnSync('systemd-run', ['--on-active=30', '--', 'systemctl', 'restart', 'syncdrive-update-agent']);

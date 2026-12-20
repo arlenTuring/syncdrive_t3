@@ -15,6 +15,7 @@ import type { ProgressEvent } from './types';
 
 const COMPOSE_PROJECT = 'deploy';
 const AGENT_UNIT = '/etc/systemd/system/syncdrive-update-agent.service';
+const MQTT_CERT_UNIT_FILES = ['mqtt-certs.timer', 'mqtt-certs.service'].map((u) => `/etc/systemd/system/${u}`);
 const DOCKER_UNIT = '/etc/systemd/system/docker.service';
 const CONTAINERD_UNIT = '/etc/systemd/system/containerd.service';
 const DOCKER_BINS = ['containerd', 'containerd-shim-runc-v2', 'ctr', 'docker', 'docker-init', 'docker-proxy', 'dockerd', 'runc'];
@@ -155,6 +156,11 @@ export function executeFullWipe(opts: {
     fs.rmSync(AGENT_UNIT, { force: true });
     steps.push(`移除 ${AGENT_UNIT}`);
   }
+  run('systemctl', ['disable', '--now', 'mqtt-certs.timer']);
+  for (const unit of MQTT_CERT_UNIT_FILES.filter(exists)) {
+    fs.rmSync(unit, { force: true });
+    steps.push(`移除 ${unit}`);
+  }
 
   emit('containers', '移除容器、映像與資料卷', 1);
   if (dockerUsable(dockerBin)) {
@@ -265,7 +271,7 @@ export function scanWipeResidue(opts: { installRoot: string; dockerBin: string; 
     items.push({ label: 'SyncDrive 容器、映像、資料卷', ok: true, detail: '主機上已沒有 Docker' });
   }
   const unitFiles = lines(run('systemctl', ['list-unit-files', '--no-legend', 'syncdrive*']).stdout).map((l) => l.split(/\s+/)[0]);
-  add('SyncDrive 系統服務', [...(exists(AGENT_UNIT) ? [AGENT_UNIT] : []), ...unitFiles]);
+  add('SyncDrive 系統服務', [...[AGENT_UNIT, ...MQTT_CERT_UNIT_FILES].filter(exists), ...unitFiles]);
   // 主機原有的 Docker 還在時，compose 外掛可能是它的套件裝的，不算殘留
   const ourDockerFiles = [
     ...DOCKER_BINS.map((b) => path.join('/usr/local/bin', b)),
