@@ -8,10 +8,8 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-INSTANCE="${SYNC_INSTANCE:-syncdrive-t3}"
-ZONE="${SYNC_ZONE:-asia-east1-a}"
-PROJECT="${SYNC_PROJECT:-}"
-REMOTE_DIR="${REMOTE_DIR:-/opt/syncdrive_t3}"
+# shellcheck source=../deploy/gcp-host.sh
+. "$ROOT/deploy/gcp-host.sh"
 PUSH_GCP=false
 BUNDLES=()
 
@@ -49,10 +47,23 @@ cp "$ROOT/deploy/updater/SyncDrive-Updater.desktop" "$LATEST_DIR/SyncDrive-Updat
 chmod +x "$LATEST_DIR/launch-updater.sh" "$LATEST_DIR/install-updater.sh" "$LATEST_DIR/SyncDrive-Updater.desktop"
 
 if [ "$PUSH_GCP" = true ]; then
-  GCLOUD_ARGS=(--zone "$ZONE")
-  [ -z "$PROJECT" ] || GCLOUD_ARGS+=(--project "$PROJECT")
-  echo "==> 同步更新倉庫至 GCP ($INSTANCE:$REMOTE_DIR/releases)..."
-  gcloud compute ssh "$INSTANCE" "${GCLOUD_ARGS[@]}" --command "sudo mkdir -p '$REMOTE_DIR/releases' && sudo chown -R \"\$(id -u):\$(id -g)\" '$REMOTE_DIR/releases'"
-  gcloud compute scp --recurse "$ROOT/dist-releases/repo/"* "$INSTANCE:$REMOTE_DIR/releases/" "${GCLOUD_ARGS[@]}"
+  REPO="$ROOT/dist-releases/repo"
+  REL="$REMOTE_DIR/releases"
+  echo "==> 同步更新倉庫至 GCP ($GCP_HOST:$REL)..."
+  gcp_ssh "sudo mkdir -p '$REL' && sudo chown -R \"\$(id -u):\$(id -g)\" '$REL'"
+  # 版次資料夾只傳倉庫沒有或內容不同的（每版 2 GB 以上，不要每次全傳）
+  for dir in "$REPO"/v*/; do
+    ver="$(basename "$dir")"
+    local_sum="$(cd "$dir" && LC_ALL=C shasum -a 256 metadata.json | awk '{print $1}')"
+    remote_sum="$(gcp_ssh "sha256sum '$REL/$ver/metadata.json' 2>/dev/null | cut -d' ' -f1" || true)"
+    [ "$local_sum" = "$remote_sum" ] && continue
+    echo "    上傳 $ver"
+    gcp_ssh "mkdir -p '$REL/$ver'"
+    gcp_scp "$dir"* "$REL/$ver/"
+  done
+  gcp_ssh "mkdir -p '$REL/latest' '$REL/simulator'"
+  gcp_scp "$REPO/index.json" "$REL/"
+  gcp_scp "$REPO/latest/"* "$REL/latest/"
+  if ls "$REPO/simulator/"* >/dev/null 2>&1; then gcp_scp "$REPO/simulator/"* "$REL/simulator/"; fi
   echo "  ✓ 已將發行版次清單與元資料發布至 GCP 更新倉庫"
 fi
