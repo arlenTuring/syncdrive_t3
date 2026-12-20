@@ -316,6 +316,9 @@
       <div class="row">
         <label>from<input id="from" value="00:00:00" /></label>
         <label>to<input id="to" value="24:00:00" /></label>
+        <label>x-api-key
+          <input id="apiKey" type="password" autocomplete="off" placeholder="協力廠商金鑰" />
+        </label>
         <button id="btnLoad" type="button">載入班次</button>
         <button id="btnSchema" class="secondary" type="button">欄位 Schema</button>
       </div>
@@ -345,8 +348,11 @@
   </div>
 
   <script>
-    const API_BASE = 'http://127.0.0.1:3000';
     const $ = (id) => document.getElementById(id);
+    // 本機文件站（npm run docs，4000 埠）打開發後端；部署後同一個網址的 /syncdrive-api 就是後端
+    const API_BASE = location.port === '4000' ? 'http://127.0.0.1:3000' : '';
+    // 班表介面要協力廠商金鑰；只存在這個瀏覽器分頁，不寫進網址
+    const apiHeaders = () => ({ 'x-api-key': $('apiKey').value.trim() });
 
     const TRIP_FIELDS = [
       ['trip_code', '班次代號'],
@@ -788,7 +794,7 @@
       status.className = 'status';
       status.textContent = '載入中…';
       try {
-        const res = await fetch(apiUrl());
+        const res = await fetch(apiUrl(), { headers: apiHeaders() });
         const data = await res.json();
         if (!res.ok) throw new Error(data.message || `HTTP ${res.status}`);
         status.className = 'status ok';

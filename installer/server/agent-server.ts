@@ -1,16 +1,17 @@
 import * as crypto from 'node:crypto';
 import * as fs from 'node:fs';
-import type * as http from 'node:http';
+import * as http from 'node:http';
 import * as https from 'node:https';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { generateRandomToken, readEnvMap } from '../core/env-file';
 import { INSTALLER_AGENT_VERSION, INSTALLER_PROTOCOL_VERSION } from '../core/local-target';
-import { discoverLocalReleaseCatalog } from '../core/release-repo';
+import { discoverLocalReleaseCatalog, latestUpdaterHashes } from '../core/release-repo';
 import { analyzeLocalSystem } from '../core/target-analyzer';
 import type { Selection } from '../core/types';
 import { ensureAgentTlsCert, type TlsMaterial } from './agent-tls';
 import { JobRunner } from './job-runner';
+import { startInstallerUiServer } from './ui-server';
 
 export interface StartAgentServerOptions {
   port?: number;
@@ -22,6 +23,40 @@ export interface StartAgentServerOptions {
   maxAuthFailures?: number;
   lockoutDurationMs?: number;
   heartbeatMs?: number;
+  /** 同時提供主系統「系統資料更新」頁用的更新器畫面（/v1/ui/）；只有正式代理服務開 */
+  embeddedUi?: boolean;
+}
+
+/**
+ * 主系統內嵌的更新器只開放系統更新、模擬器（測試）安裝與更新、系統檢查。
+ * 刪除系統、清除資料庫、移除模擬器、帳密、檔案瀏覽與遠端主機都不經主系統。
+ */
+const EMBEDDED_UI_API =
+  /^\/api\/(session|host\/info|jobs\/current(\/stream)?|jobs\/cancel|logs\/[^/]+|startup\/scan|repo\/(refresh|select)|target\/analyze|update\/start|schema\/(compare|reapply)|data\/(diff|apply)|simulator\/(status|preflight|install|update)|online\/(check|last))$/;
+
+function proxyToEmbeddedUi(
+  req: http.IncomingMessage,
+  res: http.ServerResponse,
+  target: { port: number; accessKey: string },
+  pathWithQuery: string,
+): void {
+  const headers = { ...req.headers, host: `127.0.0.1:${target.port}`, 'x-installer-key': target.accessKey };
+  delete headers.authorization;
+  delete headers.cookie;
+  const upstream = http.request(
+    { host: '127.0.0.1', port: target.port, path: pathWithQuery, method: req.method, headers },
+    (up) => {
+      res.writeHead(up.statusCode ?? 502, up.headers);
+      up.pipe(res);
+    },
+  );
+  upstream.on('error', (err) => {
+    if (!res.headersSent) sendJson(res, 502, { code: 'EMBEDDED_UI_DOWN', message: err.message });
+    else res.destroy();
+  });
+  // 瀏覽器斷線只關掉這條轉送；背景工作照常在更新器裡跑
+  res.on('close', () => upstream.destroy());
+  req.pipe(upstream);
 }
 
 function timingSafeEqualStr(a: string, b: string): boolean {
@@ -157,6 +192,19 @@ export async function startUpdateAgentServer(opts?: StartAgentServerOptions): Pr
     heartbeatMs: opts?.heartbeatMs ?? 5000,
   });
 
+  const embeddedUi = opts?.embeddedUi
+    ? await startInstallerUiServer({
+        installRoot,
+        port: 0,
+        requireAccessKey: true,
+        requireLogin: false,
+        autoOpenBrowser: false,
+      }).catch((err: unknown) => {
+        console.error(`主系統內嵌的更新器畫面沒有啟動：${err instanceof Error ? err.message : String(err)}`);
+        return null;
+      })
+    : null;
+
   const bundlesRoot = path.join(installRoot, 'updater', 'bundles');
   fs.mkdirSync(bundlesRoot, { recursive: true });
 
@@ -218,8 +266,10 @@ export async function startUpdateAgentServer(opts?: StartAgentServerOptions): Pr
           (pathname === '/v1/hello' && req.method === 'GET') ||
           (pathname === '/v1/analyze' && req.method === 'POST');
         const isInstalledTarget = Boolean(opts?.token) || fs.existsSync(envPath);
+        const isEmbeddedUi = pathname === '/v1/ui' || pathname.startsWith('/v1/ui/');
         const requiresTokenAuth =
           Boolean(providedToken) ||
+          isEmbeddedUi ||
           pathname.startsWith('/v1/repo/') ||
           (!isReadOnlyStatusCheck && isInstalledTarget);
 
@@ -246,6 +296,19 @@ export async function startUpdateAgentServer(opts?: StartAgentServerOptions): Pr
 
           // 金鑰正確，歸零錯誤計數
           authFailuresByIp.delete(clientIp);
+        }
+
+        // ── /v1/ui/*（主系統「系統資料更新」頁，由後端帶金鑰轉進來）─────────
+        if (isEmbeddedUi) {
+          const sub = pathname.slice('/v1/ui'.length) || '/';
+          if (!embeddedUi) {
+            sendJson(res, 404, { code: 'EMBEDDED_UI_OFF', message: '這台主機的更新代理沒有提供系統資料更新畫面' });
+          } else if (sub.startsWith('/api/') && !EMBEDDED_UI_API.test(sub)) {
+            sendJson(res, 403, { code: 'EMBEDDED_UI_FORBIDDEN', message: '這項功能只能用獨立的安裝更新器操作' });
+          } else {
+            proxyToEmbeddedUi(req, res, embeddedUi, sub + urlObj.search);
+          }
+          return;
         }
 
         // ── GET /v1/hello ──────────────────────────────────────
@@ -278,12 +341,16 @@ export async function startUpdateAgentServer(opts?: StartAgentServerOptions): Pr
             metadataUrl: `releases/${encodeURIComponent(e.appVersion)}/metadata.json`,
             bundleUrl: `releases/${encodeURIComponent(e.appVersion)}/bundle.sdpkg`,
           }));
+          const latestDir = [path.join(installRoot, 'releases'), '/opt/syncdrive_t3/releases']
+            .map((dir) => path.join(dir, 'latest'))
+            .find((d) => fs.existsSync(d));
           sendJson(res, 200, {
             format: 1,
             repoUrl: '/v1/repo',
             updatedAt: new Date().toISOString(),
             latestVersion: releases[0]?.appVersion ?? null,
             releases,
+            updaters: latestDir ? latestUpdaterHashes(latestDir) : {},
           });
           return;
         }
@@ -333,6 +400,24 @@ export async function startUpdateAgentServer(opts?: StartAgentServerOptions): Pr
             'Accept-Ranges': 'bytes',
           });
           fs.createReadStream(found.localBundlePath).pipe(res);
+          return;
+        }
+
+        // ── GET /v1/repo/simulator/<latest.json｜安裝包>（模擬器另外發行，不跟系統版次綁）──
+        const simMatch = pathname.match(/^\/v1\/repo\/simulator\/(latest\.json|syncdrive-t3-simulator-[\w.+-]+\.tar\.gz)$/);
+        if (simMatch && req.method === 'GET') {
+          const simPath = [path.join(installRoot, 'releases'), '/opt/syncdrive_t3/releases']
+            .map((dir) => path.join(dir, 'simulator', simMatch[1]))
+            .find((p) => fs.existsSync(p));
+          if (!simPath) {
+            sendJson(res, 404, { code: 'SIMULATOR_NOT_FOUND', message: '倉庫沒有模擬器安裝包' });
+            return;
+          }
+          res.writeHead(200, {
+            'Content-Type': simMatch[1].endsWith('.json') ? 'application/json' : 'application/gzip',
+            'Content-Length': fs.statSync(simPath).size,
+          });
+          fs.createReadStream(simPath).pipe(res);
           return;
         }
 
@@ -689,9 +774,11 @@ export async function startUpdateAgentServer(opts?: StartAgentServerOptions): Pr
     fingerprint256: tlsMat.fingerprint256,
     token: initialToken,
     tls: tlsMat,
-    close: () =>
-      new Promise<void>((resolve) => {
+    close: async () => {
+      await embeddedUi?.close();
+      await new Promise<void>((resolve) => {
         server.close(() => resolve());
-      }),
+      });
+    },
   };
 }

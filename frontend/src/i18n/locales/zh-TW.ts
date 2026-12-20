@@ -160,6 +160,8 @@ const zhTW = {
       dashboard: "儀表介面管理",
       data: "資料管理介面",
       dataPending: "資料管理介面將於下一階段啟用",
+      update: "系統資料更新",
+      updatePages: { install: "系統更新", simulator: "測試安裝", check: "系統檢查" },
     },
     refreshNow: "立即重新整理",
     liveResources: "即時資源狀態",

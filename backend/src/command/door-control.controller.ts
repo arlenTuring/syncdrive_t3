@@ -1,5 +1,5 @@
 import { BadRequestException, Body, Controller, ForbiddenException, Get, Param, Post, Req } from '@nestjs/common';
-import { ApiTags } from '@nestjs/swagger';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { RequirePermission, type AuthenticatedRequest } from '../access-control/access.guard';
 import { auditActor } from '../audit/audit-action.decorator';
 import { AuditService } from '../audit/audit.service';
@@ -26,6 +26,7 @@ export class DoorControlController {
     private readonly audit: AuditService,
   ) {}
 
+  @ApiOperation({ summary: '送出車門／月台門指令' })
   @Post('door-command')
   @RequirePermission('operations.psd-control.control')
   async send(
@@ -54,6 +55,7 @@ export class DoorControlController {
     return { command_id: row.commandId, sent_at: Number(row.sentAt) };
   }
 
+  @ApiOperation({ summary: '查詢車門指令執行狀態' })
   @Get('door-command/:id')
   @RequirePermission('operations.psd-control.view')
   status(@Param('id') id: string) {

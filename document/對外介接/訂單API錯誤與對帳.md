@@ -1,6 +1,6 @@
 # 訂單 API 錯誤、對帳與換證
 
-Release 2026-09-22（新增：車輛監控系統端取消訂單）。對外基址 `http://34.80.84.224:3100/syncdrive-api`。所有端點以 `x-api-key` 驗證；新發金鑰只授權本次 `vehicle_codes`。PMS99 測試請明確申請 `vehicle_codes: ["PMS99"]`。舊版未記錄車號範圍的金鑰沿用 PMS01～PMS11，請重新申請 PMS99 金鑰。
+Release 2026-09-22（新增：車輛監控系統端取消訂單）。對外基址 `http://<主機>:3100/syncdrive-api`。所有端點以 `x-api-key` 驗證；新發金鑰只授權本次 `vehicle_codes`。PMS99 測試請明確申請 `vehicle_codes: ["PMS99"]`。舊版未記錄車號範圍的金鑰沿用 PMS01～PMS11，請重新申請 PMS99 金鑰。
 
 ## 訂單發現與對帳
 

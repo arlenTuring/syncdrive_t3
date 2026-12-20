@@ -565,3 +565,290 @@ body {
     transition: none;
   }
 }
+
+/* ── 左側抽屜＋右側頁面（2026-12 改版）── */
+.installer-shell--nav {
+  flex-direction: row;
+  min-width: 1180px;
+}
+
+.installer-nav {
+  height: 100%;
+  border-right: 1px solid var(--border-quaternary);
+}
+
+.installer-logo {
+  flex: none;
+  width: 32px;
+  height: 32px;
+}
+
+.installer-nav-gap {
+  height: 8px;
+  flex: none;
+}
+
+.installer-nav-foot {
+  flex: none;
+  padding: 12px 28px 0;
+}
+
+.installer-nav-boot {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  margin-bottom: 12px;
+}
+
+.installer-nav-boot > :first-child {
+  margin-bottom: 4px;
+}
+
+.installer-main {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  overflow-y: auto;
+}
+
+.installer-page-scroll {
+  flex: 1;
+  padding: 24px 24px 48px;
+}
+
+.installer-page {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  max-width: 1220px;
+  margin: 0 auto;
+}
+
+.installer-page-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  min-height: 52px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border-quaternary);
+}
+
+.installer-page-body {
+  display: flex;
+  flex-direction: column;
+  gap: 36px;
+}
+
+.installer-page-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* 系統安裝頁首跟步驟列共用一條寬度 */
+.installer-main > .px-6 .installer-page-header {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+/* 主機資料：一列並排的「欄名／值」 */
+.installer-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 16px 32px;
+  margin: 0;
+}
+
+.installer-facts--inline {
+  grid-template-columns: repeat(4, max-content);
+}
+
+.installer-facts dt {
+  font-size: var(--text-body-xs);
+  line-height: var(--text-body-xs--line-height);
+  color: var(--text-tertiary);
+}
+
+.installer-facts dd {
+  margin: 4px 0 0;
+  font-size: var(--text-body-m);
+  line-height: var(--text-body-m--line-height);
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+/* 用量條：欄名｜條｜數值｜補充 */
+.installer-meters {
+  display: flex;
+  flex-direction: column;
+}
+
+.installer-meter {
+  display: grid;
+  grid-template-columns: 180px minmax(200px, 1fr) 220px minmax(0, 0.9fr);
+  align-items: center;
+  gap: 20px;
+  min-height: 44px;
+  border-bottom: 1px solid var(--border-quaternary);
+}
+
+.installer-meter:last-child {
+  border-bottom: 0;
+}
+
+.installer-meter > :first-child,
+.installer-meter > :last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.installer-meter-track {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--surface-tertiary);
+  overflow: hidden;
+}
+
+.installer-meter-track > span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--status-success);
+  transition: width 400ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.installer-meter-track > span[data-level='warn'] {
+  background: var(--status-warning);
+}
+
+.installer-meter-track > span[data-level='high'] {
+  background: var(--status-error);
+}
+
+.installer-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-theme);
+  text-decoration: none;
+}
+
+.installer-link:hover {
+  color: var(--text-theme-light);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* 安裝步驟：編號清單，數字靠左對齊 */
+.installer-plan {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px 24px;
+  margin: 0;
+  padding-left: 20px;
+  list-style: decimal;
+}
+
+.installer-plan > li::marker {
+  color: var(--text-quaternary);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 刪除頁：會刪除／會保留 兩欄 */
+.installer-split {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 32px;
+}
+
+.installer-bullets {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.installer-bullets > li {
+  position: relative;
+  padding-left: 18px;
+  font-size: var(--text-body-s);
+  line-height: var(--text-body-s--line-height);
+  color: var(--text-secondary);
+}
+
+.installer-bullets > li::before {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 6px;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--text-quaternary);
+}
+
+.installer-bullets[data-tone='danger'] > li::before {
+  background: var(--status-error);
+}
+
+.installer-danger-form {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  padding-top: 24px;
+  border-top: 1px solid var(--border-quaternary);
+}
+
+/* 表頭預設置中（瀏覽器預設），改成跟內容一樣靠左；放 base 層讓 text-right 等 utility 蓋得過 */
+@layer base {
+  .installer-shell .t3-table th {
+    text-align: start;
+  }
+}
+
+/* ── 首頁登入 ── */
+.installer-login {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  background:
+    radial-gradient(60% 40% at 50% 0%, var(--surface-theme-light) 0%, transparent 72%),
+    var(--surface-sub-background);
+}
+
+.installer-login-card {
+  display: flex;
+  width: 360px;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 40px 32px 32px;
+  background: var(--surface-background);
+  border: 1px solid var(--border-tertiary);
+  border-radius: 16px;
+  box-shadow: 0 24px 48px -24px var(--color-black-50);
+}
+
+.installer-login-card > button {
+  width: 100%;
+}
+
+.installer-boot-card {
+  width: min(640px, calc(100vw - 48px));
+  align-items: stretch;
+}
+
+.installer-boot-card > button {
+  width: auto;
+  align-self: flex-end;
+}

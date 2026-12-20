@@ -234,6 +234,8 @@ if [ -d "$ROOT/document/官方交付文件" ]; then
   cp -R "$ROOT/document/官方交付文件" "$PKG/document/官方交付文件"
 fi
 find "$PKG" \( -name '.DS_Store' -o -name '~$*' \) -delete
+# 文件首頁與側欄是開發用 Wiki，會連到沒打包的開發紀錄；只留打包進來的文件
+python3 "$ROOT/tools/prune-shipped-doc-links.py" "$PKG/document"
 
 cp "$ROOT/.dockerignore" "$PKG/.dockerignore"
 [ -f "$ROOT/README.md" ] && cp "$ROOT/README.md" "$PKG/README.md"

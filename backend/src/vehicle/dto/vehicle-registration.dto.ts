@@ -1,4 +1,5 @@
 import { Transform, Type } from 'class-transformer';
+import { ApiProperty } from '@nestjs/swagger';
 import { IsBoolean, IsIn, IsInt, IsNumber, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min } from 'class-validator';
 import { REGISTERED_VEHICLE_CODE_PATTERN } from '../../common/vehicle-codes';
 
@@ -21,6 +22,7 @@ export class CreateVehicleDto {
 }
 
 export class VehicleIdentityAvailabilityDto {
+  @ApiProperty({ description: '要檢查的載具名稱（英數、底線、連字號，最多 40 字）', example: 'PMS12' })
   @IsString() @Transform(trim) @MaxLength(40)
   @Matches(REGISTERED_VEHICLE_CODE_PATTERN, { message: '載具名稱只能使用英文字母、數字、底線或連字號，且不可為 all' })
   value!: string;

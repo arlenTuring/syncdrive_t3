@@ -134,16 +134,21 @@ fi
 mkdir -p "$HOME/.syncdrive/logs"
 LOG_FILE="$HOME/.syncdrive/logs/ui-launcher.log"
 rm -f "$STATE_FILE" # 舊實例已不在；避免下面讀到上次的網址
-SYNCDRIVE_INSTALL_DIR="$INSTALL_ROOT" nohup "$BIN" ui "$@" >>"$LOG_FILE" 2>&1 &
+LOG_START=$(wc -l <"$LOG_FILE" 2>/dev/null || echo 0)
+# SYNCDRIVE_MEDIA_DIR：腳本所在的資料夾（USB），更新器從這裡找模擬器安裝包
+SYNCDRIVE_INSTALL_DIR="$INSTALL_ROOT" SYNCDRIVE_MEDIA_DIR="$SELF_DIR" nohup "$BIN" ui "$@" >>"$LOG_FILE" 2>&1 &
 disown || true
 
 for _ in $(seq 1 50); do
+  NEW_URL=""
   if [ -f "$STATE_FILE" ]; then
     NEW_URL="$(sed -n 's/.*"url":[[:space:]]*"\([^"]*\)".*/\1/p' "$STATE_FILE" | head -1)"
-    if [ -n "$NEW_URL" ]; then
-      echo "SyncDrive T3 安裝更新器已開啟：$NEW_URL"
-      exit 0
-    fi
+  fi
+  # --no-open（沒有桌面的主機）不寫狀態檔：從這次的紀錄取網址，經 SSH 轉接埠在自己的電腦開
+  [ -n "$NEW_URL" ] || NEW_URL="$(tail -n +"$((LOG_START + 1))" "$LOG_FILE" 2>/dev/null | grep -o 'http://127\.0\.0\.1:[0-9]*/?k=[0-9a-f]*' | head -1)"
+  if [ -n "$NEW_URL" ]; then
+    echo "SyncDrive T3 安裝更新器已開啟：$NEW_URL"
+    exit 0
   fi
   sleep 0.3
 done

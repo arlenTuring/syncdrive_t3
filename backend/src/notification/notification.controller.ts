@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Post, Query, Req, UnauthorizedException } from '@nestjs/common';
-import { ApiTags } from '@nestjs/swagger';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { readCookie, type AuthenticatedRequest } from '../access-control/access.guard';
 import { AuthService } from '../access-control/auth.service';
 import { NotificationService } from './notification.service';
@@ -16,11 +16,13 @@ export class NotificationController {
     private readonly auth: AuthService,
   ) {}
 
+  @ApiOperation({ summary: '目前登入者的通知' })
   @Get()
   async list(@Req() req: AuthenticatedRequest, @Query('limit') limit?: string) {
     return this.notifications.list(await this.accountOf(req, false), Number(limit) || 50);
   }
 
+  @ApiOperation({ summary: '標記通知為已讀' })
   @Post('read')
   async read(@Req() req: AuthenticatedRequest, @Body() body: { ids?: string[] }) {
     const account = await this.accountOf(req, true);

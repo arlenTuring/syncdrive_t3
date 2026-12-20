@@ -10,6 +10,7 @@ import {
   resolveSelectionWithDependencies,
 } from './core/selection-resolver';
 import { computeSystemDiff } from './core/target-analyzer';
+import { removeStaleSeaCaches } from './core/wipe';
 import type { ProgressEvent } from './core/types';
 import { UpdateManualInterventionError, UpdateRolledBackError } from './core/updater';
 import { startUpdateAgentServer } from './server/agent-server';
@@ -36,7 +37,7 @@ async function runCli(argv: string[]): Promise<void> {
         i += 1;
       }
     }
-    const agent = await startUpdateAgentServer({ port, installRoot });
+    const agent = await startUpdateAgentServer({ port, installRoot, embeddedUi: true });
     console.log(
       `SyncDrive T3 遠端更新代理服務已啟動：https://0.0.0.0:${agent.port} (指紋 ${agent.fingerprint256})`,
     );
@@ -48,6 +49,7 @@ async function runCli(argv: string[]): Promise<void> {
 
   if (!cmd || cmd === 'ui' || cmd.endsWith('.sdpkg') || cmd.startsWith('--')) {
     const uiArgs = cmd === 'ui' ? argv.slice(1) : argv;
+    removeStaleSeaCaches();
     let autoOpenBrowser = true;
     let port: number | undefined;
     let accessKey: string | undefined;

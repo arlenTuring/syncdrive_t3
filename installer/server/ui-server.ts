@@ -10,8 +10,19 @@ import {
   DEFAULT_REMOTE_PORT,
   DEFAULT_REPO_URL,
   discoverLocalReleaseCatalog,
+  fetchRemoteReleaseCatalog,
+  setRepoAccessToken,
   verifyAndConvertMetadataToBundleSummary,
 } from '../core/release-repo';
+import { resolveDockerBin } from '../core/docker-bin';
+import { buildDeliveryPackage,
+  CHECK_SECTION_IDS,
+  readLastOnlineCheck,
+  publicHostOf,
+  type CheckSectionId, envOf, readInstalledCredentials, verifySharedPassword } from '../core/online-check';
+import { readHostInfo } from '../core/host-info';
+import { downloadUpdater, pendingUpdaterUpdate, respawnUpdater } from '../core/self-update';
+import { simulatorStatus } from '../core/simulator';
 import { probeRemoteTlsFingerprint, RemoteTarget } from '../core/remote-target';
 import { computeSystemDiff, type SystemDiffSummary } from '../core/target-analyzer';
 import type {
@@ -61,6 +72,10 @@ export interface InstallerSessionState {
   schemaDiff: SchemaDiff | null;
   dataDiff: DataDiff | null;
   applyResult: ApplyResult | null;
+  /** 登入後那一次開機檢查的結果；有了就不再自動檢查（重新整理也一樣） */
+  bootCheck: { at: string; repoReachable: boolean; repoAuthRequired: boolean } | null;
+  /** 倉庫有不同的更新器時，開機檢查完會自動換新再重新檢查 */
+  updaterUpdate: { file: string; sha256: string } | null;
 }
 
 export interface StartUiServerOptions {
@@ -74,6 +89,8 @@ export interface StartUiServerOptions {
   heartbeatMs?: number;
   knownHostsPath?: string;
   uploadChunkBytes?: number;
+  /** 進入前要先用共用密碼登入（預設要；--no-auth 開發模式與測試關掉） */
+  requireLogin?: boolean;
 }
 
 const MIME_BY_EXT: Record<string, string> = {
@@ -107,6 +124,28 @@ function parseCookies(cookieHeader: string | undefined): Record<string, string> 
     out[k] = decodeURIComponent(v);
   }
   return out;
+}
+
+/**
+ * 登入密碼驗證：已安裝的主機比對 .env 的更新代理密碼；
+ * 還沒安裝的主機問 GCP 更新倉庫（同一組密碼）。倉庫連不到（離線 USB 安裝）時先放行，
+ * 這組密碼之後會成為這台的更新代理密碼。
+ */
+async function verifyLoginPassword(installRoot: string, password: string): Promise<'host' | 'repo' | 'offline' | null> {
+  if (!password) return null;
+  if (fs.existsSync(path.join(installRoot, 'deploy', '.env'))) {
+    return verifySharedPassword(installRoot, password) ? 'host' : null;
+  }
+  setRepoAccessToken(password);
+  try {
+    const index = await fetchRemoteReleaseCatalog(DEFAULT_REPO_URL, 5000);
+    if (index === 'auth-required') return null;
+    return index ? 'repo' : 'offline';
+  } catch {
+    return 'offline';
+  } finally {
+    setRepoAccessToken(undefined);
+  }
 }
 
 async function readJsonBody(req: http.IncomingMessage): Promise<Record<string, unknown>> {
@@ -206,6 +245,28 @@ export async function startInstallerUiServer(opts?: StartUiServerOptions): Promi
   let remoteSecretToken = '';
   // 更新倉庫密碼（倉庫主機的 UPDATE_AGENT_TOKEN），只存在記憶體
   let repoSecretToken = '';
+  // 帳密頁的密碼錯誤計數（介面只聽 127.0.0.1，仍然限制猜測）
+  let passwordFailures = 0;
+  let passwordLockedUntil = 0;
+  /** 登入時輸入的共用密碼：之後帳密、模擬器、刪除、更新倉庫、遠端主機都用它，不再問 */
+  let sessionPassword = '';
+  // 更新器自動換新後重新啟動時，由舊程式帶來登入密碼，使用者不用重新登入
+  const resumePassword = process.env.SYNCDRIVE_RESUME_PASSWORD ?? '';
+  delete process.env.SYNCDRIVE_RESUME_PASSWORD;
+  // 不需登入的模式（自動化測試用）沒有人輸入共用密碼：倉庫與遠端主機改用這台主機的共用密碼，不然開機檢查一律「倉庫連不上」
+  if (!(opts?.requireLogin ?? opts?.requireAccessKey ?? true)) {
+    const hostPassword = envOf(installRoot).get('UPDATE_AGENT_TOKEN') ?? '';
+    repoSecretToken = hostPassword;
+    remoteSecretToken = hostPassword;
+  }
+  if (resumePassword) {
+    void verifyLoginPassword(installRoot, resumePassword).then((ok) => {
+      if (!ok) return;
+      sessionPassword = resumePassword;
+      repoSecretToken = resumePassword;
+      if (!remoteSecretToken) remoteSecretToken = resumePassword;
+    });
+  }
   let activeUploadAbort: { aborted: boolean } | null = null;
   let remoteUpload: RemoteUploadStatus = {
     status: 'idle',
@@ -235,6 +296,8 @@ export async function startInstallerUiServer(opts?: StartUiServerOptions): Promi
     schemaDiff: null,
     dataDiff: null,
     applyResult: null,
+    bootCheck: null,
+    updaterUpdate: null,
   };
 
   if (!initialBundlePath) {
@@ -367,6 +430,7 @@ export async function startInstallerUiServer(opts?: StartUiServerOptions): Promi
           targetState: TargetState;
           repoIndex: ReleaseRepoIndex;
           remoteReachable: boolean;
+          remoteAuthRequired?: boolean;
           selectedVersion: string | null;
           bundleSummary: BundleSummary | null;
           releaseMetadata: ReleaseMetadata | null;
@@ -383,6 +447,12 @@ export async function startInstallerUiServer(opts?: StartUiServerOptions): Promi
           session.bundlePath = res.localBundlePath;
         }
         session.systemDiff = res.systemDiff;
+        session.bootCheck = {
+          at: new Date().toISOString(),
+          repoReachable: res.remoteReachable,
+          repoAuthRequired: Boolean(res.remoteAuthRequired),
+        };
+        session.updaterUpdate = pendingUpdaterUpdate(res.repoIndex);
         if (session.targetMode === 'local') {
           localSnapshot = { targetState: res.targetState, systemDiff: res.systemDiff };
         } else {
@@ -552,6 +622,11 @@ export async function startInstallerUiServer(opts?: StartUiServerOptions): Promi
         }
       } else if (kind === 'update' || kind === 'remote-update') {
         session.updateResult = data as UpdateResult;
+        // 更新完目標就是新版：頁尾、下一次分析不再顯示舊版次
+        const updated = (state: TargetState) => ({ ...state, installed: true, appVersion: session.updateResult!.newVersion });
+        if (session.targetState) session.targetState = updated(session.targetState);
+        const snap = kind === 'update' ? localSnapshot : remoteSnapshot;
+        if (snap) snap.targetState = updated(snap.targetState);
         if (kind === 'remote-update') {
           const totalBytes = session.bundleSummary?.totalBytes ?? remoteUpload.totalBytes;
           remoteUpload = {
@@ -600,10 +675,46 @@ export async function startInstallerUiServer(opts?: StartUiServerOptions): Promi
       }
 
       const pathname = urlObj.pathname;
+      const requireLogin = opts?.requireLogin ?? requireAccessKey;
+      const unlocked = !requireLogin || sessionPassword !== '';
+
+      // ── 登入：共用密碼（＝更新倉庫密碼＝更新代理密碼）──────────────
+      if (pathname === '/api/login' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const password = String(body.password ?? '');
+        const now = Date.now();
+        if (passwordLockedUntil > now) {
+          sendJson(res, 429, { code: 'AUTH_LOCKED', message: '密碼連續錯誤 5 次，已封鎖 10 分鐘' });
+          return;
+        }
+        const verifiedBy = await verifyLoginPassword(installRoot, password);
+        if (!verifiedBy) {
+          passwordFailures += 1;
+          if (passwordFailures >= 5) {
+            passwordFailures = 0;
+            passwordLockedUntil = now + 10 * 60 * 1000;
+          }
+          sendJson(res, 401, { code: 'AUTH_INVALID', message: '密碼錯誤' });
+          return;
+        }
+        passwordFailures = 0;
+        sessionPassword = password;
+        repoSecretToken = password;
+        if (!remoteSecretToken) remoteSecretToken = password;
+        sendJson(res, 200, { ok: true, verifiedBy });
+        return;
+      }
+
+      if (pathname.startsWith('/api/') && pathname !== '/api/session' && !unlocked) {
+        sendJson(res, 401, { code: 'LOGIN_REQUIRED', message: '請先登入' });
+        return;
+      }
 
       // ── API 路由 ──────────────────────────────────────────────
       if (pathname === '/api/session' && req.method === 'GET') {
         sendJson(res, 200, {
+          unlocked,
+          requireLogin,
           platform: process.platform,
           localSupported,
           initialBundlePath,
@@ -613,6 +724,39 @@ export async function startInstallerUiServer(opts?: StartUiServerOptions): Promi
           remoteUpload,
           currentJob: runner.getCurrentJobState(),
         });
+        return;
+      }
+
+      // ── 更新器自動換新：下載、驗雜湊、換檔，回應後關掉自己並用同埠同存取碼重新啟動 ──
+      if (pathname === '/api/updater/self-update' && req.method === 'POST') {
+        const update = session.updaterUpdate;
+        if (!update) {
+          sendJson(res, 200, { updated: false });
+          return;
+        }
+        if (runner.getCurrentJobState().job?.status === 'running') {
+          sendJson(res, 409, { code: 'JOB_RUNNING', message: '還有工作在執行，完成後再更新更新器' });
+          return;
+        }
+        try {
+          setRepoAccessToken(repoSecretToken);
+          await downloadUpdater(update);
+        } catch (err) {
+          session.updaterUpdate = null;
+          sendJson(res, 502, { code: 'SELF_UPDATE_FAILED', message: err instanceof Error ? err.message : String(err) });
+          return;
+        } finally {
+          setRepoAccessToken(undefined);
+        }
+        sendJson(res, 200, { updated: true });
+        const port = (server.address() as { port: number }).port;
+        setTimeout(() => {
+          server.close(() => {
+            respawnUpdater(accessKey, port, sessionPassword);
+            process.exit(0);
+          });
+          server.closeAllConnections();
+        }, 300);
         return;
       }
 
@@ -1247,6 +1391,208 @@ export async function startInstallerUiServer(opts?: StartUiServerOptions): Promi
         return;
       }
 
+      // ── 上線檢查、帳密、完整清除：只對本機 ──────────────────────
+      const isOnlinePath =
+        pathname === '/api/online/check' ||
+        pathname === '/api/online/credentials' ||
+        pathname === '/api/online/delivery' ||
+        pathname === '/api/wipe/start' ||
+        pathname === '/api/wipe/scan' ||
+        pathname === '/api/simulator/preflight' ||
+        pathname === '/api/simulator/install' ||
+        pathname === '/api/simulator/update' ||
+        pathname === '/api/simulator/remove' ||
+        pathname === '/api/db/reset';
+      if (isOnlinePath && req.method === 'POST' && session.targetMode !== 'local') {
+        sendJson(res, 400, { code: 'LOCAL_ONLY', message: '只能在要安裝的這台主機上執行' });
+        return;
+      }
+
+      // 共用密碼：連續錯 5 次封鎖 10 分鐘；回 false 時已經回應過
+      const passwordOk = (res: http.ServerResponse, typed: unknown): boolean => {
+        // 開發模式（--no-auth）沒有登入這一關，也就沒有密碼可比
+        if (!requireLogin) return true;
+        const password = String(typed ?? '') || sessionPassword;
+        const now = Date.now();
+        if (passwordLockedUntil > now) {
+          sendJson(res, 429, { code: 'AUTH_LOCKED', message: '密碼連續錯誤 5 次，已封鎖 10 分鐘' });
+          return false;
+        }
+        // 系統刪掉後 .env 也沒了：改比對登入時已驗過的密碼
+        const hostHasPassword = Boolean(envOf(installRoot).get('UPDATE_AGENT_TOKEN'));
+        const matches = hostHasPassword
+          ? verifySharedPassword(installRoot, password)
+          : Boolean(sessionPassword) && password === sessionPassword;
+        if (!matches) {
+          passwordFailures += 1;
+          if (passwordFailures >= 5) {
+            passwordFailures = 0;
+            passwordLockedUntil = now + 10 * 60 * 1000;
+          }
+          sendJson(res, 401, { code: 'AUTH_INVALID', message: '密碼錯誤' });
+          return false;
+        }
+        passwordFailures = 0;
+        return true;
+      };
+
+      if (pathname === '/api/host/info' && req.method === 'GET') {
+        sendJson(res, 200, await readHostInfo(installRoot, resolveDockerBin()));
+        return;
+      }
+
+      if (pathname === '/api/online/last' && req.method === 'GET') {
+        sendJson(res, 200, { result: readLastOnlineCheck(installRoot) });
+        return;
+      }
+
+      if (pathname === '/api/simulator/status' && req.method === 'GET') {
+        sendJson(res, 200, {
+          ...simulatorStatus(installRoot, resolveDockerBin()),
+          publicHost: publicHostOf(installRoot),
+          // 主系統在不在：看安裝目錄的設定檔（掃描快照可能是安裝前的舊資料）
+          systemInstalled: Boolean(envOf(installRoot).get('IMAGE_TAG')),
+        });
+        return;
+      }
+
+      if (pathname === '/api/simulator/preflight' && req.method === 'POST') {
+        const job = runner.startJob({
+          input: { kind: 'simulator-preflight', installRoot },
+          cancellable: true,
+          initialLabel: '安裝前檢查',
+        });
+        runner.attachNdjsonStream(job, res);
+        return;
+      }
+
+      if ((pathname === '/api/simulator/install' || pathname === '/api/simulator/update') && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        if (!passwordOk(res, body.password)) return;
+        const password =
+          String(body.password ?? '') || sessionPassword || envOf(installRoot).get('UPDATE_AGENT_TOKEN') || '';
+        const job = runner.startJob({
+          // 共用密碼同時是更新倉庫密碼（下載模擬器）與模擬器入口密碼
+          input: {
+            kind: pathname === '/api/simulator/update' ? 'simulator-update' : 'simulator-install',
+            installRoot,
+            sharedPassword: password,
+            repoToken: password,
+          },
+          cancellable: false,
+          initialLabel: '取得模擬器安裝包',
+        });
+        runner.attachNdjsonStream(job, res);
+        return;
+      }
+
+      if (
+        (pathname === '/api/simulator/remove' || pathname === '/api/db/reset') &&
+        req.method === 'POST'
+      ) {
+        const body = await readJsonBody(req);
+        const expected = pathname === '/api/db/reset' ? ['清除資料庫', 'RESET'] : ['刪除', 'DELETE'];
+        const typed = String(body.confirmText ?? '').trim();
+        if (typed !== expected[0] && typed.toUpperCase() !== expected[1]) {
+          sendJson(res, 400, { code: 'CONFIRM_REQUIRED', message: `請輸入「${expected[0]}」以確認` });
+          return;
+        }
+        const reset = pathname === '/api/db/reset';
+        const dockerBin = resolveDockerBin();
+        if (reset && !fs.existsSync(path.join(installRoot, 'deploy', '.env'))) {
+          sendJson(res, 409, { code: 'NO_SYSTEM', message: '系統已經不存在（刪除系統時資料庫已一併刪除），沒有資料庫可清除' });
+          return;
+        }
+        if (!reset && !simulatorStatus(installRoot, dockerBin).installed) {
+          sendJson(res, 409, { code: 'NO_SIMULATOR', message: '模擬器沒有安裝' });
+          return;
+        }
+        if (!passwordOk(res, body.password)) return;
+        const job = runner.startJob({
+          input: { kind: reset ? 'db-reset' : 'simulator-remove', installRoot },
+          cancellable: false,
+          initialLabel: reset ? '備份資料庫' : '停止並移除模擬器容器',
+        });
+        runner.attachNdjsonStream(job, res);
+        return;
+      }
+
+      if (pathname === '/api/online/check' && req.method === 'POST') {
+        const body = await readJsonBody(req).catch(() => ({}) as Record<string, unknown>);
+        const sections = Array.isArray(body.sections)
+          ? (body.sections as unknown[]).filter((x): x is CheckSectionId =>
+              (CHECK_SECTION_IDS as readonly string[]).includes(String(x)),
+            )
+          : undefined;
+        const job = runner.startJob({
+          input: { kind: 'online-check', installRoot, checkSections: sections },
+          cancellable: false,
+          initialLabel: '登入檢查',
+        });
+        runner.attachNdjsonStream(job, res);
+        return;
+      }
+
+      if (
+        (pathname === '/api/online/credentials' || pathname === '/api/online/delivery') &&
+        req.method === 'POST'
+      ) {
+        const body = await readJsonBody(req);
+        if (!passwordOk(res, body.password)) return;
+        if (pathname === '/api/online/credentials') {
+          sendJson(res, 200, readInstalledCredentials(installRoot, resolveDockerBin()));
+          return;
+        }
+        try {
+          const pkg = await buildDeliveryPackage(installRoot);
+          res.writeHead(200, {
+            'Content-Type': 'application/gzip',
+            'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(pkg.fileName)}`,
+            'Cache-Control': 'no-store',
+          });
+          res.end(pkg.content);
+        } catch (err) {
+          sendJson(res, 502, { code: 'DELIVERY_FAILED', message: (err as Error).message });
+        }
+        return;
+      }
+
+      if (pathname === '/api/wipe/start' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const confirmText = String(body.confirmText ?? '').trim();
+        if (confirmText !== '清除' && confirmText.toUpperCase() !== 'WIPE') {
+          sendJson(res, 400, { code: 'CONFIRM_REQUIRED', message: '請輸入「清除」以確認' });
+          return;
+        }
+        // 已安裝的主機要共用密碼；沒有 .env（裝到一半或已清除）只要確認字
+        const envExists = fs.existsSync(path.join(installRoot, 'deploy', '.env'));
+        if (envExists && !passwordOk(res, body.password)) return;
+        localSnapshot = null;
+        session.targetState = null;
+        session.systemDiff = null;
+        session.updateResult = null;
+        session.schemaDiff = null;
+        session.dataDiff = null;
+        session.applyResult = null;
+        const job = runner.startJob({
+          input: { kind: 'wipe', installRoot },
+          cancellable: false,
+          initialLabel: '停止更新代理',
+        });
+        runner.attachNdjsonStream(job, res);
+        return;
+      }
+
+      if (pathname === '/api/wipe/scan' && req.method === 'POST') {
+        const job = runner.startJob({
+          input: { kind: 'wipe-scan', installRoot },
+          cancellable: false,
+          initialLabel: '掃描殘留',
+        });
+        runner.attachNdjsonStream(job, res);
+        return;
+      }
+
       if (
         (pathname === '/api/reset' || pathname === '/api/shutdown') &&
         req.method === 'POST'
@@ -1367,7 +1713,8 @@ export async function startInstallerUiServer(opts?: StartUiServerOptions): Promi
     } catch {
       // ignore
     }
-    tryOpenBrowser(url);
+    // 自動換新後重新啟動的是同一個畫面，瀏覽器已經開著
+    if (!resumePassword) tryOpenBrowser(url);
   }
 
   return {

@@ -165,6 +165,7 @@ if [ -d "$ROOT/document/官方交付文件" ]; then
   find "$PKG/document/官方交付文件" \( -name '~$*' -o -name '.DS_Store' \) -delete
 fi
 find "$PKG/document" -name '.DS_Store' -delete
+python3 "$ROOT/tools/prune-shipped-doc-links.py" "$PKG/document"
 
 # 5. Root files
 cp "$ROOT/.dockerignore" "$PKG/.dockerignore"

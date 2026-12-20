@@ -170,6 +170,11 @@ services:
       VIDEO_SEGMENT_SECONDS: ${VIDEO_SEGMENT_SECONDS:-60}
       # 歷史片段由 nginx 直接送檔（Range／206），Node 不讀整段影片
       VIDEO_ACCEL_REDIRECT_PREFIX: /_video_recordings
+      # 進階管理模式「系統資料更新」：後端把最高管理員的操作轉給主機上的更新代理
+      UPDATE_AGENT_URL: https://host.docker.internal:${UPDATE_AGENT_PORT:-9443}
+      UPDATE_AGENT_TOKEN: ${UPDATE_AGENT_TOKEN:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     # 兩個埠都不發布到主機：對外流量由 nginx 從 3100 轉進來（它要先過對外那組
     # Basic Auth 才到得了文件與 Swagger）。後端仍然看得到自己的 localPort 是 3100，
     # ExternalPortGuard 的判定不受影響。

@@ -41,6 +41,8 @@ export default async () => {
 
   return {
     root: __dirname,
+    // 相對路徑：內嵌在主系統時畫面不在網站根目錄
+    base: './',
     plugins: [
       resolveFromFrontendModules as never,
       reactMod.default() as never,

@@ -40,6 +40,12 @@ cp "$LINUX_BIN" "$USB_DIR/syncdrive-installer-linux-x64"
 cp "$ROOT/deploy/updater/launch-updater.sh" "$USB_DIR/SyncDrive-更新器.sh"
 chmod 0755 "$USB_DIR/syncdrive-installer-linux-x64" "$USB_DIR/SyncDrive-更新器.sh"
 
+# 模擬器安裝包（tools/build-simulator-package.mjs 產生）：有就一起放，裝模擬器不用連網
+if [ -f "$ROOT/dist-releases/repo/simulator/latest.json" ]; then
+  echo "    放入模擬器安裝包"
+  cp -R "$ROOT/dist-releases/repo/simulator" "$USB_DIR/simulator"
+fi
+
 if [ "$WITH_BUNDLE" = true ]; then
   SDPKG="$(ls -t "$ROOT"/dist-releases/repo/v*/syncdrive-t3-v*.sdpkg "$ROOT"/dist-releases/syncdrive-t3-v*.sdpkg 2>/dev/null | head -n 1 || true)"
   [ -n "$SDPKG" ] || { echo "找不到 .sdpkg 更新包：先執行 tools/build-update-bundle.sh" >&2; exit 1; }

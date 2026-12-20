@@ -27,6 +27,10 @@ import type {
   Selection,
   TargetState,
 } from '../core/types';
+import { runOnlineCheck, type CheckSectionId } from '../core/online-check';
+import { installSimulator, removeSimulator, simulatorPreflight } from '../core/simulator';
+import { resetDatabase } from '../core/db-reset';
+import { executeFullWipe, scanWipeResidue } from '../core/wipe';
 import {
   executeSystemUpdate,
   reapplyTargetMigrationsAndCompare,
@@ -52,7 +56,15 @@ export type WorkerJobKind =
   | 'remote-compare-schema'
   | 'remote-reapply-migrations'
   | 'remote-diff-data'
-  | 'remote-apply-data';
+  | 'remote-apply-data'
+  | 'online-check'
+  | 'wipe'
+  | 'wipe-scan'
+  | 'simulator-install'
+  | 'simulator-update'
+  | 'simulator-preflight'
+  | 'simulator-remove'
+  | 'db-reset';
 
 export interface RemoteConfigInput {
   host: string;
@@ -77,6 +89,10 @@ export interface WorkerJobInput {
   selection?: Selection;
   remote?: RemoteConfigInput;
   repoToken?: string;
+  /** 上線檢查只測這幾節 */
+  checkSections?: CheckSectionId[];
+  /** 模擬器入口密碼（＝共用密碼） */
+  sharedPassword?: string;
 }
 
 function emitProgress(e: ProgressEvent): void {
@@ -413,6 +429,54 @@ async function runWorkerJob(input: WorkerJobInput): Promise<void> {
       return;
     }
 
+    if (input.kind === 'online-check') {
+      const data = await runOnlineCheck({ installRoot, dockerBin, only: input.checkSections, onEvent: emitProgress });
+      parentPort?.postMessage({ type: 'result', data });
+      return;
+    }
+
+    if (input.kind === 'wipe') {
+      const data = executeFullWipe({ installRoot, dockerBin, onEvent: emitProgress });
+      parentPort?.postMessage({ type: 'result', data });
+      return;
+    }
+
+    if (input.kind === 'simulator-preflight') {
+      emitProgress({ type: 'progress', stage: 'preflight', label: '安裝前檢查', done: 0, total: 1 });
+      parentPort?.postMessage({ type: 'result', data: await simulatorPreflight(installRoot, dockerBin) });
+      return;
+    }
+
+    if (input.kind === 'simulator-install' || input.kind === 'simulator-update') {
+      const data = await installSimulator({
+        installRoot,
+        dockerBin,
+        sharedPassword: input.sharedPassword ?? '',
+        updateOnly: input.kind === 'simulator-update',
+        onEvent: emitProgress,
+      });
+      parentPort?.postMessage({ type: 'result', data });
+      return;
+    }
+
+    if (input.kind === 'simulator-remove') {
+      const data = removeSimulator({ installRoot, dockerBin, onEvent: emitProgress });
+      parentPort?.postMessage({ type: 'result', data });
+      return;
+    }
+
+    if (input.kind === 'db-reset') {
+      const data = resetDatabase({ installRoot, dockerBin, onEvent: emitProgress });
+      parentPort?.postMessage({ type: 'result', data });
+      return;
+    }
+
+    if (input.kind === 'wipe-scan') {
+      const scan = scanWipeResidue({ installRoot, dockerBin });
+      parentPort?.postMessage({ type: 'result', data: { steps: [], scan, clean: scan.every((i) => i.ok !== false) } });
+      return;
+    }
+
     if (input.kind === 'update') {
       const resolvedBundlePath = await resolveLocalBundlePathOrDownload(input);
       const bundle = BundleReader.open(resolvedBundlePath);
@@ -428,6 +492,7 @@ async function runWorkerJob(input: WorkerJobInput): Promise<void> {
           dockerBin,
           logger,
           onEvent: emitProgress,
+          sharedPassword: input.repoToken || undefined,
         });
         parentPort?.postMessage({
           type: 'result',

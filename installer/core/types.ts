@@ -122,6 +122,8 @@ export interface ProgressEvent {
   done?: number;
   total?: number;
   detail?: string;
+  /** 系統檢查：這一節剛做完的一項 */
+  item?: { label: string; ok: boolean | null; detail?: string };
 }
 
 export interface BundleSummary {
@@ -146,6 +148,8 @@ export interface TargetHello {
 
 export interface TargetState {
   installed: boolean;
+  /** 上次全新安裝中途斷掉：視為未安裝，重跑時接著補做 */
+  incompleteInstall?: boolean;
   hostname: string;
   installRoot?: string;
   osInfo?: string;
@@ -218,6 +222,8 @@ export interface ReleaseRepoIndex {
   updatedAt: string;
   latestVersion: string | null;
   releases: ReleaseCatalogEntry[];
+  /** latest/ 裡的更新器執行檔（檔名 → 雜湊），更新器用來判斷自己要不要換新 */
+  updaters?: Record<string, { sha256: string; bytes: number }>;
 }
 
 export interface UpdateResult {

@@ -1,4 +1,5 @@
 import { BadRequestException, Controller, Get, Query } from '@nestjs/common';
+import { ApiOperation } from '@nestjs/swagger';
 import { OperationMetricsService } from './operation-metrics.service';
 import { StationEtaService } from './station-eta.service';
 import { RequirePermission } from '../access-control/access.guard';
@@ -16,6 +17,7 @@ export class OperationMetricsController {
   ) {}
 
   /** 班次中心：目前營運日採用的每日計畫——總共／完成／延誤班次、達成率、剩餘班次、未達成原因 */
+  @ApiOperation({ summary: '班次中心統計（指定營運日或起始時間）' })
   @Get('shift-center')
   // 班表部署管理的數據統計也讀這支（BUG-007：兩頁同一套數字）
   @RequirePermission('dashboard.monitor.view', 'schedule.records.view', 'operations.shift-deployment.view')
@@ -27,12 +29,14 @@ export class OperationMetricsController {
   }
 
   /** 運能趨勢上方數值：即時／目標／可用／下段 */
+  @ApiOperation({ summary: '運能摘要' })
   @Get('capacity-summary')
   async getCapacitySummary() {
     return this.operationMetricsService.getCapacitySummary();
   }
 
   /** 運能趨勢圖：計畫與實際 pphpd（每列一個時間點） */
+  @ApiOperation({ summary: '運能趨勢' })
   @Get('capacity-trend')
   async getCapacityTrend() {
     return this.operationMetricsService.getCapacityTrend();
@@ -43,6 +47,7 @@ export class OperationMetricsController {
    * arrive＝列到站的站點、depart＝列出發的站點（可重複或逗號分隔）；station_id 等同 arrive。
    * limit 預設 3（1～10）。登入端內部端點，不需要車端金鑰。
    */
+  @ApiOperation({ summary: '站點即將進站／預計到達（可指定站點、到發、筆數）' })
   @Get('station-eta')
   async getStationEta(
     @Query('station_id') stationId?: string | string[],

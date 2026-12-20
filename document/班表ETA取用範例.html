@@ -346,6 +346,9 @@
         <label>station_id（空＝全停靠點）
           <input id="stationId" value="" placeholder="例如 station_4" />
         </label>
+        <label>x-api-key
+          <input id="apiKey" type="password" autocomplete="off" placeholder="協力廠商金鑰" />
+        </label>
         <button id="btnFetch" type="button">取得站點 ETA</button>
         <button id="btnSchema" class="secondary" type="button">欄位 Schema</button>
       </div>
@@ -372,8 +375,11 @@
   </div>
 
   <script>
-    const API_BASE = 'http://127.0.0.1:3000';
     const $ = (id) => document.getElementById(id);
+    // 本機文件站（npm run docs，4000 埠）打開發後端；部署後同一個網址的 /syncdrive-api 就是後端
+    const API_BASE = location.port === '4000' ? 'http://127.0.0.1:3000' : '';
+    // 班表介面要協力廠商金鑰；只存在這個瀏覽器分頁，不寫進網址
+    const apiHeaders = () => ({ 'x-api-key': $('apiKey').value.trim() });
 
     const ETA_FIELDS = [
       ['station_id', '站點 ID'],
@@ -739,7 +745,7 @@
       status.className = 'status';
       status.textContent = '請求中…';
       try {
-        const res = await fetch(buildEtaUrl());
+        const res = await fetch(buildEtaUrl(), { headers: apiHeaders() });
         const text = await res.text();
         let data;
         try { data = JSON.parse(text); } catch {

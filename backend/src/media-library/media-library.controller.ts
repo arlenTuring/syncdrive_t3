@@ -31,16 +31,19 @@ export class MediaLibraryController {
   }
 
   @AuditAction('MEDIA_CREATE', { detail: () => ({}) })
+  @ApiOperation({ summary: '上傳媒體檔案' })
   @Post()
   @RequirePermission('media.content.create')
   @UseInterceptors(upload)
   @ApiConsumes('multipart/form-data')
   create(@Body() body: Record<string, string>, @UploadedFile() file?: UploadedMediaFile) { return this.service.create(body, file); }
 
+  @ApiOperation({ summary: '刪除前檢查：哪些播放排程用到這個媒體' })
   @Get(':id/delete-impact')
   @RequirePermission('media.content.delete')
   deleteImpact(@Param('id') id: string) { return this.service.deleteImpact(id); }
 
+  @ApiOperation({ summary: '取得媒體檔案內容' })
   @Get(':id/content')
   async content(@Param('id') id: string, @Req() request: Request, @Res() response: Response) {
     const { path, stat, metadata } = await this.service.file(id);
@@ -69,10 +72,12 @@ export class MediaLibraryController {
     createReadStream(path, { start, end }).pipe(response);
   }
 
+  @ApiOperation({ summary: '媒體明細' })
   @Get(':id')
   get(@Param('id') id: string) { return this.service.get(id); }
 
   @AuditAction('MEDIA_UPDATE')
+  @ApiOperation({ summary: '修改媒體名稱與屬性' })
   @Patch(':id')
   @RequirePermission('media.content.edit')
   @UseInterceptors(upload)
@@ -80,6 +85,7 @@ export class MediaLibraryController {
   update(@Param('id') id: string, @Body() body: Record<string, string>, @UploadedFile() file?: UploadedMediaFile) { return this.service.update(id, body, file); }
 
   @AuditAction('MEDIA_DELETE')
+  @ApiOperation({ summary: '刪除媒體' })
   @Delete(':id')
   @RequirePermission('media.content.delete')
   async remove(@Param('id') id: string, @Req() request: Request, @Query('expected_updated_at') expectedUpdatedAt?: string) {

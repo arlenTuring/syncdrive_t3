@@ -166,6 +166,8 @@ const enUS: DeepStringify<typeof zhTW> = {
       dashboard: "Dashboard Management",
       data: "Data Management",
       dataPending: "Data management will be enabled in the next stage",
+      update: "System Update",
+      updatePages: { install: "System update", simulator: "Test install", check: "System check" },
     },
     refreshNow: "Refresh now",
     liveResources: "Live resource status",

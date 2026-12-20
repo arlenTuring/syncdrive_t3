@@ -13,14 +13,15 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
+  Activity,
   Copy,
   FolderOpen,
   Globe,
+  Loader2,
   Package,
   RefreshCw,
   RotateCcw,
   Server,
-  ShieldCheck,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -45,7 +46,7 @@ import type {
   TargetState,
   UpdateResult,
 } from '../core/types';
-import type { RemoteUploadStatus } from '../server/ui-server';
+import type { InstallerSessionState, RemoteUploadStatus } from '../server/ui-server';
 import {
   buildLogDownloadUrl,
   cancelActiveJob,
@@ -54,7 +55,10 @@ import {
   locateDroppedBundle,
   requestInstallerShutdown,
   retryRemoteUpload,
+  selfUpdateUpdater,
   streamAnalyzeBundle,
+  fetchLastOnlineCheck,
+  fetchSimulatorStatus,
   streamAnalyzeTarget,
   streamApplyData,
   streamCompareSchema,
@@ -68,10 +72,21 @@ import {
   submitRemoteToken,
   switchTargetMode,
   trustRemoteHostFingerprint,
+  waitForUpdaterRestart,
+  EMBEDDED,
   type StreamErrorResult,
 } from './api/client';
+import type { OnlineCheckResult } from '../core/online-check';
+import type { SimulatorStatus } from '../core/simulator';
 import { AnalysisPanel, type AnalysisStageRow } from './components/AnalysisPanel';
 import { FileBrowserDialog, formatBytes } from './components/FileBrowserDialog';
+import { InstallerNav, type InstallerPage } from './components/InstallerNav';
+import { DangerPage, type DangerKind } from './pages/DangerPage';
+import { GuidePage } from './pages/GuidePage';
+import { HostDashboard } from './pages/HostDashboard';
+import { PageHeader } from './pages/shared';
+import { SimulatorPage, SimulatorStatusBadge } from './pages/SimulatorPage';
+import { SystemCheckPage } from './pages/SystemCheckPage';
 import { StepBar, type StepBarItem, type WizardStepNumber } from './components/StepBar';
 import { i18n, type InstallerLocale } from './i18n';
 
@@ -107,6 +122,8 @@ const STARTUP_LOCAL_STAGES: StageBlueprint[] = [
   { id: 'repo', labelKey: 'stages.repo' },
   { id: 'repo_meta', labelKey: 'stages.repo_meta' },
 ];
+
+const SELF_UPDATE_STAGES: StageBlueprint[] = [{ id: 'self_update', labelKey: 'stages.self_update' }];
 
 const STARTUP_REMOTE_STAGES: StageBlueprint[] = [
   ...TARGET_REMOTE_STAGES,
@@ -200,9 +217,10 @@ function formatFieldVal(val: unknown): string {
   return String(val);
 }
 
-export function App() {
+/** loggedIn：已用共用密碼登入，伺服端會拿它當更新倉庫與遠端主機密碼，畫面不再要密碼 */
+export function App({ loggedIn = false }: { loggedIn?: boolean }) {
   const { t } = useTranslation();
-  const [locale, setLocale] = useState<InstallerLocale>('zh-TW');
+  const [locale, setLocale] = useState<InstallerLocale>(i18n.language === 'en-US' ? 'en-US' : 'zh-TW');
   const [localSupported, setLocalSupported] = useState(true);
 
   const [activeStep, setActiveStep] = useState<WizardStepNumber>(1);
@@ -271,8 +289,47 @@ export function App() {
   const [applyResult, setApplyResult] = useState<ApplyResult | null>(null);
 
   const [copiedToken, setCopiedToken] = useState(false);
+  // 網址 #simulator 這類可以直接開某一頁（重新整理後留在原頁）
+  const [page, setPage] = useState<InstallerPage>(() => (window.location.hash.slice(1) as InstallerPage) || 'install');
+  useEffect(() => window.history.replaceState(null, '', `#${page}`), [page]);
+  // 內嵌在主系統時由主系統的頁籤換頁（改網址的 #）
+  useEffect(() => {
+    const onHash = () => setPage((window.location.hash.slice(1) as InstallerPage) || 'install');
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
+  const [checkAutoRun, setCheckAutoRun] = useState(false);
+  const [lastCheck, setLastCheck] = useState<OnlineCheckResult | null>(null);
+  const [simStatus, setSimStatus] = useState<
+    (SimulatorStatus & { publicHost: string; systemInstalled: boolean }) | null
+  >(null);
+  const refreshSimulator = useCallback(() => {
+    void fetchSimulatorStatus().then(setSimStatus).catch(() => undefined);
+  }, []);
+  useEffect(() => {
+    refreshSimulator();
+    void fetchLastOnlineCheck().then(setLastCheck).catch(() => undefined);
+  }, [refreshSimulator]);
+  // 換頁就重讀：裝好、刪掉之後導覽列與刪除頁要跟著變
+  useEffect(() => {
+    refreshSimulator();
+  }, [page, refreshSimulator]);
+  const handleDangerDone = useCallback(
+    (kind: DangerKind) => {
+      refreshSimulator();
+      if (kind === 'system') {
+        setLastCheck(null);
+        setLocalTargetState(null);
+      }
+    },
+    [refreshSimulator],
+  );
   const [panel, setPanel] = useState<RunningPanelState | null>(null);
   const autoBootstrappedRef = useRef(false);
+  /** 登入後先跑開機檢查；全部通過才進主畫面，出問題可按略過 */
+  const [bootDone, setBootDone] = useState(false);
+  const [bootCheck, setBootCheck] = useState<InstallerSessionState['bootCheck']>(null);
+  const [entered, setEntered] = useState(false);
 
   const isReadOnlyHistoryView =
     Boolean(updateResult) && viewingStep <= 3 && viewingStep < activeStep && activeStep < 6;
@@ -326,10 +383,11 @@ export function App() {
         const hi = ((idx + 1) / n) * 100;
         let cand = lo;
         if (typeof ev.done === 'number' && typeof ev.total === 'number' && ev.total > 0) {
-          cand = ev.total > n ? lo + (ev.done / ev.total) * (hi - lo) : (ev.done / ev.total) * 100;
+          cand = ev.total === n ? (ev.done / ev.total) * 100 : lo + (ev.done / ev.total) * (hi - lo);
         }
         percent = Math.max(prev.percent ?? 0, Math.min(hi, Math.max(lo, cand)));
-      } else if (typeof ev.done === 'number' && typeof ev.total === 'number' && ev.total > 0) {
+      } else if (n === 0 && typeof ev.done === 'number' && typeof ev.total === 'number' && ev.total > 0) {
+        // 有階段清單時，不在清單裡的子步驟（例：等待健康檢查）不改百分比，免得跳到 100%
         percent = (ev.done / ev.total) * 100;
       }
       return {
@@ -637,7 +695,7 @@ export function App() {
       setUpdateRollbackError(null);
       setUpdateAuthError(null);
       const stages = targetState?.installed ? UPDATE_UPGRADE_STAGES : UPDATE_FRESH_STAGES;
-      startPanel('analysis.updatingSystem', stages, false, () => {
+      startPanel(targetState?.installed ? 'analysis.updatingSystem' : 'analysis.installingSystem', stages, false, () => {
         void executeUpdateJob(confirmText);
       });
       const res = await streamStartUpdate(
@@ -648,6 +706,9 @@ export function App() {
       if (res.ok) {
         setPanel(null);
         setUpdateResult(res.data);
+        if (targetMode === 'local') {
+          setLocalTargetState((cur) => cur && { ...cur, installed: true, appVersion: res.data.newVersion });
+        }
       } else if (res.error.code === 'AUTH_INVALID' || res.error.code === 'AUTH_LOCKED') {
         setPanel(null);
         setUpdateAuthError(res.error.message);
@@ -802,6 +863,7 @@ export function App() {
 
         const runningJob = init.currentJob.job;
         if (runningJob && runningJob.status === 'running') {
+          setEntered(true);
           if (runningJob.kind === 'update' || runningJob.kind === 'remote-update') {
             setActiveStep(3);
             setViewingStep(3);
@@ -839,21 +901,38 @@ export function App() {
           return;
         }
 
-        // 若尚未掃描過系統或尚未取得倉庫清單，自動啟動首次掃描
-        if (!s.targetState || !s.bundleSummary) {
+        // 登入後只檢查一次：伺服器記得這次的結果，重新整理不再重跑
+        if (s.bootCheck) {
+          setBootCheck(s.bootCheck);
+        } else {
           if (init.initialBundlePath && !s.bundleSummary) {
             setAdvancedMode(true);
             setSourceMode('offline');
             await handleAnalyzeBundle(init.initialBundlePath);
           }
           if (initialMode === 'local') {
-            await handleStartupScan({ mode: 'local' });
+            await handleStartupScan({ mode: 'local', repoUrl: s.repoUrl });
           } else if (!s.bundleSummary || !s.repoIndex) {
             await handleRefreshRepo(s.repoUrl);
+          }
+          const after = await fetchSessionState();
+          setBootCheck(after.session.bootCheck);
+          // 倉庫有新版更新器：換新、重新啟動，再重新檢查一次（內嵌時更新器就是主機上的更新代理，不在這裡換）
+          if (after.session.updaterUpdate && !EMBEDDED) {
+            startPanel('analysis.updatingUpdater', SELF_UPDATE_STAGES, false);
+            const r = await selfUpdateUpdater();
+            if (r.ok && r.updated && (await waitForUpdaterRestart())) {
+              window.location.reload();
+              return;
+            }
+            if (!r.ok) failPanel({ code: 'SELF_UPDATE_FAILED', message: r.message });
+            else setPanel(null);
           }
         }
       } catch {
         // ignore initial session bootstrap error
+      } finally {
+        setBootDone(true);
       }
     })();
   }, [
@@ -1004,7 +1083,7 @@ export function App() {
         remoteUpload.status === 'retrying' ||
         remoteUpload.status === 'verifying');
   const isUpdateTokenRequiredButEmpty =
-    Boolean(targetState?.installed) && targetMode === 'remote' && !remoteToken.trim();
+    Boolean(targetState?.installed) && targetMode === 'remote' && !remoteToken.trim() && !loggedIn;
 
   const targetUploadPercent = useMemo(() => {
     if (targetMode !== 'remote') return null;
@@ -1019,6 +1098,11 @@ export function App() {
     }
     return null;
   }, [remoteUpload, targetMode]);
+
+  const bootFailed = Boolean(panel?.errorResult || targetConnectError);
+  useEffect(() => {
+    if (bootDone && !entered && !panel && !targetConnectError) setEntered(true);
+  }, [bootDone, entered, panel, targetConnectError]);
 
   // 設定目前畫面的預設主要動作（供 Enter 快捷鍵觸發）
   triggerPrimaryActionRef.current = null;
@@ -1059,45 +1143,106 @@ export function App() {
     }
   }
 
-  return (
-    <div className="installer-shell">
-      {/* 頁首：產品名稱 + 右側語言切換 (§5.0 & §7.6) */}
-      <header className="installer-header px-6 py-3">
-        <div className="installer-card-wrap flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <span className="installer-mark" aria-hidden>
-              <ShieldCheck className="size-5" />
-            </span>
-            <h1 className="text-headline-3 text-text-primary">{t('app.title')}</h1>
-            {bundleSummary ? (
-              <Badge tone="info" size="md">
-                v{bundleSummary.manifest.appVersion}
-              </Badge>
-            ) : null}
-          </div>
-          <div className="flex items-center gap-3">
-            {activeStep > 1 && !panel ? (
-              <Button
-                hierarchy="subordinate"
-                variant="tonal"
-                leadingIcon={<RotateCcw className="size-4" />}
-                onClick={() => void handleResetSession()}
-              >
-                {t('actions.close')}
-              </Button>
-            ) : null}
-            <SegmentedControl
-              label="Language"
-              value={locale}
-              onChange={handleLanguageChange}
-              options={[
-                { id: 'zh-TW', label: t('app.langZh') },
-                { id: 'en-US', label: t('app.langEn') },
-              ]}
+  if (!entered) {
+    return (
+      <div className="installer-login">
+        <div className="installer-login-card installer-boot-card">
+          {panel ? (
+            <AnalysisPanel
+              title={t(panel.titleKey)}
+              stages={renderedPanelRows}
+              percent={panel.percent}
+              cancellable={false}
+              hasFailed={Boolean(panel.errorResult)}
+              onRetry={panel.retryAction}
+              logDownloadUrl={buildLogDownloadUrl()}
             />
-          </div>
+          ) : targetConnectError ? (
+            <p className="text-body-m text-status-error-emphasis">{targetConnectError}</p>
+          ) : (
+            <Loader2 className="size-6 animate-spin text-text-tertiary" />
+          )}
+          {bootFailed ? (
+            <Button
+              hierarchy="subordinate"
+              variant="tonal"
+              onClick={() => {
+                setPanel(null);
+                setEntered(true);
+              }}
+            >
+              {t('login.skip')}
+            </Button>
+          ) : null}
         </div>
-      </header>
+      </div>
+    );
+  }
+
+  return (
+    <div className={EMBEDDED ? 'installer-shell' : 'installer-shell installer-shell--nav'}>
+      {EMBEDDED ? null : <InstallerNav
+        page={page}
+        onSelect={(p) => {
+          if (p === 'check') setCheckAutoRun(false);
+          setPage(p);
+        }}
+        showSimulator={
+          Boolean(simStatus?.installed) ||
+          (Boolean(simStatus?.systemInstalled) &&
+            lastCheck !== null &&
+            lastCheck.mode !== 'absent' &&
+            lastCheck.failed === 0)
+        }
+        locale={locale}
+        onLocale={handleLanguageChange}
+        version={bundleSummary?.manifest.appVersion ?? localTargetState?.appVersion ?? undefined}
+        badges={simStatus?.installed ? { simulator: <SimulatorStatusBadge status={simStatus} /> } : undefined}
+        bootStatus={
+          bootCheck
+            ? {
+                tone: bootCheck.repoReachable ? 'success' : 'warning',
+                label: t(
+                  bootCheck.repoReachable ? 'nav.bootOk' : bootCheck.repoAuthRequired ? 'nav.bootRepoAuth' : 'nav.bootRepoDown',
+                ),
+                detail: [
+                  new Date(bootCheck.at).toLocaleTimeString(i18n.language, { hour: '2-digit', minute: '2-digit' }),
+                  localTargetState?.installed ? t('nav.bootSystem', { v: localTargetState.appVersion }) : t('nav.bootNoSystem'),
+                  repoIndex?.latestVersion ? t('nav.bootRepo', { v: repoIndex.latestVersion }) : null,
+                ].filter((line): line is string => Boolean(line)),
+              }
+            : { tone: 'neutral', label: t('nav.bootSkipped') }
+        }
+      />}
+      <div className="installer-main">
+      {page === 'install' ? (
+        <>
+      <div className="px-6 pt-6">
+        <div className="installer-card-wrap">
+          <PageHeader
+            title={t('nav.install')}
+            status={
+              bundleSummary ? (
+                <Badge tone="info" size="md">
+                  v{bundleSummary.manifest.appVersion}
+                </Badge>
+              ) : null
+            }
+            actions={
+              activeStep > 1 && !panel ? (
+                <Button
+                  hierarchy="subordinate"
+                  variant="tonal"
+                  leadingIcon={<RotateCcw className="size-4" />}
+                  onClick={() => void handleResetSession()}
+                >
+                  {t('actions.close')}
+                </Button>
+              ) : null
+            }
+          />
+        </div>
+      </div>
 
       {/* 六步橫排步驟列 */}
       <div className="px-6">
@@ -1212,7 +1357,7 @@ export function App() {
                           </button>
                         ) : null}
 
-                        <button
+                        {EMBEDDED ? null : <button
                           type="button"
                           role="radio"
                           aria-checked={targetMode === 'remote'}
@@ -1232,7 +1377,7 @@ export function App() {
                             <span className="text-headline-5">{t('step2.modeRemote')}</span>
                           </div>
                           <span className="installer-mode-radio" aria-hidden />
-                        </button>
+                        </button>}
                       </div>
 
                       {targetMode === 'remote' ? (
@@ -1260,17 +1405,19 @@ export function App() {
                               onChange={(ev) => setRemotePort(ev.target.value)}
                             />
                           </label>
-                          <label className="flex flex-col gap-1">
-                            <span className="text-body-s-bold text-text-tertiary">
-                              {t('step2.token')}
-                            </span>
-                            <TextInput
-                              type="password"
-                              value={remoteToken}
-                              disabled={isReadOnlyHistoryView}
-                              onChange={(ev) => setRemoteToken(ev.target.value)}
-                            />
-                          </label>
+                          {loggedIn ? null : (
+                            <label className="flex flex-col gap-1">
+                              <span className="text-body-s-bold text-text-tertiary">
+                                {t('step2.token')}
+                              </span>
+                              <TextInput
+                                type="password"
+                                value={remoteToken}
+                                disabled={isReadOnlyHistoryView}
+                                onChange={(ev) => setRemoteToken(ev.target.value)}
+                              />
+                            </label>
+                          )}
                           <Button
                             disabled={isReadOnlyHistoryView || !remoteIp.trim()}
                             onClick={() => void handleAnalyzeTarget('remote')}
@@ -1318,7 +1465,7 @@ export function App() {
                                 </Badge>
                               ) : null}
                               <Badge
-                                tone={targetState.installed ? 'success' : 'info'}
+                                tone={targetState.installed ? 'success' : targetState.incompleteInstall ? 'warning' : 'info'}
                                 size="md"
                                 dot
                               >
@@ -1326,7 +1473,9 @@ export function App() {
                                   ? t('step2.stateInstalled', {
                                       version: targetState.appVersion ?? '—',
                                     })
-                                  : t('step2.stateNotInstalled')}
+                                  : targetState.incompleteInstall
+                                    ? t('step2.stateIncomplete')
+                                    : t('step2.stateNotInstalled')}
                               </Badge>
                             </div>
                           </div>
@@ -1414,7 +1563,7 @@ export function App() {
                           ) : null}
                         </div>
 
-                        <div className="flex items-center gap-3">
+                        <div className={EMBEDDED ? 'hidden' : 'flex items-center gap-3'}>
                           <span className="text-body-s-bold text-text-secondary">
                             {t('step1.advancedMode')}
                           </span>
@@ -1441,17 +1590,19 @@ export function App() {
                             void handleRefreshRepo(repoUrl);
                           }}
                         >
-                          <div className="w-80">
-                            <TextInput
-                              password
-                              aria-label={t('step1.repoToken')}
-                              placeholder={t('step1.repoToken')}
-                              autoComplete="off"
-                              value={repoToken}
-                              onChange={(ev) => setRepoToken(ev.target.value)}
-                            />
-                          </div>
-                          <Button type="submit" disabled={!repoToken.trim()}>
+                          {loggedIn ? null : (
+                            <div className="w-80">
+                              <TextInput
+                                password
+                                aria-label={t('step1.repoToken')}
+                                placeholder={t('step1.repoToken')}
+                                autoComplete="off"
+                                value={repoToken}
+                                onChange={(ev) => setRepoToken(ev.target.value)}
+                              />
+                            </div>
+                          )}
+                          <Button type="submit" disabled={!loggedIn && !repoToken.trim()}>
                             {t('actions.connectRepo')}
                           </Button>
                         </form>
@@ -2183,7 +2334,7 @@ export function App() {
                               : t('step3.vehiclesZeroIdle')}
                           </td>
                           <td className="text-body-m text-text-secondary">
-                            {t('step3.vehiclesPauseInfo')}
+                            {targetState?.installed ? t('step3.vehiclesPauseInfo') : t('step3.vehiclesFreshInfo')}
                           </td>
                           <td>
                             <Badge
@@ -2191,7 +2342,9 @@ export function App() {
                             >
                               {systemDiff.activeVehicles.length > 0
                                 ? t('step3.vehiclesNeedConfirmBadge')
-                                : t('step3.vehiclesReadyBadge')}
+                                : targetState?.installed
+                                  ? t('step3.vehiclesReadyBadge')
+                                  : t('step3.vehiclesReadyInstallBadge')}
                             </Badge>
                           </td>
                         </tr>
@@ -2271,7 +2424,7 @@ export function App() {
                       <div className="flex flex-col gap-4">
                         <div className="flex items-center gap-3">
                           <Badge tone="success" size="md" dot>
-                            {t('step4.updateSucceeded')}
+                            {targetState?.installed ? t('step4.updateSucceeded') : t('step4.installSucceeded')}
                           </Badge>
                         </div>
                         <table className="t3-table w-full">
@@ -2400,7 +2553,7 @@ export function App() {
                             ) : null}
                           </tbody>
                         </table>
-                        {targetMode === 'remote' && targetState?.installed ? (
+                        {targetMode === 'remote' && targetState?.installed && (!loggedIn || updateAuthError) ? (
                           <div className="grid max-w-md grid-cols-1 gap-2">
                             <label className="flex flex-col gap-1">
                               <span className="text-body-s-bold text-text-tertiary">
@@ -2879,6 +3032,23 @@ export function App() {
 
                     <table className="t3-table w-full">
                       <tbody>
+                        {updateResult?.portalUrl ? (
+                          <tr>
+                            <td className="w-44 text-body-s text-text-tertiary">
+                              {t('step7.portalUrl')}
+                            </td>
+                            <td>
+                              <a
+                                className="installer-data text-body-m-bold text-text-theme"
+                                href={updateResult.portalUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                              >
+                                {updateResult.portalUrl}
+                              </a>
+                            </td>
+                          </tr>
+                        ) : null}
                         <tr>
                           <td className="w-44 text-body-s text-text-tertiary">
                             {t('step7.rowSchema')}
@@ -2937,6 +3107,23 @@ export function App() {
                         ) : null}
                       </tbody>
                     </table>
+
+                    {targetMode === 'local' && (updateResult || targetState?.installed) ? (
+                      <div className="flex items-center gap-3">
+                        <Button
+                          leadingIcon={<Activity className="size-4" />}
+                          onClick={() => {
+                            setCheckAutoRun(true);
+                            setPage('check');
+                          }}
+                        >
+                          {t('online.doneToCheck')}
+                        </Button>
+                        <Button hierarchy="subordinate" variant="tonal" onClick={() => setPage('guide')}>
+                          {t('online.doneToGuide')}
+                        </Button>
+                      </div>
+                    ) : null}
 
                     {updateResult?.freshInstall && updateResult.agentToken ? (
                       <div className="rounded-xl border border-border-theme bg-surface-primary p-4">
@@ -3114,7 +3301,7 @@ export function App() {
                       disabled={isRemoteUploadPending || isUpdateTokenRequiredButEmpty}
                       onClick={handleRequestStartUpdate}
                     >
-                      {t('actions.startUpdate')}
+                      {targetState?.installed ? t('actions.startUpdate') : t('actions.startInstall')}
                     </Button>
                   )
                 ) : viewingStep === 4 ? (
@@ -3176,6 +3363,37 @@ export function App() {
           ) : null}
         </div>
       </main>
+        </>
+      ) : page === 'simulator' ? (
+        <SimulatorPage status={simStatus} onChanged={refreshSimulator} />
+      ) : (
+        <div className="installer-page-scroll">
+          {page === 'host' ? <HostDashboard /> : null}
+          {page === 'check' ? (
+            <SystemCheckPage autoRun={checkAutoRun} onResult={setLastCheck} />
+          ) : null}
+          {page === 'guide' ? (
+            <GuidePage
+              publicHost={simStatus?.publicHost ?? lastCheck?.publicHost ?? window.location.hostname}
+              simulatorUrl={simStatus?.url ?? null}
+            />
+          ) : null}
+          {page.startsWith('delete-') ? (
+            <DangerPage
+              kind={page.slice('delete-'.length) as DangerKind}
+              disabledReason={
+                page === 'delete-simulator' && !simStatus?.installed
+                  ? t('sim.notInstalled')
+                  : page === 'delete-database' && simStatus && !simStatus.systemInstalled
+                    ? t('danger.database.noSystem')
+                    : undefined
+              }
+              onDone={handleDangerDone}
+            />
+          ) : null}
+        </div>
+      )}
+      </div>
 
       {/* 伺服端檔案瀏覽器對話框 */}
       {fileBrowserOpen ? (

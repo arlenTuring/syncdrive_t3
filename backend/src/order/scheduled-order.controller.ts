@@ -1,4 +1,5 @@
 import { Body, Controller, Get, Param, Post, Query, Req } from '@nestjs/common';
+import { ApiOperation } from '@nestjs/swagger';
 import type { Request } from 'express';
 import { RequirePermission } from '../access-control/access.guard';
 import { auditActor } from '../audit/audit-action.decorator';
@@ -13,12 +14,14 @@ export class ScheduledOrderController {
     private readonly audit: AuditService,
   ) {}
 
+  @ApiOperation({ summary: '排程訂單建立選項（車輛、站點、任務類型）' })
   @Get('options')
   @RequirePermission('service.scheduled-orders.view')
   options() {
     return this.scheduledOrders.options();
   }
 
+  @ApiOperation({ summary: '排程訂單日曆（指定期間，可依車輛篩選）' })
   @Get('calendar')
   @RequirePermission('service.scheduled-orders.view')
   calendar(
@@ -35,6 +38,7 @@ export class ScheduledOrderController {
     );
   }
 
+  @ApiOperation({ summary: '排程訂單明細（依來源與編號）' })
   @Get('detail')
   @RequirePermission('service.scheduled-orders.view')
   detail(@Query('source') source: string, @Query('id') id: string) {
@@ -44,12 +48,14 @@ export class ScheduledOrderController {
     );
   }
 
+  @ApiOperation({ summary: '排程紀錄篩選選項' })
   @Get('records/options')
   @RequirePermission('service.order-records.view')
   recordOptions() {
     return this.scheduledOrders.recordOptions();
   }
 
+  @ApiOperation({ summary: '排程紀錄查詢（關鍵字、期間、車輛、分頁、排序）' })
   @Get('records')
   @RequirePermission('service.order-records.view')
   records(
@@ -78,12 +84,14 @@ export class ScheduledOrderController {
     });
   }
 
+  @ApiOperation({ summary: '排程紀錄明細' })
   @Get('records/detail')
   @RequirePermission('service.order-records.view')
   recordDetail(@Query('id') id: string) {
     return this.scheduledOrders.detail('order', id);
   }
 
+  @ApiOperation({ summary: '取消排程訂單' })
   @Post(':id/cancel')
   @RequirePermission(
     'operations.dispatch.create',
@@ -106,6 +114,7 @@ export class ScheduledOrderController {
     return result;
   }
 
+  @ApiOperation({ summary: '建立排程訂單' })
   @Post()
   @RequirePermission(
     'operations.dispatch.create',

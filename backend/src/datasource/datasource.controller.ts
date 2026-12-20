@@ -20,12 +20,14 @@ export class DatasourceController {
   ) {}
 
   /** 共用資料來源定義；畫布只保存穩定的 sourceKey，不保存密碼或 token。 */
+  @ApiOperation({ summary: '列出儀表板資料源定義' })
   @Get('definitions')
   async listDefinitions() {
     return this.definitions.list();
   }
 
   @AuditAction('DATASOURCE_SAVE', { param: 'sourceKey', detail: () => ({}) })
+  @ApiOperation({ summary: '新增或更新資料源定義' })
   @Put('definitions/:sourceKey')
   @RequirePermission('system.datasource.manage')
   async saveDefinition(
@@ -36,6 +38,7 @@ export class DatasourceController {
   }
 
   @AuditAction('DATASOURCE_DELETE', { param: 'sourceKey' })
+  @ApiOperation({ summary: '刪除資料源定義' })
   @Delete('definitions/:sourceKey')
   @RequirePermission('system.datasource.manage')
   async deleteDefinition(@Param('sourceKey') sourceKey: string) {

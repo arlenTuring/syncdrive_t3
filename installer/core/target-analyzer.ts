@@ -18,6 +18,8 @@ import type {
   TargetState,
 } from './types';
 
+export const INSTALL_INCOMPLETE_MARKER = 'install-incomplete';
+
 export interface SystemDiffSummary {
   installed: boolean;
   currentVersion: string | null;
@@ -169,7 +171,9 @@ export function analyzeLocalSystem(opts: {
         process.env.SYNCDRIVE_INSTALL_DIR !== '/opt/syncdrive_t3',
     );
   const pgContainerRunning = dockerInstalled && isContainerRunning(docker, 'syncdrive_postgres');
-  const installed = envExists || (!isCustomRoot && pgContainerRunning);
+  // 全新安裝一開始寫下這個標記、全部完成才刪：還在就是上次中途斷掉，要重跑補做
+  const incompleteInstall = fs.existsSync(path.join(installRoot, 'updater', INSTALL_INCOMPLETE_MARKER));
+  const installed = !incompleteInstall && (envExists || (!isCustomRoot && pgContainerRunning));
   let appVersion: string | null = null;
   let imageTag = 'latest';
   // sync.sh 部署的主機 IMAGE_TAG 是 sync-<git 編號>，版本號要從主機上的原始碼讀
@@ -375,6 +379,7 @@ export function analyzeLocalSystem(opts: {
 
   return {
     installed,
+    ...(incompleteInstall ? { incompleteInstall } : {}),
     hostname: osHostname,
     installRoot,
     osInfo,

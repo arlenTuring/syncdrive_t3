@@ -1,5 +1,5 @@
 import { BadRequestException, Body, Controller, ForbiddenException, Get, Param, Post, Query, Req, Res } from '@nestjs/common';
-import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { RequirePermission, type AuthenticatedRequest } from '../access-control/access.guard';
 import { AuditService } from '../audit/audit.service';
@@ -15,6 +15,19 @@ import { EventsService } from './events.service';
 export class EventsController {
   constructor(private readonly events: EventsService, private readonly audit: AuditService) {}
 
+  @ApiQuery({ name: 'from', required: true, description: '起點（epoch 毫秒，含）' })
+  @ApiQuery({ name: 'to', required: true, description: '終點（epoch 毫秒，不含）' })
+  @ApiQuery({ name: 'eventRecordId', required: false, description: '事件 ID（給了就不需要 from/to）' })
+  @ApiQuery({ name: 'vehicleCode', required: false, description: '車號' })
+  @ApiQuery({ name: 'eventCode', required: false, description: '事件類型' })
+  @ApiQuery({ name: 'severity', required: false, description: '嚴重度' })
+  @ApiQuery({ name: 'sourceType', required: false, description: '來源' })
+  @ApiQuery({ name: 'acknowledged', required: false, description: '確認狀態 true/false' })
+  @ApiQuery({ name: 'sortBy', required: false, description: '排序欄位' })
+  @ApiQuery({ name: 'direction', required: false, description: 'asc 或 desc' })
+  @ApiQuery({ name: 'page', required: false, description: '頁碼' })
+  @ApiQuery({ name: 'pageSize', required: false, description: '每頁筆數' })
+  @ApiQuery({ name: 'snapshot', required: false, description: '查詢上界（分頁時固定結果）' })
   @Get()
   @ApiOperation({ summary: '事件查詢（即時清單與歷史共用；from/to 為 epoch 毫秒，起點含、終點不含）' })
   list(@Query() query: Record<string, unknown>) {

@@ -583,6 +583,36 @@ function fetchBufferFromUrl(
   });
 }
 
+const updaterHashCache = new Map<string, { mtimeMs: number; sha256: string; bytes: number }>();
+
+/** latest/ 裡各平台更新器的雜湊（檔案沒變就用上次算的），給更新器判斷自己要不要換新 */
+export function latestUpdaterHashes(latestDir: string): NonNullable<ReleaseRepoIndex['updaters']> {
+  const out: NonNullable<ReleaseRepoIndex['updaters']> = {};
+  if (!fs.existsSync(latestDir)) return out;
+  for (const fn of fs.readdirSync(latestDir)) {
+    if (!fn.startsWith('syncdrive-installer-')) continue;
+    const file = path.join(latestDir, fn);
+    const st = fs.statSync(file);
+    let hit = updaterHashCache.get(file);
+    if (!hit || hit.mtimeMs !== st.mtimeMs || hit.bytes !== st.size) {
+      hit = { mtimeMs: st.mtimeMs, bytes: st.size, sha256: crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex') };
+      updaterHashCache.set(file, hit);
+    }
+    out[fn] = { sha256: hit.sha256, bytes: hit.bytes };
+  }
+  return out;
+}
+
+/** 從更新倉庫拿一個檔（相對 /v1/repo/），帶倉庫密碼、釘憑證指紋 */
+export async function fetchRepoFile(relPath: string, maxBytes = 16 * 1024 * 1024): Promise<Buffer> {
+  const url = `${DEFAULT_REPO_URL.replace(/\/+$/, '')}/${relPath}`;
+  const r = await fetchBufferFromUrl(url, { timeoutMs: 120000, maxBytes });
+  if (r.statusCode === 401) throw new Error('更新倉庫密碼錯誤');
+  if (r.statusCode === 429) throw new Error('更新倉庫暫時拒絕連線（密碼錯太多次），10 分鐘後再試');
+  if (r.statusCode !== 200) throw new Error(`更新倉庫沒有 ${relPath}（HTTP ${r.statusCode}）`);
+  return r.body;
+}
+
 function resolveRelativeRepoUrl(baseRepoUrl: string, relOrAbs: string): string {
   if (/^https?:\/\//i.test(relOrAbs) || relOrAbs.startsWith('/')) {
     return relOrAbs;
@@ -629,6 +659,7 @@ export async function fetchRemoteReleaseCatalog(
         updatedAt: parsed.updatedAt,
         latestVersion: parsed.latestVersion,
         releases,
+        updaters: parsed.updaters,
       };
     } catch {
       // try next candidate
@@ -714,6 +745,7 @@ export async function loadReleaseRepository(opts?: {
       updatedAt: remoteIndex?.updatedAt ?? new Date().toISOString(),
       latestVersion,
       releases,
+      updaters: remoteIndex?.updaters,
     },
     localMetadataMap: localCatalog.metadataMap,
     remoteReachable: Boolean(remoteIndex),
@@ -999,12 +1031,15 @@ export function buildStaticReleaseRepository(opts: {
     });
   });
 
+  const updaters = latestUpdaterHashes(path.join(repoOutDir, 'latest'));
+
   const index: ReleaseRepoIndex = {
     format: 1,
     repoUrl: DEFAULT_REPO_URL,
     updatedAt: new Date().toISOString(),
     latestVersion: releases[0]?.appVersion ?? null,
     releases,
+    updaters,
   };
 
   fs.writeFileSync(

@@ -66,6 +66,8 @@ export function mergeEnvExamplePreservingExisting(args: {
   envPath: string;
   envExamplePath: string;
   newImageTag: string;
+  /** 共用密碼：沒有既有金鑰時優先用它，不另外產生 */
+  preferredAgentToken?: string;
 }): { addedKeys: string[]; agentToken: string; createdNewToken: boolean } {
   const existingMap = readEnvMap(args.envPath);
   const exampleMap = readEnvMap(args.envExamplePath);
@@ -104,7 +106,8 @@ export function mergeEnvExamplePreservingExisting(args: {
   let createdNewToken = false;
   if (!agentToken) {
     const preAgentTokenFile = path.resolve(path.dirname(args.envPath), '..', 'updater', 'agent-token');
-    if (fs.existsSync(preAgentTokenFile)) {
+    agentToken = args.preferredAgentToken?.trim() ?? '';
+    if (!agentToken && fs.existsSync(preAgentTokenFile)) {
       agentToken = fs.readFileSync(preAgentTokenFile, 'utf8').trim();
     }
     if (!agentToken) {

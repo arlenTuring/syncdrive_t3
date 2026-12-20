@@ -110,6 +110,12 @@ for key in VIDEO_MEDIAMTX_PASSWORD VIDEO_PUBLISH_PASSWORD VIDEO_HOOK_SECRET; do
 done
 [ -n "$(read_env VIDEO_SECRET_KEY)" ] || set_env VIDEO_SECRET_KEY "$(openssl rand -hex 32)"
 
+# 更新器全新安裝時會帶入雲端對外 IP（網卡上只看得到內網 IP）與車輛連線對外開放
+if [ -z "$(read_env MQTT_PUBLIC_HOST)" ] && [ -n "${SYNCDRIVE_PUBLIC_HOST:-}" ]; then
+  set_env MQTT_PUBLIC_HOST "$SYNCDRIVE_PUBLIC_HOST"
+  log "MQTT_PUBLIC_HOST 使用更新器偵測到的對外位址：${SYNCDRIVE_PUBLIC_HOST}"
+fi
+[ -n "${SYNCDRIVE_MQTT_BIND:-}" ] && set_env MQTT_BIND "$SYNCDRIVE_MQTT_BIND"
 if [ -z "$(read_env MQTT_PUBLIC_HOST)" ]; then
   DETECTED_IP="$(hostname -I 2>/dev/null | awk '{print $1}' || true)"
   if [ -z "$DETECTED_IP" ] && command -v curl >/dev/null 2>&1; then
@@ -159,7 +165,7 @@ make_htpasswd() {  # make_htpasswd <檔案> <使用者變數> <密碼變數> <�
 }
 
 make_htpasswd "$ROOT/deploy/.htpasswd" \
-  WEB_AUTH_USER WEB_AUTH_PASSWORD syncdrive "內部文件（80 埠）"
+  WEB_AUTH_USER WEB_AUTH_PASSWORD docs "內部文件（80 埠）"
 make_htpasswd "$ROOT/deploy/.htpasswd-external" \
   EXTERNAL_AUTH_USER EXTERNAL_AUTH_PASSWORD partner "對外入口（3100 埠）"
 make_htpasswd "$ROOT/deploy/.htpasswd-vendor" \
@@ -253,6 +259,10 @@ fi
 # 只放行 SSH、80（我方）、3100（協力廠商）。雲端上這是第二道（第一道是 VPC
 # 規則）；進場主機上這往往是唯一一道，所以三種常見工具都要能處理。
 open_ports=(22 80 3100)
+# 已裝更新代理就保留它的埠（重設防火牆時不能把遠端更新的入口關掉）；MQTT 對外開放時放行 8883
+agent_port="$(read_env UPDATE_AGENT_PORT || true)"
+[ -f /etc/systemd/system/syncdrive-update-agent.service ] && open_ports+=("${agent_port:-9443}")
+[ "$(read_env MQTT_BIND || true)" = "0.0.0.0" ] && open_ports+=(8883)
 if command -v ufw >/dev/null 2>&1; then
   log "設定 ufw"
   ufw --force reset >/dev/null

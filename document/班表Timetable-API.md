@@ -13,20 +13,21 @@
 > 班次卡起迄是引擎真相；API 用與畫面上相同的推算（首站只給**出發**＝卡開始；末站給**抵達**＋**靠站完成**＝卡結束）展開後回傳。讀取最新已發布班表（若無則最新有 plan 的草稿）。
 
 更新日期：2026-08-04  
-Base URL：`http://127.0.0.1:3000`  
-Swagger：[`http://127.0.0.1:3000/api/docs`](http://127.0.0.1:3000/api/docs)
+Base URL：內部 `http://<主機>`（80 埠），協力廠商 `http://<主機>:3100`；本機開發 `http://127.0.0.1:3000`  
+金鑰：兩支 GET 都要帶 `x-api-key`（系統基礎設定 → 協力廠商金鑰）  
+Swagger：[`/api/docs`](/api/docs ':ignore')（內部入口，需要內部文件帳密）
 
 ### 立刻可開的網址
 
 | 用途 | 網址 |
 |------|------|
-| **班次（HTML 欄位框）** | [http://localhost:4000/班表班次檢視.html](http://localhost:4000/班表班次檢視.html) |
-| **站點 ETA（HTML 欄位框）** | [http://localhost:4000/班表ETA取用範例.html](http://localhost:4000/班表ETA取用範例.html) |
-| 本篇 API 說明（Wiki） | [http://localhost:4000/#/班表Timetable-API](http://localhost:4000/#/班表Timetable-API) |
-| 發布班表 | `POST http://127.0.0.1:3000/syncdrive-api/operation-shift/detail/<SHIFT_ID>/publish` |
+| **班次（HTML 欄位框）** | [班表班次檢視.html](/班表班次檢視.html ':ignore') |
+| **站點 ETA（HTML 欄位框）** | [班表ETA取用範例.html](/班表ETA取用範例.html ':ignore') |
+| 本篇 API 說明（Wiki） | [班表 Timetable API](/班表Timetable-API.md) |
+| 發布班表 | `POST <Base URL>/syncdrive-api/operation-shift/detail/<SHIFT_ID>/publish`（登入後在班表畫面按發布） |
 
 > 請開上面兩支 **HTML** 頁來看資料（欄位框＋摺疊原始 JSON），不要直接開後端 `/trips`、`/station-etas`——瀏覽器會噴一整坨純 JSON 很難讀。  
-> 需文件站（`npm run docs` → 4000）與後端（3000）同時開著。
+> 兩支 HTML 頁上方填 `x-api-key` 後再按載入。
 
 ---
 
@@ -36,8 +37,9 @@ Swagger：[`http://127.0.0.1:3000/api/docs`](http://127.0.0.1:3000/api/docs)
 2. （建議）發布，讓 timetable 預設讀這份：
 
 ```bash
-curl -s -X POST \
-  "http://127.0.0.1:3000/syncdrive-api/operation-shift/detail/OS-DRAFT-XXXXXXXX/publish"
+# 需要登入 cookie 與 CSRF；一般直接在班表畫面按「發布」
+curl -s -X POST -b cookies.txt -H "x-csrf-token: <登入回應的 csrf_token>" \
+  "http://<主機>/syncdrive-api/operation-shift/detail/OS-DRAFT-XXXXXXXX/publish"
 ```
 
 未發布時，下列兩支 GET 仍可打，但 `meta.source` 會是 `"draft_fallback"`。
@@ -58,18 +60,18 @@ curl -s -X POST \
 
 ### 互動取用（建議）
 
-開 [http://localhost:4000/班表班次檢視.html](http://localhost:4000/班表班次檢視.html) → 以**車列**分頁籤；含正線、保養、行檢、充電等全部任務類型。
+開 [班表班次檢視.html](/班表班次檢視.html ':ignore') → 以**車列**分頁籤；含正線、保養、行檢、充電等全部任務類型。
 
 ### 全取範例（curl／程式用）
 
 ```bash
-curl -s "http://127.0.0.1:3000/syncdrive-api/operation-shift/timetable/trips" | jq .
+curl -s -H "x-api-key: $API_KEY" "http://<主機>:3100/syncdrive-api/operation-shift/timetable/trips" | jq .
 ```
 
 ### 只取早晨部分
 
 ```bash
-curl -s "http://127.0.0.1:3000/syncdrive-api/operation-shift/timetable/trips?from=00:07:00&to=00:16:00" | jq .
+curl -s -H "x-api-key: $API_KEY" "http://<主機>:3100/syncdrive-api/operation-shift/timetable/trips?from=00:07:00&to=00:16:00" | jq .
 ```
 
 ### 回應結構（精簡真實範例）
@@ -207,18 +209,18 @@ curl -s "http://127.0.0.1:3000/syncdrive-api/operation-shift/timetable/trips?fro
 
 ### 互動取用（建議）
 
-開 [http://localhost:4000/班表ETA取用範例.html](http://localhost:4000/班表ETA取用範例.html) → 依站別名頁籤看表格；點 **「欄位」** 用框框看每個 API 欄位（可再摺疊原始 JSON）。
+開 [班表ETA取用範例.html](/班表ETA取用範例.html ':ignore') → 依站別名頁籤看表格；點 **「欄位」** 用框框看每個 API 欄位（可再摺疊原始 JSON）。
 
 ### 全站、全時段（curl／程式用）
 
 ```bash
-curl -s "http://127.0.0.1:3000/syncdrive-api/operation-shift/timetable/station-etas" | jq .
+curl -s -H "x-api-key: $API_KEY" "http://<主機>:3100/syncdrive-api/operation-shift/timetable/station-etas" | jq .
 ```
 
 ### 只看 T3、早晨窗口
 
 ```bash
-curl -s "http://127.0.0.1:3000/syncdrive-api/operation-shift/timetable/station-etas?station_id=station_4&from=00:10:00&to=00:12:00" | jq .
+curl -s -H "x-api-key: $API_KEY" "http://<主機>:3100/syncdrive-api/operation-shift/timetable/station-etas?station_id=station_4&from=00:10:00&to=00:12:00" | jq .
 ```
 
 ### 回應精簡範例
@@ -310,4 +312,5 @@ curl -s "http://127.0.0.1:3000/syncdrive-api/operation-shift/timetable/station-e
 
 ## 5. 相關文件
 
-- [排班引擎算法全覽（審核）](排班引擎算法全覽-審核.html)
+- [班表與到站預測介面](對外介接/班表與到站預測介面.md)（對外版本）
+- [點位拓撲規格](點位拓撲規格.md)

@@ -364,7 +364,7 @@ export function applySelectedDataToTarget(opts: {
   // 階段 1/5：備份會被寫到的資料表（pg_dump -t）
   // ═══════════════════════════════════════════════════════════
   let t0 = opts.logger.stageStart('sync_backup', '備份即將寫入的資料表');
-  emit('backup', '備份', 1, 5, `${touchedTables.length} 張資料表`);
+  emit('backup', '備份', 0, 5, `${touchedTables.length} 張資料表`);
   const backupDir = path.join(installRoot, 'backups', `${formatTimestamp()}-before-sync`);
   fs.mkdirSync(backupDir, { recursive: true });
   const tableFlags = touchedTables.map((t) => `-t public.${sqlIdent(t)}`).join(' ');
@@ -391,7 +391,7 @@ export function applySelectedDataToTarget(opts: {
   // 階段 2/5：單一交易寫入資料（任何一筆失敗整批回滾）
   // ═══════════════════════════════════════════════════════════
   t0 = opts.logger.stageStart('sync_write', '單一交易寫入資料');
-  emit('write', '寫入資料', 2, 5, `${selectedPayloads.length} 項`);
+  emit('write', '寫入資料', 1, 5, `${selectedPayloads.length} 項`);
 
   const tableColumnsMap = queryTargetTableColumns(docker, dbContainer, touchedTables);
   const sqlBlocks: string[] = [
@@ -504,7 +504,7 @@ export function applySelectedDataToTarget(opts: {
   // 階段 3/5：複製地圖與媒體實體檔並逐檔驗證 SHA-256
   // ═══════════════════════════════════════════════════════════
   t0 = opts.logger.stageStart('sync_files', '複製地圖與媒體檔');
-  emit('files', '複製檔案', 3, 5);
+  emit('files', '複製檔案', 2, 5);
 
   const filesToCopy: Array<{
     bundlePath: string;
@@ -667,7 +667,7 @@ export function applySelectedDataToTarget(opts: {
   // 階段 4/5：重新載入後端快取
   // ═══════════════════════════════════════════════════════════
   t0 = opts.logger.stageStart('sync_reload', '重新載入服務快取');
-  emit('reload', '重新載入', 4, 5);
+  emit('reload', '重新載入', 3, 5);
   if (!opts.skipServiceReloadAndHealthcheck && backendRunning) {
     execFileSync(docker, ['restart', backendContainer], { stdio: 'ignore' });
     waitForServicesHealthy({ installRoot, dockerBin: docker, timeoutSec: 180, logger: opts.logger });
@@ -678,7 +678,7 @@ export function applySelectedDataToTarget(opts: {
   // 階段 5/5：重新計算被寫入項目的雜湊並跑 healthcheck.sh
   // ═══════════════════════════════════════════════════════════
   t0 = opts.logger.stageStart('sync_verify', '檢查寫入雜湊與系統驗收');
-  emit('verify', '檢查', 5, 5);
+  emit('verify', '檢查', 4, 5);
 
   const postDiff = diffBundleAndTargetData({
     bundle: opts.bundle,

@@ -1,5 +1,5 @@
 import { BadRequestException, Body, Controller, Delete, ForbiddenException, Get, Param, Put, Query, Req } from '@nestjs/common';
-import { ApiTags } from '@nestjs/swagger';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { RequirePermission, type AuthenticatedRequest } from '../access-control/access.guard';
 import { auditActor } from '../audit/audit-action.decorator';
 import { AuditService } from '../audit/audit.service';
@@ -21,6 +21,7 @@ export class VirtualFenceController {
     private readonly audit: AuditService,
   ) {}
 
+  @ApiOperation({ summary: '地圖上的電子圍籬清單' })
   @Get()
   @RequirePermission('site.virtual-fence.view')
   async list(@Query('map_id') mapId: string) {
@@ -28,6 +29,7 @@ export class VirtualFenceController {
   }
 
   /** 同一個端點處理新增與修改；權限依「這筆是否已存在」判斷 */
+  @ApiOperation({ summary: '新增或修改電子圍籬' })
   @Put(':id')
   @RequirePermission('site.virtual-fence.create', 'site.virtual-fence.edit')
   async save(
@@ -60,6 +62,7 @@ export class VirtualFenceController {
     return result;
   }
 
+  @ApiOperation({ summary: '刪除電子圍籬' })
   @Delete(':id')
   @RequirePermission('site.virtual-fence.delete')
   async remove(@Param('id') id: string, @Req() req: AuthenticatedRequest) {

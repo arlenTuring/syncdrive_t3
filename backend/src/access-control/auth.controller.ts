@@ -1,4 +1,5 @@
 import { Body, Controller, Get, Post, Req, Res, UsePipes, ValidationPipe } from '@nestjs/common';
+import { ApiOperation } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 import { AuthService } from './auth.service';
 import { LoginDto } from './access.dto';
@@ -20,6 +21,7 @@ export function isHttps(req: Request) {
 export class AuthController {
   constructor(private readonly auth: AuthService) {}
 
+  @ApiOperation({ summary: '帳號密碼登入（設定登入 cookie 與 CSRF token）' })
   @Post('login')
   async login(@Body() body: LoginDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
     const result = await this.auth.login(body.account_name, body.password, this.client(req));
@@ -31,6 +33,7 @@ export class AuthController {
     return { user: result.user, csrf_token: result.csrf };
   }
 
+  @ApiOperation({ summary: '目前登入者與權限（並更新 CSRF token）' })
   @Get('me')
   async me(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
     const result = await this.auth.me(readCookie(req), readCookie(req, CSRF_COOKIE));
@@ -38,6 +41,7 @@ export class AuthController {
     return result ? { authenticated: true, user: result.user, csrf_token: result.csrf } : { authenticated: false, user: null };
   }
 
+  @ApiOperation({ summary: '登出' })
   @Post('logout')
   async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
     await this.auth.logout(readCookie(req), this.client(req));

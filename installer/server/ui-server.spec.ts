@@ -44,7 +44,7 @@ function buildSignedTestSdpkg(outPath: string): void {
 
   const manifest: BundleManifest = {
     format: 1,
-    appVersion: '2.8.0',
+    appVersion: '9.0.0',
     gitSha: 'testsha',
     builtAt: '2026-12-16T08:00:00+08:00',
     arch: 'linux-x64',
@@ -95,6 +95,7 @@ describe('本機介面 HTTP 服務、一次性存取碼、NDJSON 串流與介面
       staticUiDir: tmpDir,
       autoOpenBrowser: false,
       installRoot: tmpDir,
+      requireLogin: false,
     });
 
     try {
@@ -116,6 +117,33 @@ describe('本機介面 HTTP 服務、一次性存取碼、NDJSON 串流與介面
     }
   });
 
+  it('要先用共用密碼登入；登入後其他 API 不用再給密碼', async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'installer-login-'));
+    fs.writeFileSync(path.join(tmpDir, 'index.html'), '<!doctype html><html><body>OK</body></html>');
+    fs.mkdirSync(path.join(tmpDir, 'deploy'));
+    fs.writeFileSync(path.join(tmpDir, 'deploy', '.env'), 'UPDATE_AGENT_TOKEN=shared-pass-1234\n');
+    const srv = await startInstallerUiServer({ port: 0, staticUiDir: tmpDir, autoOpenBrowser: false, installRoot: tmpDir });
+    const call = (p: string, body?: unknown) =>
+      fetch(`http://127.0.0.1:${srv.port}${p}`, {
+        method: body === undefined ? 'GET' : 'POST',
+        headers: { 'X-Installer-Key': srv.accessKey, 'Content-Type': 'application/json' },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      });
+    try {
+      const session = (await (await call('/api/session')).json()) as { unlocked: boolean };
+      assert.equal(session.unlocked, false);
+      assert.equal((await call('/api/online/last')).status, 401);
+      assert.equal((await call('/api/login', { password: 'wrong' })).status, 401);
+      assert.equal((await call('/api/login', { password: 'shared-pass-1234' })).status, 200);
+      assert.equal((await call('/api/online/last')).status, 200);
+      // 帳密頁不用再帶密碼
+      assert.notEqual((await call('/api/online/credentials', {})).status, 401);
+    } finally {
+      await srv.close();
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
   it('介面雙語文字檔不含「提示」「說明」「注意」或問號說明段落 (§0 規則 6 & §7.2 & 驗收 13)', () => {
     const zhStrings = collectAllStrings(zhTW);
     const enStrings = collectAllStrings(enUS);
@@ -123,8 +151,9 @@ describe('本機介面 HTTP 服務、一次性存取碼、NDJSON 串流與介面
     assert.equal(zhStrings.length, enStrings.length);
 
     for (const s of zhStrings) {
+      // 「說明資料」是使用者指定的頁面名稱（交接用的網址、帳密、憑證），不是說明文字
       assert.equal(
-        /提示|說明|注意/.test(s),
+        /提示|說明|注意/.test(s.replaceAll('說明資料', '')),
         false,
         `中文介面文字不可出現「提示／說明／注意」：${s}`,
       );
@@ -152,6 +181,7 @@ describe('本機介面 HTTP 服務、一次性存取碼、NDJSON 串流與介面
       staticUiDir: tmpDir,
       autoOpenBrowser: false,
       installRoot: tmpDir,
+      requireLogin: false,
     });
 
     try {
@@ -186,7 +216,7 @@ describe('本機介面 HTTP 服務、一次性存取碼、NDJSON 串流與介面
       const resultData = lastEvent.data as {
         manifest: { appVersion: string; migrations: unknown[] };
       };
-      assert.equal(resultData.manifest.appVersion, '2.8.0');
+      assert.equal(resultData.manifest.appVersion, '9.0.0');
       assert.equal(resultData.manifest.migrations.length, 1);
 
       // 2. 竄改之更新包串流：最後一行為 type='error' 且帶 BUNDLE_HASH_MISMATCH
@@ -217,21 +247,21 @@ describe('本機介面 HTTP 服務、一次性存取碼、NDJSON 串流與介面
   it('更新檔倉庫元資料 (.sdmeta.json) 免下載完整 .sdpkg 即可驗簽並比對系統差異，且預設遠端主機為 GCP 34.80.84.224', async () => {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'installer-repo-'));
     fs.writeFileSync(path.join(tmpDir, 'index.html'), '<!doctype html><html><body>OK</body></html>');
-    const sdpkgPath = path.join(tmpDir, 'syncdrive-t3-v2.8.0.sdpkg');
+    const sdpkgPath = path.join(tmpDir, 'syncdrive-t3-v9.0.0.sdpkg');
     buildSignedTestSdpkg(sdpkgPath);
 
     // 1. 提取輕量元資料並驗證簽章
     const meta = extractReleaseMetadataFromBundle(sdpkgPath);
-    assert.equal(meta.manifest.appVersion, '2.8.0');
+    assert.equal(meta.manifest.appVersion, '9.0.0');
     const summary = verifyAndConvertMetadataToBundleSummary(meta);
-    assert.equal(summary.manifest.appVersion, '2.8.0');
+    assert.equal(summary.manifest.appVersion, '9.0.0');
 
     // 竄改元資料內 manifestRaw 任一字元應立即觸發 Ed25519 驗簽失敗
     assert.throws(
       () =>
         verifyAndConvertMetadataToBundleSummary({
           ...meta,
-          manifestRaw: meta.manifestRaw.replace('2.8.0', '9.9.9'),
+          manifestRaw: meta.manifestRaw.replace('9.0.0', '9.9.9'),
         }),
       /BUNDLE_SIGNATURE_INVALID|簽章/,
     );
@@ -242,7 +272,7 @@ describe('本機介面 HTTP 服務、一次性存取碼、NDJSON 串流與介面
       sourceBundles: [sdpkgPath],
       repoOutDir: repoDir,
     });
-    assert.equal(repoIndex.latestVersion, '2.8.0');
+    assert.equal(repoIndex.latestVersion, '9.0.0');
     assert.equal(repoIndex.releases.length, 1);
     assert.equal(repoIndex.releases[0].isLatest, true);
 
@@ -252,6 +282,7 @@ describe('本機介面 HTTP 服務、一次性存取碼、NDJSON 串流與介面
       staticUiDir: tmpDir,
       autoOpenBrowser: false,
       installRoot: tmpDir,
+      requireLogin: false,
     });
 
     try {
@@ -270,8 +301,8 @@ describe('本機介面 HTTP 服務、一次性存取碼、NDJSON 串流與介面
       assert.equal(sessBody.session.remoteHost, '34.80.84.224');
       assert.equal(sessBody.session.remotePort, 9443);
       assert.equal(sessBody.session.sourceMode, 'repo');
-      assert.equal(sessBody.session.selectedVersion, '2.8.0');
-      assert.equal(sessBody.session.bundleSummary?.manifest.appVersion, '2.8.0');
+      assert.equal(sessBody.session.selectedVersion, '9.0.0');
+      assert.equal(sessBody.session.bundleSummary?.manifest.appVersion, '9.0.0');
 
       // 即使切換為 remote 模式且未連上 9443，/api/repo/refresh 仍能獨立更新倉庫版次清單
       await fetch(`http://127.0.0.1:${srv.port}/api/target/mode`, {
@@ -303,7 +334,7 @@ describe('本機介面 HTTP 服務、一次性存取碼、NDJSON 串流與介面
         selectedVersion: string;
         repoIndex: { releases: Array<{ appVersion: string }> };
       };
-      assert.equal(refreshData.selectedVersion, '2.8.0');
+      assert.equal(refreshData.selectedVersion, '9.0.0');
       assert.ok(refreshData.repoIndex.releases.length >= 1);
 
       const scanRes = await fetch(`http://127.0.0.1:${srv.port}/api/startup/scan`, {
@@ -328,8 +359,8 @@ describe('本機介面 HTTP 服務、一次性存取碼、NDJSON 串流與介面
         systemDiff: { nextVersion: string };
       };
       assert.equal(scanData.targetState.installed, false);
-      assert.equal(scanData.selectedVersion, '2.8.0');
-      assert.equal(scanData.systemDiff.nextVersion, '2.8.0');
+      assert.equal(scanData.selectedVersion, '9.0.0');
+      assert.equal(scanData.systemDiff.nextVersion, '9.0.0');
     } finally {
       await srv.close();
       fs.rmSync(tmpDir, { recursive: true, force: true });

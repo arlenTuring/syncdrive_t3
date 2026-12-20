@@ -14,6 +14,6 @@
     "build:cli": "npm run build",
     "build:sea": "npm run build && ../frontend/node_modules/.bin/tsx build/build-sea.ts",
     "publish:repo": "../frontend/node_modules/.bin/tsx build/publish-release.ts",
-    "test": "npm run build:worker && ../frontend/node_modules/.bin/tsx --test core/*.spec.ts server/*.spec.ts"
+    "test": "npm run build:worker && ../frontend/node_modules/.bin/tsx --test core/*.spec.ts server/*.spec.ts ui/i18n/*.spec.ts"
   }
 }

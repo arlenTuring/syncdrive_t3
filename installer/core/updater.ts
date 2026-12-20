@@ -1,4 +1,5 @@
 import { execFileSync, spawnSync } from 'node:child_process';
+import * as crypto from 'node:crypto';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -21,9 +22,10 @@ import {
 } from './docker-runtime';
 import { mergeEnvExamplePreservingExisting, readEnvMap } from './env-file';
 import type { UpdaterLogger } from './logger';
+import { detectCloudPublicIp } from './online-check';
 import { compareExpectedAndActualSchema } from './schema-compare';
 import { inspectSchemaInDockerPostgres } from './schema-inspector';
-import { analyzeLocalSystem, compareSemver } from './target-analyzer';
+import { analyzeLocalSystem, compareSemver, INSTALL_INCOMPLETE_MARKER } from './target-analyzer';
 import type { ProgressEvent, SchemaDiff, UpdateResult } from './types';
 
 export class UpdateRolledBackError extends Error {
@@ -157,21 +159,28 @@ function installAgentBinaryAndSystemdUnit(
   logger: UpdaterLogger,
 ): void {
   fs.mkdirSync(path.join(installRoot, 'releases'), { recursive: true });
-  const selfBin = runningLinuxSeaBinary();
+  // 正在執行的那份可能已被刪掉（例如同一次執行裡先做了完整清除）：不在了就改用更新包附的
+  const runningBin = runningLinuxSeaBinary();
+  const selfBin = runningBin && fs.existsSync(runningBin) ? runningBin : null;
   if (!selfBin && !bundle.tar.has('bin/syncdrive-installer-linux-x64')) return;
   const updaterDir = path.join(installRoot, 'updater');
   const agentDst = path.join(updaterDir, 'bin', 'syncdrive-installer-linux-x64');
   const tmpDst = `${agentDst}.next`;
   fs.mkdirSync(path.dirname(agentDst), { recursive: true });
-  // 正在執行的更新器（例如 USB 上的）通常比更新包打包時附的新，優先裝它
+  const sha = (file: string) =>
+    fs.existsSync(file) ? crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex') : '';
+  const before = sha(agentDst);
+  // 正在執行的更新器（例如 USB 上的）通常比更新包打包時附的新，優先裝它；
+  // 工作就在更新代理裡跑（遠端更新、主系統的系統資料更新）時改裝更新包附的那份
   if (selfBin && selfBin !== agentDst) {
     fs.copyFileSync(selfBin, tmpDst);
     fs.chmodSync(tmpDst, 0o755);
     fs.renameSync(tmpDst, agentDst);
-  } else if (!selfBin) {
+  } else if (bundle.tar.has('bin/syncdrive-installer-linux-x64')) {
     extractTarEntryToFile(bundle, 'bin/syncdrive-installer-linux-x64', tmpDst, 0o755);
     fs.renameSync(tmpDst, agentDst);
   }
+  const agentReplaced = sha(agentDst) !== before;
 
   for (const helperName of [
     'launch-updater.sh',
@@ -223,9 +232,31 @@ WantedBy=multi-user.target
       spawnSync('systemctl', ['daemon-reload']);
       spawnSync('systemctl', ['enable', 'syncdrive-update-agent']);
       logger.info('已寫入並啟用更新器、桌面捷徑與 systemd 服務 syncdrive-update-agent');
+      if (agentReplaced) {
+        // 換了執行檔就重開代理才會用新版；延後 30 秒，工作可能就在代理裡跑，要先把結果送完
+        spawnSync('systemd-run', ['--on-active=30', '--', 'systemctl', 'restart', 'syncdrive-update-agent']);
+        logger.info('更新代理換新，30 秒後重新啟動');
+      }
     } catch {
       // ignore if non-root
     }
+  }
+  allowAgentPortInHostFirewall(installRoot, logger);
+}
+
+/** bootstrap.sh 會重設主機防火牆只留 22/80/3100：代理的埠要另外放行，不然裝好就不能遠端更新。 */
+function allowAgentPortInHostFirewall(installRoot: string, logger: UpdaterLogger): void {
+  const port = Number(readEnvMap(path.join(installRoot, 'deploy', '.env')).get('UPDATE_AGENT_PORT') || 9443);
+  const ufw = spawnSync('ufw', ['status'], { encoding: 'utf8' });
+  if (ufw.status === 0 && /Status:\s*active/i.test(ufw.stdout)) {
+    spawnSync('ufw', ['allow', `${port}/tcp`]);
+    logger.info(`主機防火牆 ufw 已放行更新代理 ${port}/tcp`);
+    return;
+  }
+  if (spawnSync('firewall-cmd', ['--state']).status === 0) {
+    spawnSync('firewall-cmd', ['--permanent', `--add-port=${port}/tcp`]);
+    spawnSync('firewall-cmd', ['--reload']);
+    logger.info(`主機防火牆 firewalld 已放行更新代理 ${port}/tcp`);
   }
 }
 
@@ -304,6 +335,15 @@ export function ensureBootAutostart(installRoot: string, logger: UpdaterLogger):
   logger.info(`已設定開機啟動 Docker，以及 ${user.name} 登入後自動開啟系統畫面`);
 }
 
+/** 把 .env 裡的密碼、金鑰值從文字中遮掉 */
+export function redactEnvSecrets(text: string, envPath: string): string {
+  let out = text;
+  for (const [key, value] of readEnvMap(envPath)) {
+    if (/PASSWORD|SECRET|TOKEN|API_KEY/.test(key) && value.length >= 8) out = out.split(value).join('[REDACTED]');
+  }
+  return out;
+}
+
 function detectHostPortalUrl(installRoot: string): string {
   const envMap = readEnvMap(path.join(installRoot, 'deploy', '.env'));
   const host = envMap.get('MQTT_PUBLIC_HOST') || '127.0.0.1';
@@ -316,6 +356,8 @@ export function executeSystemUpdate(opts: {
   dockerBin?: string;
   logger: UpdaterLogger;
   onEvent?: (e: ProgressEvent) => void;
+  /** 共用密碼（更新倉庫密碼）：全新安裝時直接當這台的更新代理密碼 */
+  sharedPassword?: string;
 }): UpdateResult {
   const installRoot = opts.installRoot ?? process.env.SYNCDRIVE_INSTALL_DIR ?? '/opt/syncdrive_t3';
   const docker = resolveDockerBin(opts.dockerBin);
@@ -346,6 +388,12 @@ export function executeSystemUpdate(opts: {
   // ═══════════════════════════════════════════════════════════
   if (!currentTarget.installed) {
     const totalSteps = 7;
+    // 中斷補做：每一步都可重跑（Docker 已裝就略過、bootstrap 保留既有 .env 與憑證）
+    const resuming = Boolean(currentTarget.incompleteInstall);
+    const marker = path.join(installRoot, 'updater', INSTALL_INCOMPLETE_MARKER);
+    fs.mkdirSync(path.dirname(marker), { recursive: true });
+    fs.writeFileSync(marker, `${newVersion} ${new Date().toISOString()}\n`);
+    if (resuming) opts.logger.info('上次安裝未完成，接著補做');
 
     // 1. 安裝容器引擎
     let t0 = opts.logger.stageStart('runtime', '安裝容器引擎');
@@ -368,27 +416,39 @@ export function executeSystemUpdate(opts: {
     // 3. 更新部署檔
     t0 = opts.logger.stageStart('files', '更新部署檔');
     emit('files', '更新部署檔', 2, totalSteps, installRoot);
-    extractBundleAppFiles({ bundle: opts.bundle, installRoot, preserveSecrets: false });
+    extractBundleAppFiles({ bundle: opts.bundle, installRoot, preserveSecrets: resuming });
     opts.logger.stageEnd('files', t0, 'OK');
 
     // 5 & 6. 初始化空資料庫、Migration 與啟動服務（重用 deploy/bootstrap.sh）
     t0 = opts.logger.stageStart('bootstrap', '初始化資料庫、Migration 與啟動服務');
     emit('migration', '資料庫 Migration', 4, totalSteps, 'deploy/bootstrap.sh');
+    // 雲端主機網卡上只有內網 IP：先問到對外 IP，登入網址與 MQTT 憑證才會對；車輛連線預設對外開
+    const publicIp = detectCloudPublicIp();
+    if (publicIp) opts.logger.info(`對外位址（雲端 metadata）：${publicIp}`);
     const bootRes = spawnSync(path.join(installRoot, 'deploy', 'bootstrap.sh'), [], {
       cwd: installRoot,
       encoding: 'utf8',
-      env: { ...process.env, PATH: `/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:${process.env.PATH ?? ''}` },
+      env: {
+        ...process.env,
+        PATH: `/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:${process.env.PATH ?? ''}`,
+        ...(publicIp ? { SYNCDRIVE_PUBLIC_HOST: publicIp } : {}),
+        SYNCDRIVE_MQTT_BIND: '0.0.0.0',
+      },
     });
-    opts.logger.recordCommand('./deploy/bootstrap.sh', bootRes.status ?? 1, bootRes.stdout + bootRes.stderr);
+    const envPath = path.join(installRoot, 'deploy', '.env');
+    // bootstrap 會把產生的帳密印出來：寫進記錄檔前遮掉
+    const bootOut = redactEnvSecrets(bootRes.stdout + bootRes.stderr, envPath);
+    opts.logger.recordCommand('./deploy/bootstrap.sh', bootRes.status ?? 1, bootOut);
     if (bootRes.status !== 0) {
       opts.logger.stageEnd('bootstrap', t0, 'FAIL');
-      throw new Error(`初始化服務失敗：${summarizeOneLineError(bootRes.stderr || bootRes.stdout)}`);
+      throw new Error(`初始化服務失敗：${summarizeOneLineError(redactEnvSecrets(bootRes.stderr || bootRes.stdout, envPath))}`);
     }
 
     const envMerge = mergeEnvExamplePreservingExisting({
-      envPath: path.join(installRoot, 'deploy', '.env'),
+      envPath,
       envExamplePath: path.join(installRoot, 'deploy', '.env.example'),
       newImageTag,
+      preferredAgentToken: opts.sharedPassword,
     });
 
     emit('start', '啟動服務', 5, totalSteps, '等待健康檢查');
@@ -416,6 +476,7 @@ export function executeSystemUpdate(opts: {
     const verFile = path.join(installRoot, 'updater', 'current-version');
     fs.mkdirSync(path.dirname(verFile), { recursive: true });
     fs.writeFileSync(verFile, `${newVersion}\n`, 'utf8');
+    fs.rmSync(marker, { force: true });
 
     return {
       previousVersion: null,
@@ -424,7 +485,8 @@ export function executeSystemUpdate(opts: {
       backupDir: null,
       healthcheckPassed: hcCounts.passed,
       healthcheckFailed: hcCounts.failed,
-      agentToken: envMerge.agentToken,
+      // 用了共用密碼就不再顯示；只有自己產生的新密碼才要交給使用者
+      agentToken: envMerge.createdNewToken && !opts.sharedPassword ? envMerge.agentToken : undefined,
       portalUrl: detectHostPortalUrl(installRoot),
     };
   }

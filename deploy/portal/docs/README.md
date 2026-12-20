@@ -27,7 +27,7 @@
 | [動態控制與特殊事件協議](動態控制與特殊事件協議.md) | 指令下發、Ack、特殊事件回報 |
 | [月台門與車門協議](月台門與車門協議.md) | 車門與月台門狀態 |
 
-線上規格：[`/api/docs/public`](/api/docs/public)，可直接 Authorize 後 Try it out。
+線上規格：[`/api/docs/public`](/api/docs/public ':ignore')，可直接 Authorize 後 Try it out。
 
 有任何與實際回應不符之處，請以實際回應為準並通知我方。
 

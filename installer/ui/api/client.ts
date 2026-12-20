@@ -1,4 +1,9 @@
+import type { CheckSectionId, InstalledCredentials, OnlineCheckResult } from '../../core/online-check';
+import type { DbResetResult } from '../../core/db-reset';
+import type { HostInfo } from '../../core/host-info';
+import type { SimulatorPreflight, SimulatorResult, SimulatorStatus } from '../../core/simulator';
 import type { SystemDiffSummary } from '../../core/target-analyzer';
+import type { WipeResult } from '../../core/wipe';
 import type {
   ApplyResult,
   BundleSummary,
@@ -13,6 +18,27 @@ import type {
 import type { FsEntryItem, FsRootItem } from '../../server/fs-browser';
 import type { JobSnapshot, JobStreamMessage } from '../../server/job-runner';
 import type { InstallerSessionState, RemoteUploadStatus } from '../../server/ui-server';
+
+/**
+ * 單開時畫面在「/」；內嵌在主系統「系統資料更新」頁時在 /syncdrive-api/system-update/ui/ 底下，
+ * 所以 /api/... 一律接在畫面所在的路徑後面。內嵌時改送主系統的 CSRF 標頭（主系統後端要它）。
+ */
+const BASE = new URL('.', document.baseURI).pathname.replace(/\/$/, '');
+export const EMBEDDED = new URLSearchParams(window.location.search).get('embed') === '1';
+
+const fetch = (input: string, init: RequestInit = {}): Promise<Response> => {
+  const headers = new Headers(init.headers);
+  const csrf = document.cookie
+    .split('; ')
+    .find((part) => part.startsWith('syncdrive_csrf='))
+    ?.split('=')
+    .slice(1)
+    .join('=');
+  if (csrf && init.method && init.method !== 'GET') headers.set('x-csrf-token', decodeURIComponent(csrf));
+  return window.fetch(input.startsWith('/api/') ? BASE + input : input, { ...init, headers });
+};
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function getAccessKey(): string {
   const params = new URLSearchParams(window.location.search);
@@ -29,7 +55,7 @@ function authHeaders(extra?: Record<string, string>): Record<string, string> {
 
 export function buildLogDownloadUrl(jobId = 'latest'): string {
   const k = getAccessKey();
-  return `/api/logs/${encodeURIComponent(jobId)}${k ? `?k=${encodeURIComponent(k)}` : ''}`;
+  return `${BASE}/api/logs/${encodeURIComponent(jobId)}${k ? `?k=${encodeURIComponent(k)}` : ''}`;
 }
 
 export interface StreamErrorResult {
@@ -38,10 +64,39 @@ export interface StreamErrorResult {
   extra?: Record<string, unknown>;
 }
 
+type StreamOutcome<T> = { ok: true; data: T } | { ok: false; error: StreamErrorResult };
+
+/**
+ * 讀工作的進度串流；串流中途斷掉時（內嵌在主系統時，系統更新會重開主系統的網頁與後端），
+ * 工作仍在主機上跑：每 3 秒重連同一個工作（X-Job-Id），接回後從頭補送進度，最多等 15 分鐘。
+ */
 async function consumeNdjsonResponse<T>(
   res: Response,
   onProgress: (e: ProgressEvent) => void,
-): Promise<{ ok: true; data: T } | { ok: false; error: StreamErrorResult }> {
+): Promise<StreamOutcome<T>> {
+  const jobId = res.headers.get('X-Job-Id');
+  let outcome = await readNdjsonOnce<T>(res, onProgress).catch(() => null);
+  for (let attempt = 0; jobId && attempt < 300 && (!outcome || isInterrupted(outcome)); attempt += 1) {
+    await sleep(3000);
+    try {
+      const again = await fetch('/api/jobs/current/stream', { headers: authHeaders() });
+      if (!again.ok || again.headers.get('X-Job-Id') !== jobId) continue;
+      outcome = await readNdjsonOnce<T>(again, onProgress).catch(() => null);
+    } catch {
+      // 主機還沒連得上
+    }
+  }
+  return outcome ?? { ok: false, error: { code: 'STREAM_INTERRUPTED', message: '連線中斷' } };
+}
+
+function isInterrupted<T>(outcome: StreamOutcome<T>): boolean {
+  return !outcome.ok && outcome.error.code === 'STREAM_INTERRUPTED';
+}
+
+async function readNdjsonOnce<T>(
+  res: Response,
+  onProgress: (e: ProgressEvent) => void,
+): Promise<StreamOutcome<T>> {
   if (!res.ok) {
     let errBody: StreamErrorResult = {
       code: `HTTP_${res.status}`,
@@ -123,6 +178,8 @@ async function consumeNdjsonResponse<T>(
 }
 
 export async function fetchSessionState(): Promise<{
+  unlocked: boolean;
+  requireLogin: boolean;
   platform: string;
   localSupported: boolean;
   initialBundlePath: string | null;
@@ -135,6 +192,29 @@ export async function fetchSessionState(): Promise<{
   const res = await fetch('/api/session', { headers: authHeaders() });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.json();
+}
+
+/** 倉庫有新版更新器時換新；回傳 true 代表更新器正在重新啟動 */
+export async function selfUpdateUpdater(): Promise<{ ok: true; updated: boolean } | { ok: false; message: string }> {
+  const res = await fetch('/api/updater/self-update', { method: 'POST', headers: authHeaders() });
+  const body = (await res.json().catch(() => ({}))) as { updated?: boolean; message?: string };
+  return res.ok ? { ok: true, updated: Boolean(body.updated) } : { ok: false, message: body.message ?? `HTTP ${res.status}` };
+}
+
+/** 等重新啟動的更新器回應（舊程式先關掉，新程式接手同一個埠） */
+export async function waitForUpdaterRestart(timeoutMs = 60000): Promise<boolean> {
+  const end = Date.now() + timeoutMs;
+  await new Promise((r) => setTimeout(r, 1500));
+  while (Date.now() < end) {
+    try {
+      const res = await fetch('/api/session', { headers: authHeaders() });
+      if (res.ok) return true;
+    } catch {
+      // 還沒起來
+    }
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+  return false;
 }
 
 export async function switchTargetMode(mode: 'local' | 'remote'): Promise<void> {
@@ -387,4 +467,108 @@ export async function retryRemoteUpload(): Promise<RemoteUploadStatus> {
   });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.json();
+}
+
+export async function streamOnlineCheck(onProgress: (e: ProgressEvent) => void, sections?: CheckSectionId[]) {
+  const res = await fetch('/api/online/check', {
+    method: 'POST',
+    headers: authHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify(sections ? { sections } : {}),
+  });
+  return consumeNdjsonResponse<OnlineCheckResult>(res, onProgress);
+}
+
+async function getJson<T>(url: string): Promise<T> {
+  const res = await fetch(url, { headers: authHeaders() });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return (await res.json()) as T;
+}
+
+export async function login(password: string): Promise<{ ok: true } | { ok: false; message: string }> {
+  const res = await fetch('/api/login', {
+    method: 'POST',
+    headers: authHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ password }),
+  });
+  if (res.ok) return { ok: true };
+  const body = (await res.json().catch(() => ({}))) as { message?: string };
+  return { ok: false, message: body.message ?? `HTTP ${res.status}` };
+}
+
+export const fetchLastOnlineCheck = () =>
+  getJson<{ result: OnlineCheckResult | null }>('/api/online/last').then((b) => b.result);
+export const fetchHostInfo = () => getJson<HostInfo>('/api/host/info');
+export const fetchSimulatorStatus = () => getJson<SimulatorStatus & { publicHost: string; systemInstalled: boolean }>('/api/simulator/status');
+
+function postStream<T>(url: string, body: Record<string, unknown>, onProgress: (e: ProgressEvent) => void) {
+  return fetch(url, {
+    method: 'POST',
+    headers: authHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify(body),
+  }).then((res) => consumeNdjsonResponse<T>(res, onProgress));
+}
+
+export const streamSimulatorPreflight = (onProgress: (e: ProgressEvent) => void) =>
+  postStream<SimulatorPreflight>('/api/simulator/preflight', {}, onProgress);
+export const streamSimulatorInstall = (password: string, onProgress: (e: ProgressEvent) => void) =>
+  postStream<SimulatorResult>('/api/simulator/install', { password }, onProgress);
+export const streamSimulatorUpdate = (onProgress: (e: ProgressEvent) => void) =>
+  postStream<SimulatorResult>('/api/simulator/update', {}, onProgress);
+export const streamSimulatorRemove = (confirmText: string, password: string, onProgress: (e: ProgressEvent) => void) =>
+  postStream<SimulatorResult>('/api/simulator/remove', { confirmText, password }, onProgress);
+export const streamDbReset = (confirmText: string, password: string, onProgress: (e: ProgressEvent) => void) =>
+  postStream<DbResetResult>('/api/db/reset', { confirmText, password }, onProgress);
+
+export async function fetchInstalledCredentials(
+  password: string,
+): Promise<{ ok: true; data: InstalledCredentials } | { ok: false; error: StreamErrorResult }> {
+  const res = await fetch('/api/online/credentials', {
+    method: 'POST',
+    headers: authHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ password }),
+  });
+  const body = (await res.json()) as Record<string, unknown>;
+  if (!res.ok) return { ok: false, error: { code: String(body.code), message: String(body.message) } };
+  return { ok: true, data: body as unknown as InstalledCredentials };
+}
+
+export async function streamWipe(
+  confirmText: string,
+  password: string,
+  onProgress: (e: ProgressEvent) => void,
+) {
+  const res = await fetch('/api/wipe/start', {
+    method: 'POST',
+    headers: authHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ confirmText, password }),
+  });
+  return consumeNdjsonResponse<WipeResult>(res, onProgress);
+}
+
+export async function streamWipeScan(onProgress: (e: ProgressEvent) => void) {
+  const res = await fetch('/api/wipe/scan', { method: 'POST', headers: authHeaders() });
+  return consumeNdjsonResponse<WipeResult>(res, onProgress);
+}
+
+/** 下載連線資料包（tar.gz）：瀏覽器存檔 */
+export async function downloadDeliveryPackage(password: string): Promise<{ ok: boolean; message?: string }> {
+  const res = await fetch('/api/online/delivery', {
+    method: 'POST',
+    headers: authHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ password }),
+  });
+  if (!res.ok) {
+    const body = (await res.json().catch(() => ({}))) as { message?: string };
+    return { ok: false, message: body.message ?? `HTTP ${res.status}` };
+  }
+  const name = decodeURIComponent(
+    (res.headers.get('Content-Disposition') ?? '').match(/filename\*=UTF-8''([^;]+)/)?.[1] ?? 'syncdrive-t3-delivery.tar.gz',
+  );
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  return { ok: true };
 }

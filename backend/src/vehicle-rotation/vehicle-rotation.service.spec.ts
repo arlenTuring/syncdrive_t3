@@ -865,6 +865,17 @@ describe('一列到當天結束只有一台車（2026-12-07 第 4 輪 PMS02）',
     expect(rows.has('PMS02')).toBe(false);
     expect(rows.get('PMS09')).toEqual({ row: 11, passenger: false });
   });
+  it('當天換下的車接到接替車空出來的那一列（2026-12-20 PMS04 換 PMS11）', () => {
+    const rows = rowsAtDayEnd([
+      card('PMS04', 4, 6 * MIN, 'maintenance'),
+      card('PMS04', 4, 60 * MIN),
+      card('PMS11', 11, 118 * MIN, 'movement'),
+      card('PMS11', 4, 14 * 60 * MIN, 'maintenance'),
+      card('PMS11', 4, 15 * 60 * MIN),
+    ]);
+    expect(rows.get('PMS11')).toEqual({ row: 4, passenger: true });
+    expect(rows.get('PMS04')).toEqual({ row: 11, passenger: false });
+  });
   it('各自一列的車照舊', () => {
     const rows = rowsAtDayEnd([card('PMS04', 4, 0), card('PMS05', 9, 30 * MIN, 'maintenance'), card('PMS04', 4, 60 * MIN)]);
     expect([...rows.entries()]).toEqual([['PMS04', { row: 4, passenger: true }], ['PMS05', { row: 9, passenger: false }]]);

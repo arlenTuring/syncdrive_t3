@@ -86,6 +86,7 @@ import { SystemHealthModule } from './system-health/system-health.module';
 import { DatabaseInitService } from './database/database-init.service';
 import { DataAdminAudit } from './database/entities/data-admin-audit.entity';
 import { DataAdminModule } from './data-admin/data-admin.module';
+import { SystemUpdateModule } from './system-update/system-update.module';
 import { VehicleRotationModule } from './vehicle-rotation/vehicle-rotation.module';
 import { VehicleRunScheduleModule } from './vehicle-run-schedule/vehicle-run-schedule.module';
 import { DegradedOperationPlan } from './database/entities/degraded-operation-plan.entity';
@@ -252,6 +253,7 @@ import { ScheduledOrderEntry } from './database/entities/scheduled-order-entry.e
     PartnerAccessModule,
     SystemHealthModule,
     DataAdminModule,
+    SystemUpdateModule,
     VehicleRotationModule,
     VehicleRunScheduleModule,
     NotificationModule,

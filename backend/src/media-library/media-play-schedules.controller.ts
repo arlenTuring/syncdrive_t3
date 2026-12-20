@@ -27,18 +27,21 @@ export class MediaPlaySchedulesController {
     return { time_zone: await this.schedules.defaultTimeZone() };
   }
 
+  @ApiOperation({ summary: '播放排程可選的車輛' })
   @Get('options/vehicles')
   @RequirePermission('media.schedule.create', 'media.schedule.edit')
   vehicleOptions() {
     return this.schedules.vehicleOptions();
   }
 
+  @ApiOperation({ summary: '播放排程可選的車輛群組' })
   @Get('options/groups')
   @RequirePermission('media.schedule.create', 'media.schedule.edit')
   groupOptions(@Query('keyword') keyword?: string, @Query('page') page?: string) {
     return this.schedules.groupOptions({ keyword, page: Number(page) });
   }
 
+  @ApiOperation({ summary: '播放排程可選的媒體' })
   @Get('options/media')
   @RequirePermission('media.schedule.create', 'media.schedule.edit')
   mediaOptions(@Query('keyword') keyword?: string, @Query('page') page?: string, @Query('page_size') pageSize?: string) {
@@ -46,6 +49,7 @@ export class MediaPlaySchedulesController {
   }
 
   @AuditAction('MEDIA_SCHEDULE_CREATE')
+  @ApiOperation({ summary: '建立播放排程' })
   @Post()
   @RequirePermission('media.schedule.create')
   create(@Body() body: ScheduleInput, @Req() request: AuthenticatedRequest) {
@@ -58,12 +62,14 @@ export class MediaPlaySchedulesController {
     return this.schedules.results(id);
   }
 
+  @ApiOperation({ summary: '播放排程明細' })
   @Get(':id')
   get(@Param('id') id: string) {
     return this.schedules.get(id);
   }
 
   @AuditAction('MEDIA_SCHEDULE_UPDATE')
+  @ApiOperation({ summary: '修改播放排程' })
   @Put(':id')
   @RequirePermission('media.schedule.edit')
   update(@Param('id') id: string, @Body() body: ScheduleInput) {
@@ -71,6 +77,7 @@ export class MediaPlaySchedulesController {
   }
 
   @AuditAction('MEDIA_SCHEDULE_DELETE')
+  @ApiOperation({ summary: '刪除播放排程' })
   @Delete(':id')
   @RequirePermission('media.schedule.delete')
   async remove(@Param('id') id: string, @Req() request: Request, @Query('expected_version') expectedVersion?: string) {

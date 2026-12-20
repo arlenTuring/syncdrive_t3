@@ -1,5 +1,5 @@
 import { Body, Controller, Delete, ForbiddenException, Get, HttpCode, Param, Patch, Post, Put, Query, Req, Res } from '@nestjs/common';
-import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiExcludeEndpoint, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 import { PublicEndpoint, RequirePermission, type AuthenticatedRequest } from '../access-control/access.guard';
 import { AuditAction, rememberAuditName } from '../audit/audit-action.decorator';
@@ -53,6 +53,7 @@ export class VideoController {
   }
 
   // ── 監控標籤頁與版面 ──
+  @ApiOperation({ summary: '影像監控頁籤清單' })
   @Get('tabs')
   @RequirePermission(VIEW)
   tabs() {
@@ -67,6 +68,7 @@ export class VideoController {
     return this.config.createTab(body ?? {}, user(req));
   }
 
+  @ApiOperation({ summary: '調整影像監控頁籤順序' })
   @Post('tabs/reorder')
   @RequirePermission(CONFIGURE)
   @AuditAction('VIDEO_TAB_REORDER')
@@ -74,6 +76,7 @@ export class VideoController {
     return this.config.reorderTabs(body?.ids);
   }
 
+  @ApiOperation({ summary: '修改影像監控頁籤（名稱、版面、來源）' })
   @Patch('tabs/:id')
   @RequirePermission(CONFIGURE)
   @AuditAction('VIDEO_TAB_UPDATE')
@@ -97,6 +100,7 @@ export class VideoController {
     return this.config.bindTileSource(id, tileId, body ?? {});
   }
 
+  @ApiOperation({ summary: '刪除影像監控頁籤' })
   @Delete('tabs/:id')
   @RequirePermission(CONFIGURE)
   @AuditAction('VIDEO_TAB_DELETE')
@@ -104,6 +108,7 @@ export class VideoController {
     return this.config.deleteTab(id, expected);
   }
 
+  @ApiOperation({ summary: '複製影像監控頁籤' })
   @Post('tabs/:id/duplicate')
   @RequirePermission(CONFIGURE)
   @AuditAction('VIDEO_TAB_CREATE')
@@ -119,6 +124,7 @@ export class VideoController {
   }
 
   // ── 系統配額（唯讀；連線網段由部署環境設定） ──
+  @ApiOperation({ summary: '影像服務設定（串流位址、錄影狀態）' })
   @Get('settings')
   @RequirePermission(CONFIGURE)
   async settings() {
@@ -134,6 +140,7 @@ export class VideoController {
     return this.config.querySources(query ?? {});
   }
 
+  @ApiOperation({ summary: '影像來源標籤清單' })
   @Get('source-tags')
   @RequirePermission(VIEW, CONFIGURE, RECORDING, HISTORY)
   sourceTags() {
@@ -156,12 +163,14 @@ export class VideoController {
     return this.config.getSource(id);
   }
 
+  @ApiOperation({ summary: '影像來源明細' })
   @Get('sources/:id')
   @RequirePermission(CONFIGURE, RECORDING)
   source(@Param('id') id: string) {
     return this.config.getSource(id);
   }
 
+  @ApiOperation({ summary: '修改影像來源' })
   @Patch('sources/:id')
   @RequirePermission(CONFIGURE, RECORDING)
   @AuditAction('VIDEO_SOURCE_UPDATE', { target: (req) => ({ id: (req.params as Record<string, string>).id }), detail: (req) => ({ fields: Object.keys((req.body as object) ?? {}).filter((k) => k !== 'connection'), connection: Boolean((req.body as Record<string, unknown>)?.connection), recordingEnabled: (req.body as Record<string, unknown>)?.recordingEnabled }) })
@@ -190,12 +199,14 @@ export class VideoController {
     return this.config.duplicateSource(id, body ?? {}, user(req), perm(req));
   }
 
+  @ApiOperation({ summary: '刪除影像來源前檢查：哪些頁籤與錄影會受影響' })
   @Get('sources/:id/delete-impact')
   @RequirePermission(CONFIGURE)
   deleteImpact(@Param('id') id: string) {
     return this.config.deleteImpact(id);
   }
 
+  @ApiOperation({ summary: '刪除影像來源' })
   @Delete('sources/:id')
   @RequirePermission(CONFIGURE)
   @AuditAction('VIDEO_SOURCE_DELETE')
@@ -212,12 +223,14 @@ export class VideoController {
     return this.live.createTest(body ?? {}, user(req), req);
   }
 
+  @ApiOperation({ summary: '影像來源連線測試結果' })
   @Get('source-tests/:id')
   @RequirePermission('events.video.configure')
   getTest(@Param('id') id: string, @Req() req: AuthenticatedRequest) {
     return this.live.getTest(id, user(req), req);
   }
 
+  @ApiOperation({ summary: '結束影像來源連線測試' })
   @Delete('source-tests/:id')
   @RequirePermission('events.video.configure')
   deleteTest(@Param('id') id: string, @Req() req: AuthenticatedRequest) {
@@ -249,12 +262,14 @@ export class VideoController {
     return probeCapabilities(refresh === '1');
   }
 
+  @ApiOperation({ summary: '錄影保存政策' })
   @Get('storage-policy')
   @RequirePermission(VIEW, HISTORY, CONFIGURE, RECORDING)
   async storagePolicy() {
     return (await this.storage.status()).policy;
   }
 
+  @ApiOperation({ summary: '修改錄影保存政策' })
   @Put('storage-policy')
   @RequirePermission('events.video.recording-manage')
   @AuditAction('VIDEO_STORAGE_POLICY', { detail: (req) => ({ ...(req.body as object) }) })
@@ -263,6 +278,9 @@ export class VideoController {
   }
 
   // ── 歷史影像 ──
+  @ApiQuery({ name: 'sourceIds', required: true, description: '影像來源 ID（多個用逗號分隔）' })
+  @ApiQuery({ name: 'from', required: true, description: '起點（epoch 毫秒）' })
+  @ApiQuery({ name: 'to', required: true, description: '終點（epoch 毫秒）' })
   @Get('recordings/availability')
   @RequirePermission('events.video-history.view')
   @ApiOperation({ summary: '可用區間與缺段（sourceIds 最多 12、區間最長 31 天）' })
@@ -270,12 +288,23 @@ export class VideoController {
     return this.history.availability(query);
   }
 
+  @ApiOperation({ summary: '錄影日曆（指定影像來源，哪幾天有錄影）' })
+  @ApiQuery({ name: 'sourceIds', required: true, description: '影像來源 ID（多個用逗號分隔）' })
+  @ApiQuery({ name: 'from', required: true, description: '月份起點（epoch 毫秒）' })
+  @ApiQuery({ name: 'to', required: true, description: '月份終點（epoch 毫秒）' })
+  @ApiQuery({ name: 'timeZone', required: false, description: '時區（IANA 名稱，例如 Asia/Taipei）' })
   @Get('recordings/calendar')
   @RequirePermission('events.video-history.view')
   calendar(@Query() query: Record<string, unknown>) {
     return this.history.calendar(query);
   }
 
+  @ApiQuery({ name: 'from', required: true, description: '起點（epoch 毫秒）' })
+  @ApiQuery({ name: 'to', required: true, description: '終點（epoch 毫秒）' })
+  @ApiQuery({ name: 'sourceId', required: false, description: '影像來源 ID' })
+  @ApiQuery({ name: 'vehicleCode', required: false, description: '車號' })
+  @ApiQuery({ name: 'page', required: false, description: '頁碼' })
+  @ApiQuery({ name: 'pageSize', required: false, description: '每頁筆數' })
   @Get('recordings')
   @RequirePermission('events.video-history.view')
   @ApiOperation({ summary: '錄影片段清單（分頁；支援舊的 vehicleCode 條件，以當時來源版本的載具關聯查）' })
@@ -283,6 +312,10 @@ export class VideoController {
     return this.history.recordings(query);
   }
 
+  @ApiOperation({ summary: '指定時段內有錄影的影像來源' })
+  @ApiQuery({ name: 'vehicleCode', required: true, description: '車號' })
+  @ApiQuery({ name: 'from', required: true, description: '起點（epoch 毫秒）' })
+  @ApiQuery({ name: 'to', required: true, description: '終點（epoch 毫秒）' })
   @Get('recordings/source-candidates')
   @RequirePermission('events.video-history.view')
   sourceCandidates(@Query() query: Record<string, unknown>) {
@@ -296,6 +329,7 @@ export class VideoController {
     return this.history.createPlayback(body ?? {}, user(req), req);
   }
 
+  @ApiOperation({ summary: '建立錄影匯出工作' })
   @Post('exports')
   @RequirePermission('events.video-history.export')
   @AuditAction('VIDEO_EXPORT', { detail: (req) => ({ ...(req.body as object) }), correlation: (_req, result) => (result as { id?: string })?.id })
@@ -303,18 +337,21 @@ export class VideoController {
     return this.history.createExport(body ?? {}, user(req));
   }
 
+  @ApiOperation({ summary: '錄影匯出工作進度' })
   @Get('jobs/:id')
   @RequirePermission('events.video-history.view', 'events.video-history.export', 'events.video-history.delete')
   job(@Param('id') id: string, @Req() req: AuthenticatedRequest) {
     return this.history.job(id, user(req));
   }
 
+  @ApiOperation({ summary: '刪除錄影前預覽（筆數與大小）' })
   @Post('recordings/delete-preview')
   @RequirePermission('events.video-history.delete')
   deletePreview(@Body() body: Record<string, unknown>) {
     return this.history.deletePreview(body ?? {});
   }
 
+  @ApiOperation({ summary: '刪除錄影' })
   @Post('recordings/deletions')
   @RequirePermission('events.video-history.delete')
   @AuditAction('VIDEO_RECORDING_DELETE', { detail: (req) => ({ ...(req.body as object) }), correlation: (_req, result) => (result as { id?: string })?.id })
@@ -322,6 +359,7 @@ export class VideoController {
     return this.history.createDeletion(body ?? {}, user(req));
   }
 
+  @ApiOperation({ summary: '保護或取消保護錄影（不被自動清除）' })
   @Post('recordings/protect')
   @RequirePermission('events.video.recording-manage')
   @AuditAction('VIDEO_RECORDING_PROTECT', { detail: (req) => ({ ...(req.body as object) }) })
@@ -337,22 +375,27 @@ export class VideoController {
 export class VideoMediaController {
   constructor(private readonly history: VideoHistoryService, private readonly storage: VideoStorageService) {}
 
+  @ApiOperation({ summary: '錄影回放清單（HLS manifest）' })
   @Get('playback/:token/manifest')
   manifest(@Param('token') token: string, @Req() req: Request) {
     return this.history.manifest(token, req);
   }
 
+  @ApiOperation({ summary: '錄影回放片段' })
   @Get('playback/:token/segments/:id')
   async segment(@Param('token') token: string, @Param('id') id: string, @Req() req: Request, @Res() res: Response) {
     await this.history.sendSegment(token, id, req, res);
   }
 
+  @ApiOperation({ summary: '下載錄影匯出檔' })
   @Get('exports/:token/:name')
   async download(@Param('token') token: string, @Req() req: Request, @Res() res: Response) {
     await this.history.download(token, req, res);
   }
 
   /** 媒體服務的片段完成通知（只接受部署設定的共享密鑰；不經瀏覽器） */
+  // 媒體服務內部呼叫，nginx 對外不開放，所以不列在文件裡
+  @ApiExcludeEndpoint()
   @Get('internal/segment-complete')
   async segmentComplete(@Req() req: Request, @Query('path') path: string, @Query('segment') segment: string, @Query('duration') duration: string) {
     const secret = videoConfig().hookSecret;
@@ -391,22 +434,26 @@ const joinParam = (v: unknown) => (Array.isArray(v) ? v.join('/') : String(v ?? 
 export class VideoLiveProxyController {
   constructor(private readonly live: VideoLiveService) {}
 
+  @ApiOperation({ summary: '即時影像 WebRTC 連線（WHEP offer）' })
   @Post(':token/whep')
   async whepOffer(@Param('token') token: string, @Req() req: Request, @Res() res: Response) {
     const body = typeof req.body === 'string' ? req.body : await readRaw(req);
     await this.live.proxyWhep(token, '', req, res, body);
   }
 
+  @ApiOperation({ summary: '即時影像 WebRTC 連線更新（WHEP ICE）' })
   @Patch(':token/whep/*rest')
   async whepPatch(@Param('token') token: string, @Param('rest') rest: unknown, @Req() req: Request, @Res() res: Response) {
     await this.live.proxyWhep(token, joinParam(rest), req, res, await readRaw(req));
   }
 
+  @ApiOperation({ summary: '結束即時影像 WebRTC 連線' })
   @Delete(':token/whep/*rest')
   async whepDelete(@Param('token') token: string, @Param('rest') rest: unknown, @Req() req: Request, @Res() res: Response) {
     await this.live.proxyWhep(token, joinParam(rest), req, res, null);
   }
 
+  @ApiOperation({ summary: '即時影像 HLS 串流檔' })
   @Get(':token/*file')
   async hls(@Param('token') token: string, @Param('file') file: unknown, @Req() req: Request, @Res() res: Response) {
     await this.live.proxyHls(token, joinParam(file), req, res);
