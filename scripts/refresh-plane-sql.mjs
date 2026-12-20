@@ -14,7 +14,7 @@
  * 原樣寫回，這支只換 sqlQuery 字串。
  *
  * 例：
- *   node scripts/refresh-plane-sql.mjs http://34.80.84.224 syncdrive:xxxx demo-plane --apply
+ *   node scripts/refresh-plane-sql.mjs http://34.80.212.207 syncdrive:xxxx demo-plane --apply
  */
 
 import fs from 'node:fs';

@@ -57,22 +57,24 @@ sudo ./deploy/bootstrap.sh --build
 在 Mac 的任意目錄可用完整路徑，在專案或 `deploy` 目錄可直接執行；兩者結果相同：
 
 ```bash
-./deploy/sync.sh                 # 固定 main commit，程式、Migration、設定與檔案一次同步
-./deploy/sync.sh --dry-run       # 只查本機／遠端並產生計畫，不改資料或服務
+./deploy/sync.sh                 # 出版 appVersion.ts 的版號、發布到 GCP 更新倉庫、更新 GCP 主機
+./deploy/sync.sh --dry-run       # 只檢查並列出會做什麼，不出版、不上傳、不更新
 ./deploy/sync.sh status
 ./deploy/sync.sh logs backend
 ./deploy/sync.sh health
-./deploy/sync.sh rollback
+./deploy/sync.sh rollback        # 用最近一次更新前的備份還原（含資料庫，要輸入「還原」）
 ```
 
-`vm.sh` 只保留為同參數轉接；`git-sync.sh`、`data-sync.sh` 與 `deploy.sh` 不再各自
-維護完整部署順序。`sync.sh` 會拒絕未推送的版本、相關未提交 Migration，並固定同一個
-Git SHA 與資料快照。流程依序完成乾淨建置、可恢復備份、獨立 Migration、設定與地圖／
-媒體檔案同步、啟動、就緒等待及完整驗收；全部成功後才更新最後成功版本。
+2026-12-20 起 GCP 主機是 `syncdrive-t3-v1`（34.80.212.207），用安裝更新器安裝，不是 git
+工作目錄。`sync.sh` 因此走更新器流程：`tools/build-update-bundle.sh` 出更新包、
+`tools/publish-release.sh --push-gcp` 發布到主機上的更新倉庫，再在主機上執行更新器的
+`update`（先備份、Migration、驗收，失敗自動還原）。主機與 ssh 金鑰設定在
+`deploy/gcp-host.sh`，用一般 ssh，不需要 gcloud。
 
-設定資料採同 ID 更新與新增，不刪遠端獨有且仍被引用的資料；本機空表會略過。訂單、
-遙測、運行歷史、帳號／角色綁定、Session、API Key、憑證、最新狀態與執行中計畫皆不在
-同步範圍。正式環境固定 `DB_SYNCHRONIZE=false`，Migration 明確順序與校驗記錄在
+`sync.sh` 會拒絕未推送的版本與會進到更新包的未提交檔案；同一個版號只能發布一次，
+程式改了要先升版號。業務資料不覆蓋：本機的設定資料不會同步上去，要同步請用更新器
+畫面的「選擇同步資料」。`vm.sh`、`git-sync.sh`、`data-sync.sh` 只轉接到 `sync.sh`。
+正式環境固定 `DB_SYNCHRONIZE=false`，Migration 明確順序與校驗記錄在
 `deploy/migrations/order.txt`。
 
 ### 從系統備份還原

@@ -24,7 +24,7 @@
 
 ```
 根 CA（自簽，10 年）
-├── 伺服器憑證（825 日）      broker 的身分，證明「我是 34.80.84.224」
+├── 伺服器憑證（825 日）      broker 的身分，證明「我是 34.80.212.207」
 └── 中介 CA（5 年）
      └── 車輛憑證（24 小時）   每台車一張，證明「我是 PMS01」
 ```
@@ -192,7 +192,7 @@ mosquitto 的憑證是以 bind mount 掛進去的，綁的是掛載當時解析�
 新機器上第一次執行：
 
 ```bash
-sudo /opt/syncdrive_t3/deploy/mqtt-certs.sh 34.80.84.224
+sudo /opt/syncdrive_t3/deploy/mqtt-certs.sh 34.80.212.207
 ```
 
 之後掛上 timer：
