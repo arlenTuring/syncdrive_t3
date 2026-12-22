@@ -64,11 +64,11 @@ case "$OS_NAME/$ARCH" in
   Darwin/arm64) TOOL="syncdrive-installer-macos-arm64" ;;
   Linux/x86_64 | Linux/amd64) TOOL="syncdrive-installer-linux-x64" ;;
   *)
-    echo "這台機器（$OS_NAME $ARCH）沒有對應的更新器：目前只有 macOS Apple 晶片、Linux x86_64" >&2
+    echo "這台機器（${OS_NAME} ${ARCH}）沒有對應的更新器：目前只有 macOS Apple 晶片、Linux x86_64" >&2
     exit 1
     ;;
 esac
-echo "這台機器：$OS_NAME $ARCH，使用 $TOOL"
+echo "這台機器：${OS_NAME} ${ARCH}，使用 ${TOOL}"
 
 # 先找已有的執行檔：腳本旁邊（USB）優先，其次已安裝主機、開發目錄、之前下載過
 CACHE_BIN="$HOME/.syncdrive/bin/$TOOL"
@@ -145,7 +145,7 @@ for _ in $(seq 1 50); do
     NEW_URL="$(sed -n 's/.*"url":[[:space:]]*"\([^"]*\)".*/\1/p' "$STATE_FILE" | head -1)"
   fi
   # --no-open（沒有桌面的主機）不寫狀態檔：從這次的紀錄取網址，經 SSH 轉接埠在自己的電腦開
-  [ -n "$NEW_URL" ] || NEW_URL="$(tail -n +"$((LOG_START + 1))" "$LOG_FILE" 2>/dev/null | grep -o 'http://127\.0\.0\.1:[0-9]*/?k=[0-9a-f]*' | head -1)"
+  [ -n "$NEW_URL" ] || NEW_URL="$(tail -n +"$((LOG_START + 1))" "$LOG_FILE" 2>/dev/null | grep -o 'http://127\.0\.0\.1:[0-9]*/?k=[0-9a-f]*' | head -1 || true)"
   if [ -n "$NEW_URL" ]; then
     echo "SyncDrive T3 安裝更新器已開啟：$NEW_URL"
     exit 0
