@@ -299,7 +299,7 @@ export class LogsService {
     const category = this.category(categoryRaw);
     const q = this.build(category, { ...query, page: undefined, pageSize: undefined });
     const [rows, [{ total }]] = await Promise.all([
-      this.dataSource.query(`SELECT ${this.columns(category)}, l.failure_reason FROM ${q.table} l WHERE ${q.where} ORDER BY ${q.order} LIMIT ${EXPORT_LIMIT}`, q.params),
+      this.dataSource.query(`SELECT ${this.columns(category)}, ${category === 'permissions' ? 'NULL' : 'l.failure_reason'} AS failure_reason FROM ${q.table} l WHERE ${q.where} ORDER BY ${q.order} LIMIT ${EXPORT_LIMIT}`, q.params),
       this.dataSource.query(`SELECT count(*)::int AS total FROM ${q.table} l WHERE ${q.where}`, q.params),
     ]);
     const items = await this.present(category, rows);

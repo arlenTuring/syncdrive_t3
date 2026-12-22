@@ -16,7 +16,6 @@ import { buildOrderId, type PlannedDispatch } from '../dispatch/dispatch.plan';
 import { OperatingClockService } from '../operating-day/operating-clock.service';
 import { OrderService } from '../order/order.service';
 import {
-  buildDailyReport,
   buildShuntsForOrder,
   DEFAULT_ROTATION_RULES,
   doneButShuntFailed,
@@ -54,6 +53,7 @@ import {
   type ShuntLeg,
   type ShuntOrder,
 } from '@syncdrive/dispatch-rotation-core';
+import { buildDailyReportInWorker } from './daily-report.runner';
 import { indexStates, RotationRuntimeStore, type ItemRow, type RuntimePatch } from './rotation.store';
 
 export {
@@ -105,6 +105,8 @@ const DAY_MS = 86_400_000;
 /** 產生報告時，換車動作最早排在多久之後（營運時間）：派遣要提前放單，接替車也要先結束手上的單 */
 const GENERATE_LEAD_MS = RELEASE_LEAD_MS + 60_000;
 
+/** 項目與狀態的比對字串：看背景計算期間有沒有被改過 */
+const itemStates = (rows: readonly ItemRow[]) => rows.map((row) => `${row.id}:${row.status}`).sort().join();
 const nextDay = (day: string) => operatingDayOf((operatingDayStart(day) ?? 0) + DAY_MS + 3_600_000);
 
 /** served＝真的看到接替車開始那一班（不是因為那一列沒有任務而不用等） */
@@ -481,7 +483,7 @@ export class VehicleRotationService implements OnModuleInit, OnModuleDestroy {
     const open = await this.items(`status = 'confirmed' AND operating_day <> $1`, [day]);
     const keep = [...existing, ...open].map((row) => ({ order: row.shunt_order, status: row.status }));
     const nextPlan = await this.planFor(nextDay(day), true);
-    const report = buildDailyReport({
+    const report = await buildDailyReportInWorker({
       tasks,
       cars,
       rules,
@@ -492,6 +494,12 @@ export class VehicleRotationService implements OnModuleInit, OnModuleDestroy {
       keep,
       nextTasks: (nextPlan?.planned ?? []).map(toPlanTask),
     });
+    // 背景計算的期間後端照常運作：項目若被確認、略過或做完，這份結果就過時了，照新狀態重算
+    const latest = [
+      ...(await this.items('operating_day = $1', [day])),
+      ...(await this.items(`status = 'confirmed' AND operating_day <> $1`, [day])),
+    ];
+    if (itemStates(latest) !== itemStates([...existing, ...open])) return this.generateNow(day);
 
     await this.dataSource.transaction(async (manager) => {
       await manager.query(`DELETE FROM vehicle_rotation_items WHERE operating_day = $1 AND status = 'pending'`, [day]);
