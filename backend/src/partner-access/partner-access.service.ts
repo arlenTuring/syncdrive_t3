@@ -1,5 +1,4 @@
 import { createHash, randomBytes, timingSafeEqual } from 'crypto';
-import { setImmediate as yieldToEventLoop } from 'node:timers/promises';
 import {
   BadRequestException,
   Injectable,
@@ -114,20 +113,13 @@ export class PartnerAccessService {
       );
     }
 
-    // 每簽一張就讓出主執行緒：一張約 0.4 秒，11 張連著簽會讓後端停約 4 秒（2026-12-21、22 換金鑰時）
-    const clients: MqttBundle['clients'] = [];
-    for (const code of vehicleCodes) {
-      clients.push(this.certificates.issue(code, expiresAt));
-      await yieldToEventLoop();
-    }
-
     return {
       host: this.config.get<string>('MQTT_PUBLIC_HOST', '127.0.0.1'),
       port: Number(this.config.get<string>('MQTT_PUBLIC_PORT', '8883')),
       tls: true,
       ca_certificate: ca,
       intermediate_certificate: intermediate,
-      clients,
+      clients: await this.certificates.issueAll(vehicleCodes, expiresAt),
     };
   }
 

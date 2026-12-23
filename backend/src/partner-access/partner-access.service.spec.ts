@@ -20,7 +20,7 @@ describe('PartnerAccessService', () => {
     const certificates = {
       rootCertificate: jest.fn().mockReturnValue('root'),
       intermediateCertificate: jest.fn().mockReturnValue('intermediate'),
-      issue: jest.fn((vehicleCode: string) => ({ vehicle_code: vehicleCode })),
+      issueAll: jest.fn(async (codes: string[]) => codes.map((vehicleCode) => ({ vehicle_code: vehicleCode }))),
     };
     const service = new PartnerAccessService(
       config as never,
@@ -37,27 +37,6 @@ describe('PartnerAccessService', () => {
     });
 
     expect(result.mqtt.clients[0].vehicle_code).toBe('PMS-20');
-    expect(certificates.issue).toHaveBeenCalledWith('PMS-20', expect.any(Number));
-  });
-
-  it('簽多張車輛憑證時，每張之間讓出主執行緒（換金鑰時後端停 4 秒）', async () => {
-    const codes = ['PMS01', 'PMS02', 'PMS03'];
-    let turns = 0;
-    const turnAt: number[] = [];
-    const count = () => { turns += 1; if (turnAt.length < codes.length) setImmediate(count); };
-    const service = new PartnerAccessService(
-      { get: (key: string, fallback: string) => (key.startsWith('EXTERNAL_AUTH') ? 'x' : fallback) } as never,
-      { create: (value: unknown) => value, save: async (value: unknown) => value, delete: jest.fn() } as never,
-      { find: async () => codes.map((vehicleCode) => ({ vehicleCode })) } as never,
-      {
-        rootCertificate: () => 'root',
-        intermediateCertificate: () => 'intermediate',
-        issue: (code: string) => { turnAt.push(turns); return { vehicle_code: code }; },
-      } as never,
-    );
-    setImmediate(count);
-    const result = await service.issue({ username: 'x', password: 'x', vehicleCodes: codes });
-    expect(result.mqtt.clients.map((client) => client.vehicle_code)).toEqual(codes);
-    expect(new Set(turnAt).size).toBe(codes.length);
+    expect(certificates.issueAll).toHaveBeenCalledWith(['PMS-20'], expect.any(Number));
   });
 });
