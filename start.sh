@@ -35,5 +35,5 @@ case "$cmd" in
     ;;
   sync) shift; exec "$ROOT/sync.sh" "$@" ;;
   -h|--help|help) sed -n '2,13p' "$ROOT/start.sh" | sed 's/^# \{0,1\}//'; exit 0 ;;
-  *) echo "未知指令：$cmd（用 ./start.sh help 查看）" >&2; exit 1 ;;
+  *) echo "未知指令：${cmd}（用 ./start.sh help 查看）" >&2; exit 1 ;;
 esac

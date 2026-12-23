@@ -382,7 +382,7 @@ if [ "$NO_DATA" = true ]; then
     --no-data
 else
   if ! docker ps --format '{{.Names}}' 2>/dev/null | grep -qx "$DATA_FROM"; then
-    die "指定的資料庫容器未執行：$DATA_FROM（若要產出無資料包請加 --no-data）"
+    die "指定的資料庫容器未執行：${DATA_FROM}（若要產出無資料包請加 --no-data）"
   fi
   "$TSX_BIN" "$ROOT/installer/build/export-sync-data.ts" \
     --out-dir "$BUNDLE_STAGE" \

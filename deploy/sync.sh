@@ -88,12 +88,12 @@ if [ -n "$PUBLISHED_SHA" ] && [ "$PUBLISHED_SHA" != "${SOURCE_SHA:0:12}" ]; then
   die "v$VERSION 已經用 $PUBLISHED_SHA 發布過，這次是 ${SOURCE_SHA:0:12}：請先升版號（frontend/src/config/appVersion.ts）"
 fi
 
-echo "    GCP 主機：$GCP_HOST（目前 ${INSTALLED:-未安裝}）"
-echo "    版本：v$VERSION（GitHub $BRANCH ${SOURCE_SHA:0:12}）"
-if [ -n "$PUBLISHED_SHA" ]; then echo "    更新倉庫：已有 v$VERSION，不重新出版"
+echo "    GCP 主機：${GCP_HOST}（目前 ${INSTALLED:-未安裝}）"
+echo "    版本：v${VERSION}（GitHub $BRANCH ${SOURCE_SHA:0:12}）"
+if [ -n "$PUBLISHED_SHA" ]; then echo "    更新倉庫：已有 v${VERSION}，不重新出版"
 else echo "    更新倉庫：出版 v$VERSION 並上傳"; fi
-if [ "$INSTALLED" = "v$VERSION" ]; then echo "    GCP 主機已是 v$VERSION，不更新"
-else echo "    GCP 主機：${INSTALLED:-未安裝} → v$VERSION（服務暫停約 3 分鐘，更新前自動備份）"; fi
+if [ "$INSTALLED" = "v$VERSION" ]; then echo "    GCP 主機已是 v${VERSION}，不更新"
+else echo "    GCP 主機：${INSTALLED:-未安裝} → v${VERSION}（服務暫停約 3 分鐘，更新前自動備份）"; fi
 
 if [ "$COMMAND" = dry-run ]; then
   log "試跑完成：沒有出版、上傳或更新"
@@ -107,7 +107,7 @@ if [ -z "$PUBLISHED_SHA" ]; then
   log "[3/4] 發布到 GCP 更新倉庫"
   "$ROOT/tools/publish-release.sh" "$SDPKG" --push-gcp
 else
-  log "[2/4][3/4] 更新倉庫已有 v$VERSION，略過"
+  log "[2/4][3/4] 更新倉庫已有 v${VERSION}，略過"
 fi
 
 if [ "$INSTALLED" = "v$VERSION" ]; then
@@ -117,4 +117,4 @@ fi
 log "[4/4] 更新 GCP 主機 ${INSTALLED:-未安裝} → v$VERSION"
 # 用倉庫裡這次發布的更新器跑（跟啟動腳本一樣先換新），新版的安裝步驟才會生效；它也會把自己裝成新的更新代理
 gcp_ssh "b='$REMOTE_DIR/releases/latest/syncdrive-installer-linux-x64'; [ -x \"\$b\" ] || b='$UPDATER'; sudo \"\$b\" update '$REMOTE_SDPKG'"
-log "完成：GCP 主機 v$VERSION（${SOURCE_SHA:0:12}）"
+log "完成：GCP 主機 v${VERSION}（${SOURCE_SHA:0:12}）"
