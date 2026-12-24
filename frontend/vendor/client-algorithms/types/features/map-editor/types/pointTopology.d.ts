@@ -23,5 +23,6 @@ export type PointTopology = {
     version: typeof POINT_TOPOLOGY_VERSION;
     nodes: PointTopologyNode[];
     edges: PointTopologyEdge[];
+    conflictNodeRatios?: Record<string, number>;
 };
 export declare function emptyPointTopology(): PointTopology;

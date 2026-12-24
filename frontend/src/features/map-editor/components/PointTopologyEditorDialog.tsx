@@ -17,6 +17,7 @@ import type {
   PointTopologyNode,
   PointTopologyNodeKind,
 } from '../types/pointTopology'
+import { buildConflictNodes, type ConflictNodeMap } from '../utils/conflictNodes'
 import { getFacilityDockingPoint } from '../utils/facilityDockingPoint'
 import { resolveFacilityFieldMeters } from '../utils/facilityListEntries'
 import {
@@ -55,6 +56,7 @@ import {
 } from '../utils/pointTopology'
 import { estimateTopologyEdgeDistanceFromSimRoutes } from '../utils/topologySimRouteDistance'
 import { Button, Dialog } from '../../../components/ui';
+import { ConflictNodeList, ConflictNodeMarks } from './ConflictNodeViews'
 
 /** 拓撲畫布四周留白，便於平移，並讓任意點位可捲到畫面正中心 */
 const CANVAS_PAN_PAD_PX = 2400
@@ -293,6 +295,8 @@ function EdgeArrow({
   emphasized,
   dimmed,
   bending,
+  conflictMap,
+  labelOf,
   onBendPointerDown,
   onBendPointerMove,
   onBendPointerUp,
@@ -313,6 +317,8 @@ function EdgeArrow({
   emphasized: boolean
   dimmed: boolean
   bending: boolean
+  conflictMap: ConflictNodeMap
+  labelOf: (nodeId: string) => string
   onDoubleClickEdge: () => void
   onBendPointerDown: (event: ReactPointerEvent<SVGElement>) => void
   onBendPointerMove: (event: ReactPointerEvent<SVGElement>) => void
@@ -419,6 +425,14 @@ function EdgeArrow({
           strokeWidth={selected || bending ? 1.5 : 0}
         />
       )}
+      <ConflictNodeMarks
+        map={conflictMap}
+        edge={edge}
+        twin={twin}
+        path={path}
+        dimmed={dimmed}
+        labelOf={labelOf}
+      />
       {brief && (selected || emphasized || !dimmed) ? (
         <g transform={`translate(${labelX}, ${labelY})`} className="pointer-events-none">
           <foreignObject
@@ -727,6 +741,30 @@ export function PointTopologyEditorDialog({
     () => draft.edges.find((edge) => edge.id === selectedEdgeId) ?? null,
     [draft.edges, selectedEdgeId],
   )
+
+  /** 拖節點、彎線只動畫面位置，不影響衝突節點；只在會改變結果的欄位變動時重算 */
+  const conflictInputs = JSON.stringify([
+    draft.nodes.map((node) => [node.id, node.kind, node.stationId]),
+    draft.edges.map((edge) => [edge.id, edge.fromNodeId, edge.toNodeId, edge.avgTravelTimeSeconds]),
+    draft.conflictNodeRatios,
+  ])
+  const conflictMap = useMemo<ConflictNodeMap>(
+    () => (open ? buildConflictNodes(areas, routes, draft) : { nodes: [], passes: [] }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- draft 由 conflictInputs 代表
+    [open, areas, routes, conflictInputs],
+  )
+  const staleConflictKeys = Object.keys(draft.conflictNodeRatios ?? {}).filter(
+    (key) => !conflictMap.passes.some((pass) => pass.key === key),
+  )
+  const setConflictRatio = (keys: string[], ratio: number | null) =>
+    applyDraft((prev) => {
+      const next = { ...prev.conflictNodeRatios }
+      for (const key of keys) {
+        if (ratio == null) delete next[key]
+        else next[key] = ratio
+      }
+      return { ...prev, conflictNodeRatios: Object.keys(next).length ? next : undefined }
+    })
 
   const invalidTravelEdges = useMemo(
     () => listInvalidTravelEdges(draft),
@@ -1751,6 +1789,8 @@ export function PointTopologyEditorDialog({
                         emphasized={emphasized}
                         dimmed={dimmed}
                         bending={bendingEdgeId === edge.id}
+                        conflictMap={conflictMap}
+                        labelOf={nodeDisplayLabel}
                         onDoubleClickEdge={() => {
                           setSelectedEdgeId(edge.id)
                           setSelectedNodeIds([])
@@ -2054,6 +2094,10 @@ export function PointTopologyEditorDialog({
                     <span className="mt-1 h-0.5 w-3 shrink-0 bg-zinc-400" />
                     <span>{t('mapEditor.pointTopology.legendSolid')}</span>
                   </li>
+                  <li className="flex items-start gap-1.5">
+                    <span className="mt-0.5 h-2 w-2 shrink-0 rounded-full bg-status-warning" />
+                    <span>{t('mapEditor.pointTopology.legendConflict')}</span>
+                  </li>
                 </ul>
               </div>
             ) : (
@@ -2175,6 +2219,12 @@ export function PointTopologyEditorDialog({
                     setInspectorTarget(null)
                   }}
                 />
+                <ConflictNodeList
+                  map={conflictMap}
+                  edge={selectedEdge}
+                  labelOf={nodeDisplayLabel}
+                  onRatioChange={(key, ratio) => setConflictRatio([key], ratio)}
+                />
               </div>
             </aside>
           ) : selectedNode?.kind === 'facility' && inspectorTarget?.kind === 'node' && inspectorTarget.id === selectedNode.id ? (
@@ -2249,6 +2299,12 @@ export function PointTopologyEditorDialog({
               </p>
             ) : null}
           </div>
+          {staleConflictKeys.length > 0 ? (
+            <div className="flex items-center gap-2 text-caption-2 text-status-warning">
+              {t('mapEditor.pointTopology.conflictNodeStale', { count: staleConflictKeys.length })}
+              <Button hierarchy="subordinate" variant="text" onPress={() => setConflictRatio(staleConflictKeys, null)}>{t('mapEditor.pointTopology.conflictNodeStaleClear')}</Button>
+            </div>
+          ) : null}
           <div className="flex shrink-0 items-center gap-2">
             <Button hierarchy="subordinate" variant="outlined" onPress={onClose}>{t('mapEditor.pointTopology.cancel')}</Button>
             <Button hierarchy="subordinate" variant="outlined" disabled={hasInvalidTravelTimes} onPress={() => {

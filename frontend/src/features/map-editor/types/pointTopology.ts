@@ -54,6 +54,11 @@ export type PointTopology = {
   version: typeof POINT_TOPOLOGY_VERSION
   nodes: PointTopologyNode[]
   edges: PointTopologyEdge[]
+  /**
+   * 衝突節點的人工微調：`<路段依序節點 id，用 > 相接>|<衝突節點 id>` → 走到幾成時間才到節點（0–1）。
+   * 節點本身由地圖自動推導，不存檔；沒有微調的不會出現在這裡。
+   */
+  conflictNodeRatios?: Record<string, number>
 }
 
 export function emptyPointTopology(): PointTopology {
