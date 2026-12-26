@@ -17,7 +17,6 @@ import type {
   PointTopologyNode,
   PointTopologyNodeKind,
 } from '../types/pointTopology'
-import { buildConflictNodes, type ConflictNodeMap } from '../utils/conflictNodes'
 import { getFacilityDockingPoint } from '../utils/facilityDockingPoint'
 import { resolveFacilityFieldMeters } from '../utils/facilityListEntries'
 import {
@@ -55,8 +54,11 @@ import {
   updatePointTopologyEdge,
 } from '../utils/pointTopology'
 import { estimateTopologyEdgeDistanceFromSimRoutes } from '../utils/topologySimRouteDistance'
-import { Button, Dialog } from '../../../components/ui';
-import { ConflictNodeList, ConflictNodeMarks } from './ConflictNodeViews'
+import { Maximize, Minus, Plus } from 'lucide-react'
+import { Button, Dialog, IconButton } from '../../../components/ui';
+import { useControlPointsDisabled } from '../../system-foundation/api/controlPoints'
+import { ControlPointButton, ControlPointCard, ControlPointOverlay, EDGE_LABEL_MIN_SCALE, useControlPointPlan } from './ControlPointPlan'
+import { useTopologyZoom } from './useTopologyZoom'
 
 /** 拓撲畫布四周留白，便於平移，並讓任意點位可捲到畫面正中心 */
 const CANVAS_PAN_PAD_PX = 2400
@@ -269,11 +271,13 @@ function snapNodeCenterToPeers(
 /** 雙向邊略作平行偏移、整備分扇、自訂彎折 — 見 resolvePointTopologyEdgePath */
 
 /** 線旁簡要標籤：橫式一列「快／均／距」；沒填就不顯示標籤 */
-function formatEdgeBrief(edge: PointTopologyEdge): string {
+function formatEdgeBrief(edge: PointTopologyEdge, full: boolean): string {
+  // 沒選到的線只寫一個數字，圖面才不擠
+  if (!full && edge.avgTravelTimeSeconds != null && edge.avgTravelTimeSeconds === edge.minTravelTimeSeconds) return `${edge.avgTravelTimeSeconds}s`
   const parts: string[] = []
   if (edge.minTravelTimeSeconds != null) parts.push(i18n.t('mapEditor.pointTopology.fastLabel', { value: edge.minTravelTimeSeconds }))
   if (edge.avgTravelTimeSeconds != null) parts.push(i18n.t('mapEditor.pointTopology.avgLabel', { value: edge.avgTravelTimeSeconds }))
-  if (edge.distanceMeters != null) {
+  if (full && edge.distanceMeters != null) {
     const meters =
       Number.isInteger(edge.distanceMeters)
         ? String(edge.distanceMeters)
@@ -295,8 +299,7 @@ function EdgeArrow({
   emphasized,
   dimmed,
   bending,
-  conflictMap,
-  labelOf,
+  scale,
   onBendPointerDown,
   onBendPointerMove,
   onBendPointerUp,
@@ -317,8 +320,7 @@ function EdgeArrow({
   emphasized: boolean
   dimmed: boolean
   bending: boolean
-  conflictMap: ConflictNodeMap
-  labelOf: (nodeId: string) => string
+  scale: number
   onDoubleClickEdge: () => void
   onBendPointerDown: (event: ReactPointerEvent<SVGElement>) => void
   onBendPointerMove: (event: ReactPointerEvent<SVGElement>) => void
@@ -348,14 +350,14 @@ function EdgeArrow({
   const opacity = selected || emphasized ? 1 : dimmed ? 0.22 : isServiceLink ? 0.72 : 0.88
   const markerId = `topo-arrow-${edge.id.replace(/[^a-zA-Z0-9_-]/g, '_')}`
   const startMarkerId = `${markerId}-start`
-  const twinBrief = twin ? formatEdgeBrief(twin) : ''
-  const selfBrief = formatEdgeBrief(edge)
+  const twinBrief = twin ? formatEdgeBrief(twin, selected) : ''
+  const selfBrief = formatEdgeBrief(edge, selected)
   // 雙向且兩邊時間距離一樣時只顯示一組，不要讓標籤變兩倍長；不一樣才分開標
   const brief =
     twin && twinBrief && twinBrief !== selfBrief
       ? `→ ${selfBrief} ／ ← ${twinBrief}`
       : selfBrief
-  const boxW = Math.min(260, Math.max(72, brief.length * 7 + 16))
+  const boxW = Math.min(260, Math.max(36, brief.length * 7 + 16))
   const boxH = 22
   const clearGap = 6
   const side = parallelIndex === 1 ? -1 : 1
@@ -425,16 +427,8 @@ function EdgeArrow({
           strokeWidth={selected || bending ? 1.5 : 0}
         />
       )}
-      <ConflictNodeMarks
-        map={conflictMap}
-        edge={edge}
-        twin={twin}
-        path={path}
-        dimmed={dimmed}
-        labelOf={labelOf}
-      />
-      {brief && (selected || emphasized || !dimmed) ? (
-        <g transform={`translate(${labelX}, ${labelY})`} className="pointer-events-none">
+      {brief && (selected || emphasized || (!dimmed && scale >= EDGE_LABEL_MIN_SCALE)) ? (
+        <g transform={`translate(${labelX}, ${labelY}) scale(${Math.max(1, 1 / scale)})`} className="pointer-events-none">
           <foreignObject
             x={-boxW / 2}
             y={-boxH / 2}
@@ -546,6 +540,8 @@ export function PointTopologyEditorDialog({
   draftRef.current = draft
   const canvasRef = useRef<HTMLDivElement>(null)
   const linkCaptureRef = useRef<HTMLDivElement>(null)
+  const zoom = useTopologyZoom(canvasRef, open, CANVAS_PAN_PAD_PX)
+  const { scaleRef: zoomScaleRef, fit: fitCanvas } = zoom
 
   const canUndo = historyRef.current.past.length > 0
   const canRedo = historyRef.current.future.length > 0
@@ -634,23 +630,10 @@ export function PointTopologyEditorDialog({
     setListQuery('')
     setLegendOpen(false)
     const frame = window.requestAnimationFrame(() => {
-      const canvas = canvasRef.current
-      if (!canvas || synced.nodes.length === 0) return
-      let sx = 0
-      let sy = 0
-      for (const node of synced.nodes) {
-        sx += node.x
-        sy += node.y
-      }
-      const cx = sx / synced.nodes.length
-      const cy = sy / synced.nodes.length
-      canvas.scrollTo({
-        left: CANVAS_PAN_PAD_PX + cx - canvas.clientWidth / 2,
-        top: CANVAS_PAN_PAD_PX + cy - canvas.clientHeight / 2,
-      })
+      fitCanvas(synced.nodes)
     })
     return () => window.cancelAnimationFrame(frame)
-  }, [open, topology, areas, resetHistory])
+  }, [open, topology, areas, resetHistory, fitCanvas])
 
   const nodeById = useMemo(() => {
     const map = new Map<string, PointTopologyNode>()
@@ -742,29 +725,20 @@ export function PointTopologyEditorDialog({
     [draft.edges, selectedEdgeId],
   )
 
-  /** 拖節點、彎線只動畫面位置，不影響衝突節點；只在會改變結果的欄位變動時重算 */
-  const conflictInputs = JSON.stringify([
-    draft.nodes.map((node) => [node.id, node.kind, node.stationId]),
-    draft.edges.map((edge) => [edge.id, edge.fromNodeId, edge.toNodeId, edge.avgTravelTimeSeconds]),
-    draft.conflictNodeRatios,
-  ])
-  const conflictMap = useMemo<ConflictNodeMap>(
-    () => (open ? buildConflictNodes(areas, routes, draft) : { nodes: [], passes: [] }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- draft 由 conflictInputs 代表
-    [open, areas, routes, conflictInputs],
-  )
-  const staleConflictKeys = Object.keys(draft.conflictNodeRatios ?? {}).filter(
-    (key) => !conflictMap.passes.some((pass) => pass.key === key),
-  )
-  const setConflictRatio = (keys: string[], ratio: number | null) =>
-    applyDraft((prev) => {
-      const next = { ...prev.conflictNodeRatios }
-      for (const key of keys) {
-        if (ratio == null) delete next[key]
-        else next[key] = ratio
-      }
-      return { ...prev, conflictNodeRatios: Object.keys(next).length ? next : undefined }
-    })
+  const controlPointsDisabled = useControlPointsDisabled(open)
+  const controlPlan = useControlPointPlan({
+    areas,
+    routes,
+    topology: draft,
+    enabled: open && controlPointsDisabled === false,
+    onPlanned: (controlPoints) => applyDraft((prev) => ({ ...prev, controlPoints })),
+  })
+  const clearPickedPoint = controlPlan.pick
+  // 改選線或節點：控制點的亮線收掉
+  useEffect(() => {
+    if (selectedEdgeId || selectedNodeIds.length) clearPickedPoint(null)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 只在換選取時收
+  }, [selectedEdgeId, selectedNodeIds])
 
   const invalidTravelEdges = useMemo(
     () => listInvalidTravelEdges(draft),
@@ -858,8 +832,8 @@ export function PointTopologyEditorDialog({
     if (!node || !canvas) return
     const pad = CANVAS_PAN_PAD_PX
     // 點位中心對齊可視區正中心
-    const left = pad + node.x - canvas.clientWidth / 2
-    const top = pad + node.y - canvas.clientHeight / 2
+    const left = pad + node.x * zoomScaleRef.current - canvas.clientWidth / 2
+    const top = pad + node.y * zoomScaleRef.current - canvas.clientHeight / 2
     canvas.scrollTo({ left, top, behavior: 'smooth' })
     setSelectedNodeId(nodeId)
     setSelectedEdgeId(null)
@@ -870,8 +844,8 @@ export function PointTopologyEditorDialog({
     if (!canvas) return { x: 0, y: 0 }
     const rect = canvas.getBoundingClientRect()
     return {
-      x: clientX - rect.left + canvas.scrollLeft - CANVAS_PAN_PAD_PX,
-      y: clientY - rect.top + canvas.scrollTop - CANVAS_PAN_PAD_PX,
+      x: (clientX - rect.left + canvas.scrollLeft - CANVAS_PAN_PAD_PX) / zoomScaleRef.current,
+      y: (clientY - rect.top + canvas.scrollTop - CANVAS_PAN_PAD_PX) / zoomScaleRef.current,
     }
   }, [])
 
@@ -1692,7 +1666,16 @@ export function PointTopologyEditorDialog({
           <div
             ref={canvasRef}
             className="absolute inset-0 overflow-auto overscroll-contain bg-[radial-gradient(circle_at_1px_1px,#3f3f46_1px,transparent_0)] [background-size:24px_24px] bg-surface-sub-background [scrollbar-gutter:stable]"
-            onPointerDown={onCanvasBackgroundPointerDown}
+            // 空白處拖曳是框選，平移用滑鼠中鍵
+            onPointerDownCapture={(event) => {
+              if (event.button !== 1) return
+              event.stopPropagation()
+              zoom.startPan(event)
+            }}
+            onPointerDown={(event) => {
+              controlPlan.pick(null)
+              onCanvasBackgroundPointerDown(event)
+            }}
             title={t('mapEditor.pointTopology.panHint')}
           >
             <div
@@ -1710,8 +1693,22 @@ export function PointTopologyEditorDialog({
                   top: canvasSize.pad,
                   width: canvasSize.worldW,
                   height: canvasSize.worldH,
+                  transform: `scale(${zoom.scale})`,
+                  transformOrigin: '0 0',
                 }}
               >
+              <ControlPointOverlay
+                plan={controlPlan}
+                topology={draft}
+                scale={zoom.scale}
+                labelOf={nodeDisplayLabel}
+                onPick={(code) => {
+                  setInspectorTarget(null)
+                  setSelectedEdgeId(null)
+                  setSelectedNodeIds([])
+                  controlPlan.pick(code)
+                }}
+              />
               <svg
                 className="pointer-events-none absolute inset-0 z-[1] overflow-visible"
                 width={canvasSize.worldW}
@@ -1789,8 +1786,7 @@ export function PointTopologyEditorDialog({
                         emphasized={emphasized}
                         dimmed={dimmed}
                         bending={bendingEdgeId === edge.id}
-                        conflictMap={conflictMap}
-                        labelOf={nodeDisplayLabel}
+                        scale={zoom.scale}
                         onDoubleClickEdge={() => {
                           setSelectedEdgeId(edge.id)
                           setSelectedNodeIds([])
@@ -1882,6 +1878,8 @@ export function PointTopologyEditorDialog({
                 // 只有設施類節點才顯示所在 Area 別名——停靠／途經點不屬於任何維修廠區
                 const areaName = node.kind === 'facility' ? areaNameByNodeId.get(node.id) : undefined
                 const displayLabel = nodeDisplayLabel(node.id, node.label)
+                // 縮小時座標小到看不清，只留名稱；放大就回來
+                const nameOnly = zoom.scale < 0.8 && node.kind !== 'cross-waypoint'
                 const linkBlocked =
                   (Boolean(linkDraft)
                     && node.id !== linkDraft!.fromNodeId
@@ -1955,16 +1953,19 @@ export function PointTopologyEditorDialog({
                       setInspectorTarget({ kind: 'node', id: node.id })
                     }}
                   >
-                    <span className="line-clamp-2 max-w-full break-words px-0.5 text-caption-2">
+                    <span
+                      className={nameOnly ? 'whitespace-nowrap text-body-m-bold' : 'line-clamp-2 max-w-full break-words px-0.5 text-caption-2'}
+                      style={nameOnly ? { transform: `scale(${Math.max(0.75, 0.75 / zoom.scale)})` } : undefined}
+                    >
                       {displayLabel}
                     </span>
-                    {field ? (
+                    {field && !nameOnly ? (
                       <span className="mt-0.5 flex flex-col items-center gap-px font-mono text-[7px] font-medium leading-none tabular-nums opacity-95">
                         <span>X {field.xM.toFixed(2)}</span>
                         <span>Y {field.yM.toFixed(2)}</span>
                       </span>
                     ) : null}
-                    {areaName ? (
+                    {areaName && !nameOnly ? (
                       <span className="mt-0.5 line-clamp-1 max-w-full break-words text-[7px] font-semibold leading-none opacity-90">
                         {areaName}
                       </span>
@@ -2051,6 +2052,13 @@ export function PointTopologyEditorDialog({
             </div>
           </div>
 
+          {inspectorTarget ? null : <ControlPointCard plan={controlPlan} labelOf={nodeDisplayLabel} />}
+          <div className={`absolute bottom-3 z-20 flex rounded-lg bg-surface-popup ${inspectorTarget ? 'right-59' : 'right-3'}`}>
+            <IconButton label={t('mapEditor.pointTopology.zoomOut')} icon={<Minus />} size="small" hierarchy="subordinate" variant="icon" onPress={() => zoom.zoomBy(1 / 1.25)} />
+            <IconButton label={t('mapEditor.pointTopology.zoomIn')} icon={<Plus />} size="small" hierarchy="subordinate" variant="icon" onPress={() => zoom.zoomBy(1.25)} />
+            <IconButton label={t('mapEditor.pointTopology.zoomFit')} icon={<Maximize />} size="small" hierarchy="subordinate" variant="icon" onPress={() => zoom.fit(draft.nodes)} />
+          </div>
+
           {/* 語意圖例：預設收合，避免佔畫面 */}
           <div
             className={[
@@ -2065,6 +2073,18 @@ export function PointTopologyEditorDialog({
                   <Button hierarchy="subordinate" variant="standard" onPress={() => setLegendOpen(false)}>{t('mapEditor.pointTopology.collapse')}</Button>
                 </div>
                 <ul className="mt-1.5 space-y-1 text-caption-2 text-text-tertiary">
+                  {controlPlan.enabled ? (
+                    <>
+                      <li className="flex items-start gap-1.5">
+                        <span className="mt-0.5 h-2 w-2 shrink-0 rounded-full bg-text-primary" />
+                        <span>{t('mapEditor.pointTopology.legendControlPoint')}</span>
+                      </li>
+                      <li className="flex items-start gap-1.5">
+                        <span className="mt-0.5 h-2 w-2 shrink-0 rounded-full border border-text-primary" />
+                        <span>{t('mapEditor.pointTopology.legendControlStart')}</span>
+                      </li>
+                    </>
+                  ) : null}
                   <li className="flex items-start gap-1.5">
                     <span
                       className="mt-0.5 h-2 w-2 shrink-0 rounded-full"
@@ -2093,10 +2113,6 @@ export function PointTopologyEditorDialog({
                   <li className="flex items-start gap-1.5">
                     <span className="mt-1 h-0.5 w-3 shrink-0 bg-zinc-400" />
                     <span>{t('mapEditor.pointTopology.legendSolid')}</span>
-                  </li>
-                  <li className="flex items-start gap-1.5">
-                    <span className="mt-0.5 h-2 w-2 shrink-0 rounded-full bg-status-warning" />
-                    <span>{t('mapEditor.pointTopology.legendConflict')}</span>
                   </li>
                 </ul>
               </div>
@@ -2219,12 +2235,6 @@ export function PointTopologyEditorDialog({
                     setInspectorTarget(null)
                   }}
                 />
-                <ConflictNodeList
-                  map={conflictMap}
-                  edge={selectedEdge}
-                  labelOf={nodeDisplayLabel}
-                  onRatioChange={(key, ratio) => setConflictRatio([key], ratio)}
-                />
               </div>
             </aside>
           ) : selectedNode?.kind === 'facility' && inspectorTarget?.kind === 'node' && inspectorTarget.id === selectedNode.id ? (
@@ -2289,8 +2299,8 @@ export function PointTopologyEditorDialog({
           ) : null}
         </div>
 
-        <div className="flex shrink-0 items-center justify-between gap-3 border-t border-border-quaternary px-3 py-2">
-          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-border-quaternary px-3 py-2">
+          <div className="flex min-w-0 flex-auto flex-wrap items-center gap-1.5">
             <Button hierarchy="subordinate" variant="outlined" disabled={!canUndo} onPress={undoDraft} title={t('mapEditor.pointTopology.undoTitle')}>{t('mapEditor.pointTopology.undo')}</Button>
             <Button hierarchy="subordinate" variant="outlined" disabled={!canRedo} onPress={redoDraft} title={t('mapEditor.pointTopology.redoTitle')}>{t('mapEditor.pointTopology.redo')}</Button>
             {hasInvalidTravelTimes ? (
@@ -2299,16 +2309,11 @@ export function PointTopologyEditorDialog({
               </p>
             ) : null}
           </div>
-          {staleConflictKeys.length > 0 ? (
-            <div className="flex items-center gap-2 text-caption-2 text-status-warning">
-              {t('mapEditor.pointTopology.conflictNodeStale', { count: staleConflictKeys.length })}
-              <Button hierarchy="subordinate" variant="text" onPress={() => setConflictRatio(staleConflictKeys, null)}>{t('mapEditor.pointTopology.conflictNodeStaleClear')}</Button>
-            </div>
-          ) : null}
           <div className="flex shrink-0 items-center gap-2">
+            <ControlPointButton plan={controlPlan} />
             <Button hierarchy="subordinate" variant="outlined" onPress={onClose}>{t('mapEditor.pointTopology.cancel')}</Button>
-            <Button hierarchy="subordinate" variant="outlined" disabled={hasInvalidTravelTimes} onPress={() => {
-                if (hasInvalidTravelTimes) return
+            <Button hierarchy="subordinate" variant="outlined" disabled={hasInvalidTravelTimes || controlPlan.outdated} onPress={() => {
+                if (hasInvalidTravelTimes || controlPlan.outdated) return
                 onApply(draft)
               }}>{t('mapEditor.pointTopology.apply')}</Button>
           </div>

@@ -14,6 +14,7 @@ import { MapModule } from '../map/map.module';
 import { TripDelayMonitorService } from './trip-delay-monitor.service';
 import { SystemHealthModule } from '../system-health/system-health.module';
 import { RotationOverlayStore } from './rotation-overlay.store';
+import { ControlPointNodesService } from './control-point-nodes.service';
 
 @Module({
   imports: [
@@ -25,7 +26,7 @@ import { RotationOverlayStore } from './rotation-overlay.store';
     SystemHealthModule,
   ],
   controllers: [DispatchController],
-  providers: [DispatchEngineService, SimulationPlanService, DailyPlanStore, TripDelayMonitorService, RotationOverlayStore],
+  providers: [DispatchEngineService, SimulationPlanService, DailyPlanStore, TripDelayMonitorService, RotationOverlayStore, ControlPointNodesService],
   exports: [DispatchEngineService, DailyPlanStore],
 })
 export class DispatchModule {}

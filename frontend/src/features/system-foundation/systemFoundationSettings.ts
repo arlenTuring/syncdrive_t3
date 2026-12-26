@@ -54,6 +54,8 @@ export type GlobalParamSettings = {
   defaultVehicleSpeedLimitKmh: number
   tripDelayToleranceSeconds: number
   tripMajorDelaySeconds: number
+  /** 停用控制點：路網拓撲不顯示，訂單不帶 payload.nodes */
+  controlPointsDisabled: boolean
 }
 
 export type SystemFoundationSettings = {
@@ -405,6 +407,7 @@ export function createDefaultSystemFoundationSettings(): SystemFoundationSetting
       defaultVehicleSpeedLimitKmh: 40,
       tripDelayToleranceSeconds: 60,
       tripMajorDelaySeconds: 180,
+      controlPointsDisabled: false,
     },
   }
 }

@@ -169,6 +169,7 @@ function build(
   const scheduledOrders = {
     publishDue: jest.fn().mockResolvedValue({ checked: 0, published: [] }),
   };
+  const controlPoints = { nodesFor: jest.fn().mockResolvedValue(new Map()) };
   const engine = new DispatchEngineService(
     shiftService as never,
     orderService as never,
@@ -178,6 +179,7 @@ function build(
     dailyPlans as never,
     scheduledOrders as never,
     { overlaysUntil: jest.fn().mockResolvedValue([]) } as never,
+    controlPoints as never,
   );
   return {
     engine,
@@ -187,6 +189,7 @@ function build(
     orderRepository,
     dailyPlans,
     scheduledOrders,
+    controlPoints,
   };
 }
 
@@ -241,6 +244,20 @@ describe('DispatchEngineService.tick', () => {
     const due = await engine.tick({ now: REFERENCE });
     expect(due.issued).toHaveLength(1);
     expect(created).toHaveLength(1);
+  });
+
+  it('控制點：有結果就帶 nodes（不用等誰也帶空陣列），沒有結果就整欄不帶', async () => {
+    const node = { code: 'C1', at_m: 398, not_before: 1, after: [{ order_id: 'other', past_m: 610 }] };
+    for (const nodes of [[node], [], undefined]) {
+      const { engine, created, controlPoints } = build([trip(12 * 3600 + 60)]);
+      controlPoints.nodesFor.mockImplementation((due: { orderId: string }[]) =>
+        Promise.resolve(new Map(nodes ? due.map((item) => [item.orderId, nodes]) : [])),
+      );
+      await engine.tick({ now: REFERENCE });
+      const payload = created[0]!.payload as unknown as Record<string, unknown>;
+      expect('nodes' in payload).toBe(Boolean(nodes));
+      expect(payload.nodes).toEqual(nodes);
+    }
   });
 
   it('下的單帶每日計畫關聯；當天沒有採用紀錄時採用部署中的班表並記下', async () => {

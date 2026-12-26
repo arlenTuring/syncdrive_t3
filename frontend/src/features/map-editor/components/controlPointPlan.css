@@ -1,0 +1,13 @@
+/* 路線秒數改過、控制點還沒重新規劃：按鈕外圍慢慢發亮，提醒要按 */
+@keyframes control-point-glow {
+  0%, 100% { box-shadow: 0 0 0 0 var(--border-theme-light); }
+  50% { box-shadow: 0 0 0 5px var(--border-theme-light), 0 0 18px 4px var(--border-theme-light); }
+}
+.control-point-glow { border-radius: 8px; animation: control-point-glow 1.8s ease-in-out infinite; }
+/* 規劃出來時輕輕浮現 */
+@keyframes control-point-in { from { opacity: 0; } }
+.control-point { animation: control-point-in 0.3s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .control-point-glow { animation: none; box-shadow: 0 0 0 3px var(--border-theme-light); }
+  .control-point { animation: none; }
+}

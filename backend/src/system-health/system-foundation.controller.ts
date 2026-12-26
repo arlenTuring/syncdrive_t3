@@ -60,6 +60,14 @@ export class SystemFoundationController {
     };
   }
 
+  /** 控制點是否停用：地圖編輯器決定要不要顯示，看得到地圖的人都要讀得到 */
+  @Get('control-points')
+  @RequirePermission('system.foundation.view', 'site.map.view')
+  @ApiOperation({ summary: '控制點是否停用（全域參數）' })
+  async getControlPoints(): Promise<{ disabled: boolean }> {
+    return { disabled: (await this.foundationSettings.get()).globalParams.controlPointsDisabled };
+  }
+
   @AuditAction('SYSTEM_SETTINGS_UPDATE')
   @Put('settings')
   @RequirePermission('system.foundation.edit')

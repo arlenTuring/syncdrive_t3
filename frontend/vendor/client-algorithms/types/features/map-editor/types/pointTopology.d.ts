@@ -19,10 +19,35 @@ export type PointTopologyEdge = {
     curveOffsetX?: number | null;
     curveOffsetY?: number | null;
 };
+export type ControlPointLeg = {
+    stationIds: string[];
+    nodeIds: string[];
+    lengthMeters: number;
+    fromYard: boolean;
+    toYard: boolean;
+    startCode: string | null;
+    points: {
+        code: string;
+        atMeters: number;
+    }[];
+};
+export type ControlPointConflict = {
+    leg: number;
+    other: number;
+    holdMeters: number;
+    fromMeters: number;
+    otherFromMeters: number;
+    otherClearMeters: number;
+};
+export type ControlPoints = {
+    signature: string;
+    legs: ControlPointLeg[];
+    conflicts: ControlPointConflict[];
+};
 export type PointTopology = {
     version: typeof POINT_TOPOLOGY_VERSION;
     nodes: PointTopologyNode[];
     edges: PointTopologyEdge[];
-    conflictNodeRatios?: Record<string, number>;
+    controlPoints?: ControlPoints;
 };
 export declare function emptyPointTopology(): PointTopology;

@@ -75,6 +75,9 @@ export const zhSystemDashboard = {
       degradedTitle: '降級運轉',
       degradedUsage: '降級解除時，車輛恢復使用的車速上限（降級運轉管理）',
       recoverySpeedLimit: '解除後恢復車速上限',
+      controlPointsTitle: '控制點',
+      controlPointsUsage: '停用後，拓樸畫面不顯示控制點，發給車輛的訂單也不帶控制點資訊',
+      controlPointsDisabled: '停用控制點',
     },
     retention: {
       groupDriving: '行車資料',

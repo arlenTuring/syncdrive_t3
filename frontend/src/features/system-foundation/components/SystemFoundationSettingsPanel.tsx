@@ -907,6 +907,24 @@ export function SystemFoundationSettingsPanel() {
                         }
                       />
                     </ParamGroup>
+                    <ParamGroup
+                      title={t('systemFoundationExt.globalParamsExt.controlPointsTitle', { defaultValue: '控制點' })}
+                      usage={t('systemFoundationExt.globalParamsExt.controlPointsUsage', { defaultValue: '停用後，拓樸畫面不顯示控制點，發給車輛的訂單也不帶控制點資訊' })}
+                    >
+                      <ToggleRow
+                        label={t('systemFoundationExt.globalParamsExt.controlPointsDisabled', { defaultValue: '停用控制點' })}
+                        checked={draft.globalParams.controlPointsDisabled}
+                        onChange={(v) =>
+                          setDraft((prev) => ({
+                            ...prev,
+                            globalParams: {
+                              ...prev.globalParams,
+                              controlPointsDisabled: v,
+                            },
+                          }))
+                        }
+                      />
+                    </ParamGroup>
                   </div>
                 </>
               ) : null}

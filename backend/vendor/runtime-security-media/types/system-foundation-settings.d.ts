@@ -41,6 +41,7 @@ export type GlobalParamSettings = {
     defaultVehicleSpeedLimitKmh: number;
     tripDelayToleranceSeconds: number;
     tripMajorDelaySeconds: number;
+    controlPointsDisabled: boolean;
 };
 export type SystemFoundationSettings = {
     locale: LocaleSettings;

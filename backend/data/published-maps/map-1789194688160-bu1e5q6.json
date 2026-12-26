@@ -4,7 +4,7 @@
   "displayName": "地圖_20261112",
   "version": "v0.5",
   "createdAt": "2026-09-12T06:31:28.160Z",
-  "updatedAt": "2026-12-10T13:37:58.341Z",
+  "updatedAt": "2026-12-26T01:27:57.420Z",
   "pixelSize": {
     "width": 3152,
     "height": 642
@@ -13135,7 +13135,1454 @@
         "curveOffsetX": null,
         "curveOffsetY": null
       }
-    ]
+    ],
+    "controlPoints": {
+      "signature": "52a0a7a-2b6d",
+      "legs": [
+        {
+          "stationIds": [
+            "n2w_d",
+            "t3_d"
+          ],
+          "nodeIds": [
+            "091",
+            "157"
+          ],
+          "lengthMeters": 1053.136983478911,
+          "fromYard": false,
+          "toYard": false,
+          "startCode": null,
+          "points": [
+            {
+              "code": "C1",
+              "atMeters": 818
+            }
+          ]
+        },
+        {
+          "stationIds": [
+            "t3_d",
+            "s2w_d"
+          ],
+          "nodeIds": [
+            "157",
+            "095"
+          ],
+          "lengthMeters": 980.0070981722515,
+          "fromYard": false,
+          "toYard": false,
+          "startCode": null,
+          "points": [
+            {
+              "code": "C2",
+              "atMeters": 823
+            }
+          ]
+        },
+        {
+          "stationIds": [
+            "t3_d",
+            "s2w_d2u_back_start",
+            "s2w_d2u_back_end",
+            "s2w_u"
+          ],
+          "nodeIds": [
+            "157",
+            "xcwp:099:lb",
+            "xcwp:099:rt",
+            "096"
+          ],
+          "lengthMeters": 979.5724220899189,
+          "fromYard": false,
+          "toYard": false,
+          "startCode": null,
+          "points": [
+            {
+              "code": "C3",
+              "atMeters": 821
+            }
+          ]
+        },
+        {
+          "stationIds": [
+            "n2w_u",
+            "n2w_u2d_go_start",
+            "n2w_u2d_go_end",
+            "t3_d"
+          ],
+          "nodeIds": [
+            "093",
+            "xcwp:072:rb",
+            "xcwp:072:lt",
+            "157"
+          ],
+          "lengthMeters": 1051.4608752626436,
+          "fromYard": false,
+          "toYard": false,
+          "startCode": null,
+          "points": [
+            {
+              "code": "C4",
+              "atMeters": 816
+            }
+          ]
+        },
+        {
+          "stationIds": [
+            "s2w_d",
+            "s2w_d2u_go_start",
+            "s2w_d2u_go_end",
+            "t3_u"
+          ],
+          "nodeIds": [
+            "095",
+            "xcwp:099:rb",
+            "xcwp:099:lt",
+            "156"
+          ],
+          "lengthMeters": 945.6539274420805,
+          "fromYard": false,
+          "toYard": false,
+          "startCode": null,
+          "points": [
+            {
+              "code": "C5",
+              "atMeters": 808
+            }
+          ]
+        },
+        {
+          "stationIds": [
+            "t3_u",
+            "n2w_u2d_back_start",
+            "n2w_u2d_back_end",
+            "n2w_d"
+          ],
+          "nodeIds": [
+            "156",
+            "xcwp:072:lb",
+            "xcwp:072:rt",
+            "091"
+          ],
+          "lengthMeters": 1077.178182246221,
+          "fromYard": false,
+          "toYard": false,
+          "startCode": null,
+          "points": [
+            {
+              "code": "C6",
+              "atMeters": 177
+            },
+            {
+              "code": "C7",
+              "atMeters": 950
+            }
+          ]
+        },
+        {
+          "stationIds": [
+            "t3_u",
+            "n2w_u"
+          ],
+          "nodeIds": [
+            "156",
+            "093"
+          ],
+          "lengthMeters": 1075.803552087135,
+          "fromYard": false,
+          "toYard": false,
+          "startCode": null,
+          "points": [
+            {
+              "code": "C8",
+              "atMeters": 177
+            },
+            {
+              "code": "C9",
+              "atMeters": 950
+            }
+          ]
+        },
+        {
+          "stationIds": [
+            "s2w_u",
+            "t3_u"
+          ],
+          "nodeIds": [
+            "096",
+            "156"
+          ],
+          "lengthMeters": 944.9589122756526,
+          "fromYard": false,
+          "toYard": false,
+          "startCode": null,
+          "points": [
+            {
+              "code": "C10",
+              "atMeters": 808
+            }
+          ]
+        },
+        {
+          "stationIds": [
+            "n2w_d",
+            "charge_and_wash_waypoint"
+          ],
+          "nodeIds": [
+            "091",
+            "160"
+          ],
+          "lengthMeters": 127.93579004666748,
+          "fromYard": false,
+          "toYard": true,
+          "startCode": "S1",
+          "points": []
+        },
+        {
+          "stationIds": [
+            "t3_d",
+            "maintain_dispatch_waypoint"
+          ],
+          "nodeIds": [
+            "157",
+            "161"
+          ],
+          "lengthMeters": 129.5911669536855,
+          "fromYard": false,
+          "toYard": true,
+          "startCode": "S2",
+          "points": []
+        },
+        {
+          "stationIds": [
+            "t3_u",
+            "maintain_dispatch_waypoint"
+          ],
+          "nodeIds": [
+            "156",
+            "161"
+          ],
+          "lengthMeters": 100.21023930748355,
+          "fromYard": false,
+          "toYard": true,
+          "startCode": "S3",
+          "points": []
+        },
+        {
+          "stationIds": [
+            "charge_and_wash_waypoint",
+            "n2w_d"
+          ],
+          "nodeIds": [
+            "160",
+            "091"
+          ],
+          "lengthMeters": 127.93800774996032,
+          "fromYard": true,
+          "toYard": false,
+          "startCode": "S4",
+          "points": []
+        },
+        {
+          "stationIds": [
+            "maintain_dispatch_waypoint",
+            "t3_d"
+          ],
+          "nodeIds": [
+            "161",
+            "157"
+          ],
+          "lengthMeters": 129.59116256960922,
+          "fromYard": true,
+          "toYard": false,
+          "startCode": "S5",
+          "points": []
+        },
+        {
+          "stationIds": [
+            "maintain_dispatch_waypoint",
+            "t3_u"
+          ],
+          "nodeIds": [
+            "161",
+            "156"
+          ],
+          "lengthMeters": 100.2095905740725,
+          "fromYard": true,
+          "toYard": false,
+          "startCode": "S6",
+          "points": []
+        },
+        {
+          "stationIds": [
+            "charge_and_wash_waypoint",
+            "n2w_u"
+          ],
+          "nodeIds": [
+            "160",
+            "093"
+          ],
+          "lengthMeters": 126.26093820609238,
+          "fromYard": true,
+          "toYard": false,
+          "startCode": "S7",
+          "points": []
+        },
+        {
+          "stationIds": [
+            "n2w_u",
+            "charge_and_wash_waypoint"
+          ],
+          "nodeIds": [
+            "093",
+            "160"
+          ],
+          "lengthMeters": 126.25968183040004,
+          "fromYard": false,
+          "toYard": true,
+          "startCode": "S8",
+          "points": []
+        }
+      ],
+      "conflicts": [
+        {
+          "leg": 0,
+          "other": 1,
+          "holdMeters": 818,
+          "fromMeters": 1046,
+          "otherFromMeters": 0,
+          "otherClearMeters": 8
+        },
+        {
+          "leg": 1,
+          "other": 0,
+          "holdMeters": 0,
+          "fromMeters": 0,
+          "otherFromMeters": 1046,
+          "otherClearMeters": 1054
+        },
+        {
+          "leg": 0,
+          "other": 2,
+          "holdMeters": 818,
+          "fromMeters": 1046,
+          "otherFromMeters": 0,
+          "otherClearMeters": 8
+        },
+        {
+          "leg": 2,
+          "other": 0,
+          "holdMeters": 0,
+          "fromMeters": 0,
+          "otherFromMeters": 1046,
+          "otherClearMeters": 1054
+        },
+        {
+          "leg": 0,
+          "other": 3,
+          "holdMeters": 0,
+          "fromMeters": 75,
+          "otherFromMeters": 73,
+          "otherClearMeters": 81
+        },
+        {
+          "leg": 3,
+          "other": 0,
+          "holdMeters": 0,
+          "fromMeters": 73,
+          "otherFromMeters": 75,
+          "otherClearMeters": 83
+        },
+        {
+          "leg": 0,
+          "other": 5,
+          "holdMeters": 0,
+          "fromMeters": 0,
+          "otherFromMeters": 952,
+          "otherClearMeters": 1077
+        },
+        {
+          "leg": 0,
+          "other": 5,
+          "holdMeters": 818,
+          "fromMeters": 820,
+          "otherFromMeters": 179,
+          "otherClearMeters": 249
+        },
+        {
+          "leg": 5,
+          "other": 0,
+          "holdMeters": 950,
+          "fromMeters": 952,
+          "otherFromMeters": 0,
+          "otherClearMeters": 125
+        },
+        {
+          "leg": 5,
+          "other": 0,
+          "holdMeters": 177,
+          "fromMeters": 179,
+          "otherFromMeters": 820,
+          "otherClearMeters": 897
+        },
+        {
+          "leg": 0,
+          "other": 6,
+          "holdMeters": 0,
+          "fromMeters": 70,
+          "otherFromMeters": 952,
+          "otherClearMeters": 1002
+        },
+        {
+          "leg": 0,
+          "other": 6,
+          "holdMeters": 818,
+          "fromMeters": 820,
+          "otherFromMeters": 179,
+          "otherClearMeters": 249
+        },
+        {
+          "leg": 6,
+          "other": 0,
+          "holdMeters": 950,
+          "fromMeters": 952,
+          "otherFromMeters": 70,
+          "otherClearMeters": 125
+        },
+        {
+          "leg": 6,
+          "other": 0,
+          "holdMeters": 177,
+          "fromMeters": 179,
+          "otherFromMeters": 820,
+          "otherClearMeters": 897
+        },
+        {
+          "leg": 0,
+          "other": 9,
+          "holdMeters": 818,
+          "fromMeters": 1046,
+          "otherFromMeters": 0,
+          "otherClearMeters": 8
+        },
+        {
+          "leg": 9,
+          "other": 0,
+          "holdMeters": 0,
+          "fromMeters": 0,
+          "otherFromMeters": 1046,
+          "otherClearMeters": 1054
+        },
+        {
+          "leg": 0,
+          "other": 11,
+          "holdMeters": 0,
+          "fromMeters": 0,
+          "otherFromMeters": 6,
+          "otherClearMeters": 127
+        },
+        {
+          "leg": 11,
+          "other": 0,
+          "holdMeters": 0,
+          "fromMeters": 6,
+          "otherFromMeters": 0,
+          "otherClearMeters": 116
+        },
+        {
+          "leg": 0,
+          "other": 12,
+          "holdMeters": 818,
+          "fromMeters": 1043,
+          "otherFromMeters": 119,
+          "otherClearMeters": 129
+        },
+        {
+          "leg": 12,
+          "other": 0,
+          "holdMeters": 0,
+          "fromMeters": 119,
+          "otherFromMeters": 1043,
+          "otherClearMeters": 1053
+        },
+        {
+          "leg": 0,
+          "other": 14,
+          "holdMeters": 0,
+          "fromMeters": 75,
+          "otherFromMeters": 6,
+          "otherClearMeters": 48
+        },
+        {
+          "leg": 14,
+          "other": 0,
+          "holdMeters": 0,
+          "fromMeters": 6,
+          "otherFromMeters": 75,
+          "otherClearMeters": 116
+        },
+        {
+          "leg": 0,
+          "other": 15,
+          "holdMeters": 0,
+          "fromMeters": 75,
+          "otherFromMeters": 73,
+          "otherClearMeters": 81
+        },
+        {
+          "leg": 15,
+          "other": 0,
+          "holdMeters": 0,
+          "fromMeters": 73,
+          "otherFromMeters": 75,
+          "otherClearMeters": 83
+        },
+        {
+          "leg": 1,
+          "other": 3,
+          "holdMeters": 0,
+          "fromMeters": 0,
+          "otherFromMeters": 1044,
+          "otherClearMeters": 1052
+        },
+        {
+          "leg": 3,
+          "other": 1,
+          "holdMeters": 816,
+          "fromMeters": 1044,
+          "otherFromMeters": 0,
+          "otherClearMeters": 8
+        },
+        {
+          "leg": 1,
+          "other": 4,
+          "holdMeters": 0,
+          "fromMeters": 108,
+          "otherFromMeters": 810,
+          "otherClearMeters": 856
+        },
+        {
+          "leg": 1,
+          "other": 4,
+          "holdMeters": 823,
+          "fromMeters": 825,
+          "otherFromMeters": 0,
+          "otherClearMeters": 151
+        },
+        {
+          "leg": 4,
+          "other": 1,
+          "holdMeters": 808,
+          "fromMeters": 810,
+          "otherFromMeters": 108,
+          "otherClearMeters": 163
+        },
+        {
+          "leg": 4,
+          "other": 1,
+          "holdMeters": 0,
+          "fromMeters": 0,
+          "otherFromMeters": 825,
+          "otherClearMeters": 980
+        },
+        {
+          "leg": 1,
+          "other": 7,
+          "holdMeters": 0,
+          "fromMeters": 107,
+          "otherFromMeters": 810,
+          "otherClearMeters": 856
+        },
+        {
+          "leg": 7,
+          "other": 1,
+          "holdMeters": 808,
+          "fromMeters": 810,
+          "otherFromMeters": 107,
+          "otherClearMeters": 163
+        },
+        {
+          "leg": 1,
+          "other": 10,
+          "holdMeters": 0,
+          "fromMeters": 51,
+          "otherFromMeters": 18,
+          "otherClearMeters": 26
+        },
+        {
+          "leg": 10,
+          "other": 1,
+          "holdMeters": 0,
+          "fromMeters": 18,
+          "otherFromMeters": 51,
+          "otherClearMeters": 59
+        },
+        {
+          "leg": 1,
+          "other": 12,
+          "holdMeters": 0,
+          "fromMeters": 0,
+          "otherFromMeters": 0,
+          "otherClearMeters": 129
+        },
+        {
+          "leg": 12,
+          "other": 1,
+          "holdMeters": 0,
+          "fromMeters": 0,
+          "otherFromMeters": 0,
+          "otherClearMeters": 125
+        },
+        {
+          "leg": 1,
+          "other": 13,
+          "holdMeters": 0,
+          "fromMeters": 52,
+          "otherFromMeters": 0,
+          "otherClearMeters": 75
+        },
+        {
+          "leg": 13,
+          "other": 1,
+          "holdMeters": 0,
+          "fromMeters": 0,
+          "otherFromMeters": 52,
+          "otherClearMeters": 126
+        },
+        {
+          "leg": 2,
+          "other": 3,
+          "holdMeters": 0,
+          "fromMeters": 0,
+          "otherFromMeters": 1044,
+          "otherClearMeters": 1052
+        },
+        {
+          "leg": 3,
+          "other": 2,
+          "holdMeters": 816,
+          "fromMeters": 1044,
+          "otherFromMeters": 0,
+          "otherClearMeters": 8
+        },
+        {
+          "leg": 2,
+          "other": 4,
+          "holdMeters": 0,
+          "fromMeters": 108,
+          "otherFromMeters": 810,
+          "otherClearMeters": 856
+        },
+        {
+          "leg": 2,
+          "other": 4,
+          "holdMeters": 821,
+          "fromMeters": 823,
+          "otherFromMeters": 108,
+          "otherClearMeters": 153
+        },
+        {
+          "leg": 4,
+          "other": 2,
+          "holdMeters": 808,
+          "fromMeters": 810,
+          "otherFromMeters": 108,
+          "otherClearMeters": 163
+        },
+        {
+          "leg": 4,
+          "other": 2,
+          "holdMeters": 0,
+          "fromMeters": 108,
+          "otherFromMeters": 823,
+          "otherClearMeters": 868
+        },
+        {
+          "leg": 2,
+          "other": 7,
+          "holdMeters": 0,
+          "fromMeters": 107,
+          "otherFromMeters": 810,
+          "otherClearMeters": 856
+        },
+        {
+          "leg": 2,
+          "other": 7,
+          "holdMeters": 821,
+          "fromMeters": 827,
+          "otherFromMeters": 0,
+          "otherClearMeters": 150
+        },
+        {
+          "leg": 7,
+          "other": 2,
+          "holdMeters": 808,
+          "fromMeters": 810,
+          "otherFromMeters": 107,
+          "otherClearMeters": 163
+        },
+        {
+          "leg": 7,
+          "other": 2,
+          "holdMeters": 0,
+          "fromMeters": 0,
+          "otherFromMeters": 827,
+          "otherClearMeters": 979
+        },
+        {
+          "leg": 2,
+          "other": 10,
+          "holdMeters": 0,
+          "fromMeters": 51,
+          "otherFromMeters": 18,
+          "otherClearMeters": 26
+        },
+        {
+          "leg": 10,
+          "other": 2,
+          "holdMeters": 0,
+          "fromMeters": 18,
+          "otherFromMeters": 51,
+          "otherClearMeters": 59
+        },
+        {
+          "leg": 2,
+          "other": 12,
+          "holdMeters": 0,
+          "fromMeters": 0,
+          "otherFromMeters": 0,
+          "otherClearMeters": 129
+        },
+        {
+          "leg": 12,
+          "other": 2,
+          "holdMeters": 0,
+          "fromMeters": 0,
+          "otherFromMeters": 0,
+          "otherClearMeters": 125
+        },
+        {
+          "leg": 2,
+          "other": 13,
+          "holdMeters": 0,
+          "fromMeters": 52,
+          "otherFromMeters": 0,
+          "otherClearMeters": 75
+        },
+        {
+          "leg": 13,
+          "other": 2,
+          "holdMeters": 0,
+          "fromMeters": 0,
+          "otherFromMeters": 52,
+          "otherClearMeters": 126
+        },
+        {
+          "leg": 3,
+          "other": 5,
+          "holdMeters": 0,
+          "fromMeters": 82,
+          "otherFromMeters": 952,
+          "otherClearMeters": 988
+        },
+        {
+          "leg": 3,
+          "other": 5,
+          "holdMeters": 816,
+          "fromMeters": 818,
+          "otherFromMeters": 179,
+          "otherClearMeters": 249
+        },
+        {
+          "leg": 5,
+          "other": 3,
+          "holdMeters": 950,
+          "fromMeters": 952,
+          "otherFromMeters": 82,
+          "otherClearMeters": 123
+        },
+        {
+          "leg": 5,
+          "other": 3,
+          "holdMeters": 177,
+          "fromMeters": 179,
+          "otherFromMeters": 818,
+          "otherClearMeters": 895
+        },
+        {
+          "leg": 3,
+          "other": 6,
+          "holdMeters": 0,
+          "fromMeters": 0,
+          "otherFromMeters": 952,
+          "otherClearMeters": 1075
+        },
+        {
+          "leg": 3,
+          "other": 6,
+          "holdMeters": 816,
+          "fromMeters": 818,
+          "otherFromMeters": 179,
+          "otherClearMeters": 249
+        },
+        {
+          "leg": 6,
+          "other": 3,
+          "holdMeters": 950,
+          "fromMeters": 952,
+          "otherFromMeters": 0,
+          "otherClearMeters": 123
+        },
+        {
+          "leg": 6,
+          "other": 3,
+          "holdMeters": 177,
+          "fromMeters": 179,
+          "otherFromMeters": 818,
+          "otherClearMeters": 895
+        },
+        {
+          "leg": 3,
+          "other": 8,
+          "holdMeters": 0,
+          "fromMeters": 73,
+          "otherFromMeters": 75,
+          "otherClearMeters": 83
+        },
+        {
+          "leg": 8,
+          "other": 3,
+          "holdMeters": 0,
+          "fromMeters": 75,
+          "otherFromMeters": 73,
+          "otherClearMeters": 81
+        },
+        {
+          "leg": 3,
+          "other": 9,
+          "holdMeters": 816,
+          "fromMeters": 1044,
+          "otherFromMeters": 0,
+          "otherClearMeters": 8
+        },
+        {
+          "leg": 9,
+          "other": 3,
+          "holdMeters": 0,
+          "fromMeters": 0,
+          "otherFromMeters": 1044,
+          "otherClearMeters": 1052
+        },
+        {
+          "leg": 3,
+          "other": 11,
+          "holdMeters": 0,
+          "fromMeters": 73,
+          "otherFromMeters": 6,
+          "otherClearMeters": 48
+        },
+        {
+          "leg": 11,
+          "other": 3,
+          "holdMeters": 0,
+          "fromMeters": 6,
+          "otherFromMeters": 73,
+          "otherClearMeters": 114
+        },
+        {
+          "leg": 3,
+          "other": 12,
+          "holdMeters": 816,
+          "fromMeters": 1041,
+          "otherFromMeters": 119,
+          "otherClearMeters": 129
+        },
+        {
+          "leg": 12,
+          "other": 3,
+          "holdMeters": 0,
+          "fromMeters": 119,
+          "otherFromMeters": 1041,
+          "otherClearMeters": 1051
+        },
+        {
+          "leg": 3,
+          "other": 14,
+          "holdMeters": 0,
+          "fromMeters": 0,
+          "otherFromMeters": 6,
+          "otherClearMeters": 126
+        },
+        {
+          "leg": 14,
+          "other": 3,
+          "holdMeters": 0,
+          "fromMeters": 6,
+          "otherFromMeters": 0,
+          "otherClearMeters": 114
+        },
+        {
+          "leg": 4,
+          "other": 5,
+          "holdMeters": 808,
+          "fromMeters": 938,
+          "otherFromMeters": 0,
+          "otherClearMeters": 8
+        },
+        {
+          "leg": 5,
+          "other": 4,
+          "holdMeters": 0,
+          "fromMeters": 0,
+          "otherFromMeters": 938,
+          "otherClearMeters": 946
+        },
+        {
+          "leg": 4,
+          "other": 6,
+          "holdMeters": 808,
+          "fromMeters": 938,
+          "otherFromMeters": 0,
+          "otherClearMeters": 8
+        },
+        {
+          "leg": 6,
+          "other": 4,
+          "holdMeters": 0,
+          "fromMeters": 0,
+          "otherFromMeters": 938,
+          "otherClearMeters": 946
+        },
+        {
+          "leg": 4,
+          "other": 7,
+          "holdMeters": 0,
+          "fromMeters": 112,
+          "otherFromMeters": 108,
+          "otherClearMeters": 116
+        },
+        {
+          "leg": 7,
+          "other": 4,
+          "holdMeters": 0,
+          "fromMeters": 108,
+          "otherFromMeters": 112,
+          "otherClearMeters": 120
+        },
+        {
+          "leg": 4,
+          "other": 10,
+          "holdMeters": 808,
+          "fromMeters": 877,
+          "otherFromMeters": 0,
+          "otherClearMeters": 63
+        },
+        {
+          "leg": 10,
+          "other": 4,
+          "holdMeters": 0,
+          "fromMeters": 0,
+          "otherFromMeters": 877,
+          "otherClearMeters": 945
+        },
+        {
+          "leg": 4,
+          "other": 13,
+          "holdMeters": 808,
+          "fromMeters": 877,
+          "otherFromMeters": 32,
+          "otherClearMeters": 40
+        },
+        {
+          "leg": 13,
+          "other": 4,
+          "holdMeters": 0,
+          "fromMeters": 32,
+          "otherFromMeters": 877,
+          "otherClearMeters": 885
+        },
+        {
+          "leg": 5,
+          "other": 7,
+          "holdMeters": 0,
+          "fromMeters": 0,
+          "otherFromMeters": 937,
+          "otherClearMeters": 945
+        },
+        {
+          "leg": 7,
+          "other": 5,
+          "holdMeters": 808,
+          "fromMeters": 937,
+          "otherFromMeters": 0,
+          "otherClearMeters": 8
+        },
+        {
+          "leg": 5,
+          "other": 8,
+          "holdMeters": 950,
+          "fromMeters": 959,
+          "otherFromMeters": 0,
+          "otherClearMeters": 113
+        },
+        {
+          "leg": 8,
+          "other": 5,
+          "holdMeters": 0,
+          "fromMeters": 0,
+          "otherFromMeters": 959,
+          "otherClearMeters": 1077
+        },
+        {
+          "leg": 5,
+          "other": 10,
+          "holdMeters": 0,
+          "fromMeters": 0,
+          "otherFromMeters": 0,
+          "otherClearMeters": 2
+        },
+        {
+          "leg": 10,
+          "other": 5,
+          "holdMeters": 0,
+          "fromMeters": 0,
+          "otherFromMeters": 0,
+          "otherClearMeters": 2
+        },
+        {
+          "leg": 5,
+          "other": 11,
+          "holdMeters": 950,
+          "fromMeters": 959,
+          "otherFromMeters": 10,
+          "otherClearMeters": 18
+        },
+        {
+          "leg": 11,
+          "other": 5,
+          "holdMeters": 0,
+          "fromMeters": 10,
+          "otherFromMeters": 959,
+          "otherClearMeters": 967
+        },
+        {
+          "leg": 5,
+          "other": 13,
+          "holdMeters": 0,
+          "fromMeters": 0,
+          "otherFromMeters": 93,
+          "otherClearMeters": 101
+        },
+        {
+          "leg": 13,
+          "other": 5,
+          "holdMeters": 0,
+          "fromMeters": 93,
+          "otherFromMeters": 0,
+          "otherClearMeters": 8
+        },
+        {
+          "leg": 5,
+          "other": 14,
+          "holdMeters": 950,
+          "fromMeters": 959,
+          "otherFromMeters": 10,
+          "otherClearMeters": 18
+        },
+        {
+          "leg": 14,
+          "other": 5,
+          "holdMeters": 0,
+          "fromMeters": 10,
+          "otherFromMeters": 959,
+          "otherClearMeters": 967
+        },
+        {
+          "leg": 5,
+          "other": 15,
+          "holdMeters": 950,
+          "fromMeters": 959,
+          "otherFromMeters": 82,
+          "otherClearMeters": 111
+        },
+        {
+          "leg": 15,
+          "other": 5,
+          "holdMeters": 0,
+          "fromMeters": 82,
+          "otherFromMeters": 959,
+          "otherClearMeters": 988
+        },
+        {
+          "leg": 6,
+          "other": 7,
+          "holdMeters": 0,
+          "fromMeters": 0,
+          "otherFromMeters": 937,
+          "otherClearMeters": 945
+        },
+        {
+          "leg": 7,
+          "other": 6,
+          "holdMeters": 808,
+          "fromMeters": 937,
+          "otherFromMeters": 0,
+          "otherClearMeters": 8
+        },
+        {
+          "leg": 6,
+          "other": 8,
+          "holdMeters": 950,
+          "fromMeters": 959,
+          "otherFromMeters": 70,
+          "otherClearMeters": 113
+        },
+        {
+          "leg": 8,
+          "other": 6,
+          "holdMeters": 0,
+          "fromMeters": 70,
+          "otherFromMeters": 959,
+          "otherClearMeters": 1002
+        },
+        {
+          "leg": 6,
+          "other": 10,
+          "holdMeters": 0,
+          "fromMeters": 0,
+          "otherFromMeters": 0,
+          "otherClearMeters": 2
+        },
+        {
+          "leg": 10,
+          "other": 6,
+          "holdMeters": 0,
+          "fromMeters": 0,
+          "otherFromMeters": 0,
+          "otherClearMeters": 2
+        },
+        {
+          "leg": 6,
+          "other": 11,
+          "holdMeters": 950,
+          "fromMeters": 959,
+          "otherFromMeters": 10,
+          "otherClearMeters": 18
+        },
+        {
+          "leg": 11,
+          "other": 6,
+          "holdMeters": 0,
+          "fromMeters": 10,
+          "otherFromMeters": 959,
+          "otherClearMeters": 967
+        },
+        {
+          "leg": 6,
+          "other": 13,
+          "holdMeters": 0,
+          "fromMeters": 0,
+          "otherFromMeters": 93,
+          "otherClearMeters": 101
+        },
+        {
+          "leg": 13,
+          "other": 6,
+          "holdMeters": 0,
+          "fromMeters": 93,
+          "otherFromMeters": 0,
+          "otherClearMeters": 8
+        },
+        {
+          "leg": 6,
+          "other": 14,
+          "holdMeters": 950,
+          "fromMeters": 959,
+          "otherFromMeters": 10,
+          "otherClearMeters": 18
+        },
+        {
+          "leg": 14,
+          "other": 6,
+          "holdMeters": 0,
+          "fromMeters": 10,
+          "otherFromMeters": 959,
+          "otherClearMeters": 967
+        },
+        {
+          "leg": 6,
+          "other": 15,
+          "holdMeters": 950,
+          "fromMeters": 959,
+          "otherFromMeters": 0,
+          "otherClearMeters": 111
+        },
+        {
+          "leg": 15,
+          "other": 6,
+          "holdMeters": 0,
+          "fromMeters": 0,
+          "otherFromMeters": 959,
+          "otherClearMeters": 1075
+        },
+        {
+          "leg": 7,
+          "other": 10,
+          "holdMeters": 808,
+          "fromMeters": 876,
+          "otherFromMeters": 0,
+          "otherClearMeters": 63
+        },
+        {
+          "leg": 10,
+          "other": 7,
+          "holdMeters": 0,
+          "fromMeters": 0,
+          "otherFromMeters": 876,
+          "otherClearMeters": 944
+        },
+        {
+          "leg": 7,
+          "other": 13,
+          "holdMeters": 808,
+          "fromMeters": 876,
+          "otherFromMeters": 32,
+          "otherClearMeters": 40
+        },
+        {
+          "leg": 13,
+          "other": 7,
+          "holdMeters": 0,
+          "fromMeters": 32,
+          "otherFromMeters": 876,
+          "otherClearMeters": 884
+        },
+        {
+          "leg": 8,
+          "other": 11,
+          "holdMeters": 0,
+          "fromMeters": 0,
+          "otherFromMeters": 0,
+          "otherClearMeters": 127
+        },
+        {
+          "leg": 11,
+          "other": 8,
+          "holdMeters": 0,
+          "fromMeters": 0,
+          "otherFromMeters": 0,
+          "otherClearMeters": 127
+        },
+        {
+          "leg": 8,
+          "other": 14,
+          "holdMeters": 0,
+          "fromMeters": 75,
+          "otherFromMeters": 0,
+          "otherClearMeters": 48
+        },
+        {
+          "leg": 14,
+          "other": 8,
+          "holdMeters": 0,
+          "fromMeters": 0,
+          "otherFromMeters": 75,
+          "otherClearMeters": 127
+        },
+        {
+          "leg": 8,
+          "other": 15,
+          "holdMeters": 0,
+          "fromMeters": 75,
+          "otherFromMeters": 73,
+          "otherClearMeters": 81
+        },
+        {
+          "leg": 15,
+          "other": 8,
+          "holdMeters": 0,
+          "fromMeters": 73,
+          "otherFromMeters": 75,
+          "otherClearMeters": 83
+        },
+        {
+          "leg": 9,
+          "other": 10,
+          "holdMeters": 0,
+          "fromMeters": 54,
+          "otherFromMeters": 25,
+          "otherClearMeters": 33
+        },
+        {
+          "leg": 10,
+          "other": 9,
+          "holdMeters": 0,
+          "fromMeters": 25,
+          "otherFromMeters": 54,
+          "otherClearMeters": 62
+        },
+        {
+          "leg": 9,
+          "other": 12,
+          "holdMeters": 0,
+          "fromMeters": 0,
+          "otherFromMeters": 0,
+          "otherClearMeters": 129
+        },
+        {
+          "leg": 12,
+          "other": 9,
+          "holdMeters": 0,
+          "fromMeters": 0,
+          "otherFromMeters": 0,
+          "otherClearMeters": 129
+        },
+        {
+          "leg": 9,
+          "other": 13,
+          "holdMeters": 0,
+          "fromMeters": 54,
+          "otherFromMeters": 0,
+          "otherClearMeters": 70
+        },
+        {
+          "leg": 13,
+          "other": 9,
+          "holdMeters": 0,
+          "fromMeters": 0,
+          "otherFromMeters": 54,
+          "otherClearMeters": 129
+        },
+        {
+          "leg": 10,
+          "other": 12,
+          "holdMeters": 0,
+          "fromMeters": 25,
+          "otherFromMeters": 0,
+          "otherClearMeters": 70
+        },
+        {
+          "leg": 12,
+          "other": 10,
+          "holdMeters": 0,
+          "fromMeters": 0,
+          "otherFromMeters": 25,
+          "otherClearMeters": 100
+        },
+        {
+          "leg": 10,
+          "other": 13,
+          "holdMeters": 0,
+          "fromMeters": 0,
+          "otherFromMeters": 0,
+          "otherClearMeters": 100
+        },
+        {
+          "leg": 13,
+          "other": 10,
+          "holdMeters": 0,
+          "fromMeters": 0,
+          "otherFromMeters": 0,
+          "otherClearMeters": 100
+        },
+        {
+          "leg": 11,
+          "other": 11,
+          "holdMeters": 0,
+          "fromMeters": 0,
+          "otherFromMeters": 0,
+          "otherClearMeters": 12
+        },
+        {
+          "leg": 11,
+          "other": 14,
+          "holdMeters": 0,
+          "fromMeters": 0,
+          "otherFromMeters": 0,
+          "otherClearMeters": 12
+        },
+        {
+          "leg": 14,
+          "other": 11,
+          "holdMeters": 0,
+          "fromMeters": 0,
+          "otherFromMeters": 0,
+          "otherClearMeters": 12
+        },
+        {
+          "leg": 11,
+          "other": 15,
+          "holdMeters": 0,
+          "fromMeters": 0,
+          "otherFromMeters": 73,
+          "otherClearMeters": 126
+        },
+        {
+          "leg": 15,
+          "other": 11,
+          "holdMeters": 0,
+          "fromMeters": 73,
+          "otherFromMeters": 0,
+          "otherClearMeters": 48
+        },
+        {
+          "leg": 12,
+          "other": 12,
+          "holdMeters": 0,
+          "fromMeters": 0,
+          "otherFromMeters": 0,
+          "otherClearMeters": 12
+        },
+        {
+          "leg": 12,
+          "other": 13,
+          "holdMeters": 0,
+          "fromMeters": 0,
+          "otherFromMeters": 0,
+          "otherClearMeters": 12
+        },
+        {
+          "leg": 13,
+          "other": 12,
+          "holdMeters": 0,
+          "fromMeters": 0,
+          "otherFromMeters": 0,
+          "otherClearMeters": 12
+        },
+        {
+          "leg": 13,
+          "other": 13,
+          "holdMeters": 0,
+          "fromMeters": 0,
+          "otherFromMeters": 0,
+          "otherClearMeters": 12
+        },
+        {
+          "leg": 14,
+          "other": 14,
+          "holdMeters": 0,
+          "fromMeters": 0,
+          "otherFromMeters": 0,
+          "otherClearMeters": 12
+        },
+        {
+          "leg": 14,
+          "other": 15,
+          "holdMeters": 0,
+          "fromMeters": 0,
+          "otherFromMeters": 0,
+          "otherClearMeters": 126
+        },
+        {
+          "leg": 15,
+          "other": 14,
+          "holdMeters": 0,
+          "fromMeters": 0,
+          "otherFromMeters": 0,
+          "otherClearMeters": 126
+        }
+      ]
+    }
   },
   "idHighWater": 194
 }

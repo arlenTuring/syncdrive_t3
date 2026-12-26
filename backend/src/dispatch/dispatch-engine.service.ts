@@ -48,6 +48,8 @@ import {
 } from '../operating-day/operating-day';
 import { ScheduledOrderService } from '../order/scheduled-order.service';
 import { RotationOverlayStore } from './rotation-overlay.store';
+import { ControlPointNodesService } from './control-point-nodes.service';
+import type { ControlPointNode } from '@syncdrive/schedule-engine-core';
 import { applyRotationOverlay, assignByHandover, fleetAfterRotations } from '@syncdrive/dispatch-rotation-core';
 
 type ShiftSource = Awaited<ReturnType<OperationShiftService['getShiftTrips']>>;
@@ -129,6 +131,7 @@ export class DispatchEngineService implements OnModuleInit, OnModuleDestroy {
     private readonly dailyPlans: DailyPlanStore,
     private readonly scheduledOrders: ScheduledOrderService,
     private readonly rotationOverlays: RotationOverlayStore,
+    private readonly controlPoints: ControlPointNodesService,
     @Optional() private readonly invalidation?: DatasourceInvalidationService,
   ) {}
 
@@ -548,14 +551,23 @@ export class DispatchEngineService implements OnModuleInit, OnModuleDestroy {
     const plan = await this.buildPlan(source, reference, { rotationOverlay: false });
     const existing = await this.orderRepository.findOne({ where: { id: item.orderId }, select: { id: true } });
     if (existing) return;
-    await this.issueOrder(item, {
-      shiftId: plan.shiftId,
-      shiftName: plan.shiftName,
-      operatingDay: day,
-      planDigest: planDigestOf(plan.planned),
-      planVersion: plan.planVersion,
-      mapId: resolveMapIdFromShiftBody(source.body),
-    });
+    const mapId = resolveMapIdFromShiftBody(source.body);
+    // 控制點的先後要看換過車之後的計畫；這張調車單改過時刻，用改過的
+    const adopted = await this.buildPlan(source, reference);
+    const others = adopted.planned.filter((other) => other.orderId !== item.orderId);
+    const nodes = await this.controlPoints.nodesFor([item], [...others, item], mapId);
+    await this.issueOrder(
+      item,
+      {
+        shiftId: plan.shiftId,
+        shiftName: plan.shiftName,
+        operatingDay: day,
+        planDigest: planDigestOf(plan.planned),
+        planVersion: plan.planVersion,
+        mapId,
+      },
+      nodes.get(item.orderId),
+    );
     this.issued.add(item.orderId);
   }
 
@@ -693,6 +705,8 @@ export class DispatchEngineService implements OnModuleInit, OnModuleDestroy {
     planVersion: string;
     mapId: string | null;
     planned: PlannedDispatch[];
+    /** 前一天整天的卡：剛過午夜時，零點前發車的車還在路上（控制點先後要看） */
+    wholeDay: PlannedDispatch[];
   } | null> {
     const today = localMidnight(now);
     const day = operatingDayOf(today - 1);
@@ -725,6 +739,7 @@ export class DispatchEngineService implements OnModuleInit, OnModuleDestroy {
       planVersion: plan.planVersion,
       mapId: resolveMapIdFromShiftBody(source.body),
       planned: plan.planned.filter((item) => item.departAt >= from),
+      wholeDay: plan.planned,
     };
   }
 
@@ -839,6 +854,15 @@ export class DispatchEngineService implements OnModuleInit, OnModuleDestroy {
       });
       const existingIds = new Set(existing.map((row) => row.id));
 
+      const nodes = await this.controlPoints.nodesFor(
+        due.filter((item) => !existingIds.has(item.orderId)),
+        [
+          ...new Map(
+            [...(tail?.wholeDay ?? []), ...plan.planned, ...lateShunts].map((item) => [item.orderId, item]),
+          ).values(),
+        ],
+        plan.mapId,
+      );
       const issued: PlannedDispatch[] = [];
       for (const item of due) {
         if (existingIds.has(item.orderId)) {
@@ -851,7 +875,7 @@ export class DispatchEngineService implements OnModuleInit, OnModuleDestroy {
           continue;
         }
         try {
-          await this.issueOrder(item, tail && tailItems.has(item) ? tail : plan);
+          await this.issueOrder(item, tail && tailItems.has(item) ? tail : plan, nodes.get(item.orderId));
           this.issued.add(item.orderId);
           issued.push(item);
         } catch (error) {
@@ -913,6 +937,7 @@ export class DispatchEngineService implements OnModuleInit, OnModuleDestroy {
       planVersion: string;
       mapId?: string | null;
     },
+    nodes?: ControlPointNode[],
   ): Promise<void> {
     const { shiftId, shiftName } = plan;
     const fields = dispatchOrderFields(item);
@@ -967,6 +992,8 @@ export class DispatchEngineService implements OnModuleInit, OnModuleDestroy {
           depart_at: station.departAt,
           dwell_seconds: station.dwellSeconds,
         })),
+        // 空陣列＝照控制點走、不用等誰；沒有這一欄＝車端看路口號誌
+        ...(nodes ? { nodes } : {}),
       },
     });
 

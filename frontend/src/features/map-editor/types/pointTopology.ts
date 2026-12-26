@@ -50,15 +50,47 @@ export type PointTopologyEdge = {
   curveOffsetY?: number | null
 }
 
+/** 一條路線（起站→終站）上可以等車的位置 */
+export type ControlPointLeg = {
+  /** 站序代號，含途經點；訂單用起訖站對到這條路線 */
+  stationIds: string[]
+  /** 對應的路網節點 */
+  nodeIds: string[]
+  lengthMeters: number
+  /** 從場區入口點開出來／開進場區入口點 */
+  fromYard: boolean
+  toYard: boolean
+  /** 路上沒有地方等的路線（S1、S2…）：確定能一路開到底才出發 */
+  startCode: string | null
+  /** 路上的控制點（C1、C2…），離起站幾公尺 */
+  points: { code: string; atMeters: number }[]
+}
+
+/** leg 的車開過 holdMeters（控制點，0＝起點）之前，先到的 other 要先開過 otherClearMeters */
+export type ControlPointConflict = {
+  /** legs 的索引 */
+  leg: number
+  other: number
+  holdMeters: number
+  /** 兩邊從哪裡開始不能同時有車；照班表誰先開到自己這一端，誰就先走 */
+  fromMeters: number
+  otherFromMeters: number
+  otherClearMeters: number
+}
+
+export type ControlPoints = {
+  /** 規劃時的地圖內容指紋；跟現在的地圖不同就要重新規劃 */
+  signature: string
+  legs: ControlPointLeg[]
+  conflicts: ControlPointConflict[]
+}
+
 export type PointTopology = {
   version: typeof POINT_TOPOLOGY_VERSION
   nodes: PointTopologyNode[]
   edges: PointTopologyEdge[]
-  /**
-   * 衝突節點的人工微調：`<路段依序節點 id，用 > 相接>|<衝突節點 id>` → 走到幾成時間才到節點（0–1）。
-   * 節點本身由地圖自動推導，不存檔；沒有微調的不會出現在這裡。
-   */
-  conflictNodeRatios?: Record<string, number>
+  /** 控制點規劃結果（utils/controlPoints.ts）；沒有就是還沒規劃過 */
+  controlPoints?: ControlPoints
 }
 
 export function emptyPointTopology(): PointTopology {
