@@ -92,10 +92,6 @@ export const OPERATIONS_NAV_ITEMS: ShellNavItem[] = [
   },
 ];
 
-export function isOperationsView(view: string): boolean {
-  return OPERATIONS_NAV_ITEMS.some((item) => item.id === view);
-}
-
 /** 場域管理模組子選單（對齊 TP13C 場域管理：虛擬圍籬管理、圖資資料管理） */
 export const SITE_NAV_ITEMS: ShellNavItem[] = [
   {
@@ -111,10 +107,6 @@ export const SITE_NAV_ITEMS: ShellNavItem[] = [
     requiredPermission: "site.map.view",
   },
 ];
-
-export function isSiteView(view: string): boolean {
-  return SITE_NAV_ITEMS.some((item) => item.id === view);
-}
 
 export const SCHEDULE_NAV_ITEMS: ShellNavItem[] = [
   {
@@ -288,20 +280,22 @@ export type ShellModuleGroup = {
   /** i18n key；使用者自訂別名不經由此欄 */
   label: string;
   enabled: boolean;
-  /** 無子選單時，點擊頂層直接導向此畫面 */
-  navigateTo?: ShellView;
+  /** 側欄沒有子選單：點模組直接進第一個可看的畫面（items 只用來判斷權限與所在模組） */
+  flat?: boolean;
   items?: ShellNavItem[];
 };
 
 /** @deprecated use ShellModuleGroup */
 export type ScheduleModuleGroup = ShellModuleGroup;
 
-/** VTMS 側欄模組 */
+/** VTMS 側欄模組（順序照 Figma Menu） */
 export const SIDEBAR_MODULE_GROUPS: ShellModuleGroup[] = [
+  { id: "monitor", label: "nav.modules.monitor", enabled: false, flat: true },
   {
-    id: "monitor",
-    label: "nav.modules.monitor",
-    enabled: false,
+    id: "operations",
+    label: "nav.modules.operations",
+    enabled: true,
+    items: OPERATIONS_NAV_ITEMS,
   },
   {
     id: "schedule",
@@ -310,10 +304,10 @@ export const SIDEBAR_MODULE_GROUPS: ShellModuleGroup[] = [
     items: SCHEDULE_NAV_ITEMS,
   },
   {
-    id: "operations",
-    label: "nav.modules.operations",
+    id: "events",
+    label: "nav.modules.events",
     enabled: true,
-    items: OPERATIONS_NAV_ITEMS,
+    items: EVENTS_NAV_ITEMS,
   },
   {
     id: "vehicle",
@@ -339,18 +333,6 @@ export const SIDEBAR_MODULE_GROUPS: ShellModuleGroup[] = [
     enabled: true,
     items: MEDIA_NAV_ITEMS,
   },
-  {
-    id: "events",
-    label: "nav.modules.events",
-    enabled: true,
-    items: EVENTS_NAV_ITEMS,
-  },
-  {
-    id: "logs",
-    label: "nav.modules.logs",
-    enabled: true,
-    items: LOGS_NAV_ITEMS,
-  },
   // 系統基礎模組只從右上角齒輪進入，側欄不另設入口
   {
     id: "permission",
@@ -358,7 +340,19 @@ export const SIDEBAR_MODULE_GROUPS: ShellModuleGroup[] = [
     enabled: true,
     items: PERMISSION_NAV_ITEMS,
   },
+  {
+    id: "logs",
+    label: "nav.modules.logs",
+    enabled: true,
+    flat: true,
+    items: LOGS_NAV_ITEMS,
+  },
 ];
+
+/** 內建頁面所屬的模組 */
+export function moduleGroupOf(view: string): ShellModuleGroup | undefined {
+  return SIDEBAR_MODULE_GROUPS.find((group) => group.items?.some((item) => item.id === view));
+}
 
 export function isScheduleSubView(view: ShellView): view is ScheduleSubView {
   return (

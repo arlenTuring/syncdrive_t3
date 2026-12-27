@@ -19,6 +19,7 @@ import {
 } from './api';
 import { formatDateTime } from '../event-log-shared/time';
 import { getSystemTimeZone } from '../../i18n/LocaleBootstrap';
+import { useAutoApply } from '../../lib/useAutoApply';
 import { Button, Dialog as UiDialog, IconButton, MENU_PANEL_CLASS, Pagination, cn, menuItemClass, fieldClass } from '../../components/ui';
 
 const PAGE_SIZE = 10;
@@ -43,21 +44,29 @@ export function VehicleRegistryPage() {
     () => ({ keyword, page, pageSize: PAGE_SIZE, sortBy, sortDirection }),
     [keyword, page, sortBy, sortDirection],
   );
+  // 自動套用會連續查詢：只採用最後一次的回應
+  const loadSeq = useRef(0);
   const load = async () => {
+    const seq = ++loadSeq.current;
     setLoading(true);
     setError('');
     try {
       const next = await fetchRegistry(query);
+      if (seq !== loadSeq.current) return;
       setData(next);
       if (page > next.pagination.totalPages) setPage(next.pagination.totalPages);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : t('vehicleRegistry.loadFailed'));
+      if (seq === loadSeq.current) setError(reason instanceof Error ? reason.message : t('vehicleRegistry.loadFailed'));
     } finally {
-      setLoading(false);
+      if (seq === loadSeq.current) setLoading(false);
     }
   };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { void load(); }, [query]);
+  useAutoApply(() => {
+    setKeyword(draft.trim());
+    setPage(1);
+  }, draft.trim());
   const sort = (key: RegistryQuery['sortBy']) => {
     setPage(1);
     if (sortBy === key) setDirection((value) => (value === 'asc' ? 'desc' : 'asc'));
@@ -75,26 +84,10 @@ export function VehicleRegistryPage() {
           <input
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                setKeyword(draft.trim());
-                setPage(1);
-              }
-            }}
             placeholder={t('vehicleRegistry.searchPlaceholder')}
             className={cn(fieldClass({ size: 'md', fullWidth: false }), 'w-64 pl-10 pr-3')}
           />
         </div>
-        <IconButton
-          label={t('common.search')}
-          hierarchy="subordinate"
-          variant="tonal"
-          icon={<Search />}
-          onPress={() => {
-            setKeyword(draft.trim());
-            setPage(1);
-          }}
-        />
         <Button
           hierarchy="subordinate"
           variant="outlined"

@@ -5,6 +5,7 @@ import { ApiError, formatMemberUnavailable, type Candidate } from './api';
 import { Dialog, ErrorLine, GhostButton, PrimaryButton } from './dialogs';
 import { EMPTY_SELECTION, pageState, toggle, togglePage, type PageItem } from './selection';
 import { Checkbox, Pagination, TypeBadge } from './widgets';
+import { useAutoApply } from '../../lib/useAutoApply';
 import { Button, fieldClass, cn } from '../../components/ui';
 
 export type PickerItem = Omit<Candidate, 'in_group'> & { included: boolean };
@@ -85,10 +86,10 @@ export function MediaPickerDialog({
       setSaving(false);
     }
   };
-  const search = () => {
+  useAutoApply(() => {
     setPage(1);
     setKeyword(draft.trim());
-  };
+  }, draft.trim());
 
   const selectedNames = selection.order.map((id) => selection.names[id]).join(t('common.listSeparator'));
 
@@ -113,7 +114,6 @@ export function MediaPickerDialog({
           value={draft}
           maxLength={120}
           onChange={(event) => setDraft(event.target.value)}
-          onKeyDown={(event) => event.key === 'Enter' && search()}
           placeholder={t('mediaGroups.keywordPlaceholder')}
           aria-label={t('mediaGroups.searchMediaAria')}
           className={cn(fieldClass({ size: 'md', fullWidth: true }), 'pr-4 pl-12')}

@@ -3,6 +3,7 @@ import { AlertTriangle, ArrowDownUp, FileAudio, FileImage, FileText, FileVideo, 
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../access-control/AuthContext';
 import { deleteMedia, getDeleteImpact, getMedia, listMedia, mediaContentUrl, saveMedia, type DeleteImpact, type MediaItem, type MediaType } from './api';
+import { useAutoApply } from '../../lib/useAutoApply';
 import { Button, Dialog as UiDialog, IconButton, Pagination, RadioGroup, cn, fieldClass } from '../../components/ui';
 
 const ACCEPT: Record<Exclude<MediaType, 'text'>, string> = { audio: '.mp3,.wav,.m4a,.mp4,audio/*', image: '.png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp', video: '.mp4,video/mp4' };
@@ -16,14 +17,16 @@ export function MediaContentPage() {
   const [sortBy, setSortBy] = useState('name'), [direction, setDirection] = useState<'asc' | 'desc'>('asc');
   const [data, setData] = useState<Awaited<ReturnType<typeof listMedia>> | null>(null), [loading, setLoading] = useState(true), [error, setError] = useState('');
   const [editor, setEditor] = useState<'new' | string | null>(null), [removing, setRemoving] = useState<string | null>(null), [noticeKey, setNoticeKey] = useState<NoticeKey | null>(null);
-  const load = useCallback(async () => { setLoading(true); setError(''); try { const next = await listMedia({ keyword, page, sortBy, direction }); if (page > 1 && next.total <= (page - 1) * PAGE_SIZE) setPage(Math.max(1, Math.ceil(next.total / PAGE_SIZE))); else setData(next); } catch (e) { setError(e instanceof Error ? e.message : t('mediaContent.loadFailed')); } finally { setLoading(false); } }, [keyword, page, sortBy, direction, t]);
+  // 自動套用會連續查詢：只採用最後一次的回應
+  const loadSeq = useRef(0);
+  const load = useCallback(async () => { const seq = ++loadSeq.current; setLoading(true); setError(''); try { const next = await listMedia({ keyword, page, sortBy, direction }); if (seq !== loadSeq.current) return; if (page > 1 && next.total <= (page - 1) * PAGE_SIZE) setPage(Math.max(1, Math.ceil(next.total / PAGE_SIZE))); else setData(next); } catch (e) { if (seq === loadSeq.current) setError(e instanceof Error ? e.message : t('mediaContent.loadFailed')); } finally { if (seq === loadSeq.current) setLoading(false); } }, [keyword, page, sortBy, direction, t]);
   useEffect(() => { void load(); }, [load]);
+  useAutoApply(() => { setPage(1); setKeyword(draft.trim()); }, draft.trim());
   useEffect(() => { if (!noticeKey) return; const timer = window.setTimeout(() => setNoticeKey(null), 2600); return () => clearTimeout(timer); }, [noticeKey]);
   const sort = (field: string) => { setPage(1); if (sortBy === field) setDirection((old) => old === 'asc' ? 'desc' : 'asc'); else { setSortBy(field); setDirection('asc'); } };
   return <div className="flex h-full min-h-0 flex-col text-text-primary">
     <div className="flex flex-wrap items-center gap-3">
-      <div className="relative"><Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-text-quaternary"/><input value={draft} maxLength={120} onChange={(e)=>setDraft(e.target.value)} onKeyDown={(e)=>{if(e.key==='Enter'){setPage(1);setKeyword(draft.trim());}}} placeholder={t('mediaContent.searchPlaceholder')} aria-label={t('mediaContent.searchPlaceholder')} className={cn(fieldClass({fullWidth:false}),'w-72 pl-10')}/></div>
-      <IconButton label={t('mediaContent.searchLabel')} hierarchy="subordinate" variant="tonal" icon={<Search/>} onPress={()=>{setPage(1);setKeyword(draft.trim());}}/>
+      <div className="relative"><Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-text-quaternary"/><input value={draft} maxLength={120} onChange={(e)=>setDraft(e.target.value)} placeholder={t('mediaContent.searchPlaceholder')} aria-label={t('mediaContent.searchPlaceholder')} className={cn(fieldClass({fullWidth:false}),'w-72 pl-10')}/></div>
       <Button hierarchy="subordinate" variant="outlined" leadingIcon={<RefreshCw/>} onPress={()=>{setDraft('');setKeyword('');setPage(1);setSortBy('name');setDirection('asc');}}>{t('mediaContent.reset')}</Button>
       {auth.can('media.content.create')?<Button className="ml-auto" leadingIcon={<Plus/>} onPress={()=>setEditor('new')}>{t('mediaContent.createMedia')}</Button>:null}
     </div>

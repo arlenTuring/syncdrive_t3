@@ -5,6 +5,7 @@ import { useAuth } from '../access-control/AuthContext';
 import { translateRoleName } from '../access-control/translateAccessDisplay';
 import { Toast } from '../media-groups/dialogs';
 import { Badge, DataTable, ListFooter, ListState, QueryActions, RangeFilter, SelectFilter, TextFilter, type Column, type Option } from '../event-log-shared/ui';
+import { useAutoApply } from '../../lib/useAutoApply';
 import { formatDateTime, rangeToQuery, recentRange, timeZoneLabel, type RangeDraft } from '../event-log-shared/time';
 import { exportLogs, fetchLogOptions, fetchLogs, type LogCategory, type LogItem, type LogList, type LogOptions, type LogQuery } from './api';
 import { LogDetailDialog } from './LogDetailDialog';
@@ -41,7 +42,7 @@ function emptyDraft(category: LogCategory, tz: string): Draft {
 
 /**
  * 日誌管理模組的四個子頁共用這一個頁面（各自的篩選、權限與 API）。日誌唯讀：沒有修改或刪除功能。
- * 預設最近 7 天、每頁 20 筆，按時間＋編號降冪；查詢條件按「搜尋」或 Enter 才套用，回到第 1 頁。
+ * 預設最近 7 天、每頁 20 筆，按時間＋編號降冪；查詢條件一變就套用，回到第 1 頁。
  */
 export function LogPage({ category }: { category: LogCategory }) {
   const { t, i18n } = useTranslation();
@@ -52,6 +53,7 @@ export function LogPage({ category }: { category: LogCategory }) {
   const [draft, setDraft] = useState<Draft>(() => emptyDraft(category, 'Asia/Taipei'));
   const [rangeError, setRangeError] = useState<string | null>(null);
   const [applied, setApplied] = useState<LogQuery | null>(null);
+  const [resets, setResets] = useState(0);
   const [page, setPage] = useState(1);
   const [direction, setDirection] = useState<'asc' | 'desc'>('desc');
   const [data, setData] = useState<LogList | null>(null);
@@ -116,14 +118,10 @@ export function LogPage({ category }: { category: LogCategory }) {
     void fetchLogOptions(controller.signal)
       .then((next) => {
         setOptions(next);
-        const initial = emptyDraft(category, next.timeZone);
-        setDraft(initial);
-        const q = toQuery(initial, next.timeZone);
-        if ('query' in q) setApplied(q.query);
+        setDraft(emptyDraft(category, next.timeZone));
       })
       .catch((reason: Error) => !controller.signal.aborted && setSettled({ key: 'options', error: reason.message }));
     return () => controller.abort();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- 分類切換時重建
   }, [category]);
 
   const query = useMemo(() => (applied ? { ...applied, page, direction } : null), [applied, page, direction]);
@@ -152,21 +150,19 @@ export function LogPage({ category }: { category: LogCategory }) {
     return () => window.clearTimeout(timer);
   }, [notice]);
 
-  const search = () => {
+  // 網站時區與選項到了才第一次套用（預設最近 7 天）；下拉一變就套用，文字與日期停手才套用
+  const isSelect = (key: string) => fields.some((field) => field.key === key && field.kind === 'select');
+  useAutoApply(() => {
     const q = toQuery(draft, tz);
     if ('error' in q) return setRangeError(q.error);
     setRangeError(null);
     setApplied(q.query);
     setPage(1);
-  };
+  }, JSON.stringify(Object.entries(draft).filter(([key]) => !isSelect(key))), options ? JSON.stringify([Object.entries(draft).filter(([key]) => isSelect(key)), resets]) : '');
   const reset = () => {
-    const initial = emptyDraft(category, tz);
-    setDraft(initial);
-    setRangeError(null);
-    const q = toQuery(initial, tz);
-    if ('query' in q) setApplied(q.query);
+    setDraft(emptyDraft(category, tz));
     setDirection('desc');
-    setPage(1);
+    setResets((n) => n + 1);
   };
   const doExport = async () => {
     if (!applied || exporting || !auth.require(`logs.${category}.export`)) return;
@@ -238,10 +234,10 @@ export function LogPage({ category }: { category: LogCategory }) {
           field.kind === 'select' ? (
             <SelectFilter key={field.key} label={field.label} value={String(draft[field.key] ?? '')} onChange={(v) => setDraft({ ...draft, [field.key]: v })} options={options && field.options ? field.options(options) : []} />
           ) : (
-            <TextFilter key={field.key} label={field.label} value={String(draft[field.key] ?? '')} placeholder={field.placeholder} onChange={(v) => setDraft({ ...draft, [field.key]: v })} onEnter={search} />
+            <TextFilter key={field.key} label={field.label} value={String(draft[field.key] ?? '')} placeholder={field.placeholder} onChange={(v) => setDraft({ ...draft, [field.key]: v })} />
           ),
         )}
-        <QueryActions onSearch={search} onReset={reset} onExport={() => void doExport()} exporting={exporting} canExport={auth.can(`logs.${category}.export`)} />
+        <QueryActions onReset={reset} onExport={() => void doExport()} exporting={exporting} canExport={auth.can(`logs.${category}.export`)} />
       </div>
       <p className="text-body-xs text-text-tertiary">
         {t('eventLog.logs.queryRangeReadonly', { range: rangeText, tz: timeZoneLabel(tz) })}

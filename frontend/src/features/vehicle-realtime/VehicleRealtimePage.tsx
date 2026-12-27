@@ -7,6 +7,7 @@ import { VehicleLocationDialog } from './VehicleLocationDialog';
 import type { VehicleRealtimeItem } from './types';
 import { useVehicleRealtime } from './useVehicleRealtime';
 import { vehiclePhaseLabel } from './vehiclePhaseLabel';
+import { useAutoApply } from '../../lib/useAutoApply';
 import { Button, IconButton, Pagination, cn, fieldClass } from '../../components/ui';
 
 const PAGE_SIZE = 10;
@@ -28,7 +29,7 @@ export function VehicleRealtimePage() {
     return () => window.clearInterval(timer);
   }, []);
 
-  const search = () => { setKeyword(draft.trim()); setPage(1); };
+  useAutoApply(() => { setKeyword(draft.trim()); setPage(1); }, draft.trim());
   const reset = () => { setDraft(''); setKeyword(''); setPage(1); setSortBy('name'); setSortDirection('asc'); };
   const sort = (column: VehicleSnapshotQuery['sortBy']) => {
     if (sortBy === column) setSortDirection((value) => value === 'asc' ? 'desc' : 'asc');
@@ -40,9 +41,8 @@ export function VehicleRealtimePage() {
     <div className="flex h-full min-h-0 flex-col px-6 py-5 text-text-primary">
       <div className="flex shrink-0 flex-wrap items-center gap-3">
         <div className={cn(fieldClass({ fullWidth: false }), 'flex w-[280px] items-center text-text-tertiary')}>
-          <Search className="mr-2 size-4" /><input value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') search(); }} placeholder={t('vehicleRealtime.searchPlaceholder')} className={cn(fieldClass({ size: 'md', fullWidth: false }), 'min-w-0 flex-1')} />
+          <Search className="mr-2 size-4" /><input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={t('vehicleRealtime.searchPlaceholder')} className={cn(fieldClass({ size: 'md', fullWidth: false }), 'min-w-0 flex-1')} />
         </div>
-        <IconButton label={t('common.search')} hierarchy="subordinate" variant="tonal" icon={<Search />} onPress={search} />
         <Button hierarchy="subordinate" variant="outlined" leadingIcon={<RefreshCw />} onPress={reset}>{t('vehicleRealtime.reset')}</Button>
       </div>
 

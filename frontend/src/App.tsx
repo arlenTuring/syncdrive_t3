@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { ViewErrorBoundary } from './components/ViewErrorBoundary';
 import { useAuth } from './features/access-control/AuthContext';
 import { LoginPage } from './features/access-control/LoginPage';
-import { SIDEBAR_MODULE_GROUPS, type ShellView } from './features/schedule-management/types';
+import { SCHEDULE_NAV_ITEMS, SIDEBAR_MODULE_GROUPS, type ShellView } from './features/schedule-management/types';
 
 const ScheduleManagementApp = lazy(() => import('./features/schedule-management'));
 
@@ -33,7 +33,8 @@ function App() {
     return <div className="flex h-screen w-screen items-center justify-center bg-surface-sub-background text-text-quaternary">{t('appShell.checkingSession')}</div>;
   }
   if (!auth.user) return <LoginPage />;
-  const initialView = SIDEBAR_MODULE_GROUPS.flatMap((group) => group.items ?? [])
+  // 登入後先開班表管理（跟側欄順序無關）；沒有權限才找側欄第一個看得到的頁面
+  const initialView = [...SCHEDULE_NAV_ITEMS, ...SIDEBAR_MODULE_GROUPS.flatMap((group) => group.items ?? [])]
     .find((item) => !item.requiredPermission || auth.user!.permissions.includes(item.requiredPermission))?.id ?? 'shift-records';
 
   return (

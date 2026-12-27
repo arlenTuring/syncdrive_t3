@@ -131,6 +131,16 @@ function inspectDockerSaveTar(tarAbsPath: string, bundleRelPath: string): Bundle
     Config: string;
     RepoTags?: string[];
   }>;
+  const digests = new Map<string, string>();
+  if (tar.has('index.json')) {
+    const index = JSON.parse(tar.readText('index.json')) as {
+      manifests: Array<{ digest: string; annotations?: Record<string, string> }>;
+    };
+    for (const m of index.manifests) {
+      const name = m.annotations?.['io.containerd.image.name'];
+      if (name) digests.set(name.replace(/^docker\.io\/(library\/)?/, ''), m.digest);
+    }
+  }
   const out: BundleImageEntry[] = [];
   for (const item of raw) {
     const configSha = tar.has(item.Config)
@@ -140,6 +150,7 @@ function inspectDockerSaveTar(tarAbsPath: string, bundleRelPath: string): Bundle
       out.push({
         ref: tag,
         id: configSha,
+        manifestDigest: digests.get(tag),
         file: bundleRelPath,
       });
     }

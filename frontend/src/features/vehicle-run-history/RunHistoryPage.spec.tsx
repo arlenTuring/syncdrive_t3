@@ -106,7 +106,8 @@ function byLabel<T extends HTMLElement>(label: string): T {
   if (!node) throw new Error(`找不到 ${label}`);
   return node as T;
 }
-const submitButton = () => [...box!.querySelectorAll("button[type=submit]")][0] as HTMLButtonElement;
+/** 沒有查詢鈕：條件停手 0.4 秒就查 */
+const autoApply = () => act(async () => new Promise((resolve) => setTimeout(resolve, 420)));
 
 async function chooseVehicle(vehicle: InvestigatedVehicle) {
   const input = byLabel<HTMLInputElement>("調查載具");
@@ -121,7 +122,7 @@ async function chooseVehicle(vehicle: InvestigatedVehicle) {
 
 async function query(vehicle: InvestigatedVehicle) {
   await chooseVehicle(vehicle);
-  act(() => submitButton().click());
+  await autoApply();
   await settle();
 }
 
@@ -152,10 +153,11 @@ describe("運行管理紀錄：固定調查載具", () => {
   it("1. 時間區間模式沒選載具不能查詢", async () => {
     mount();
     await settle(3);
-    expect(submitButton().disabled).toBe(true);
+    await autoApply();
     expect(box!.textContent).toContain("請選擇調查載具");
-    await chooseVehicle(A);
-    expect(submitButton().disabled).toBe(false);
+    expect(box!.querySelector('[data-testid="applied-vehicle"]')).toBeNull();
+    await query(A);
+    expect(box!.querySelector('[data-testid="applied-vehicle"]')?.textContent).toContain("甲車");
   });
 
   it("2、3、4、7. 查 A 之後：面板只有 A、逐幀只走 A 的紀錄（含同毫秒兩筆）、沒有切車選單", async () => {
@@ -253,21 +255,22 @@ describe("運行管理紀錄：固定調查載具", () => {
     expect(panelText()).not.toContain("乙車");
   });
 
-  it("9、10. 改表單不影響已套用的 A；重新查 B 後 A 的延遲回應不會蓋掉", async () => {
+  it("9、10. 連續換車：最後選的 B 為準，A 的延遲回應不會蓋掉", async () => {
     mount();
     await settle(3);
     await query(A);
     await chooseVehicle(B);
     await settle(2);
-    expect(box!.textContent).toContain("待查詢：條件已修改，尚未套用");
+    // 停手前仍是已套用的 A
     expect(box!.querySelector('[data-testid="applied-vehicle"]')?.textContent).toContain("甲車");
     expect(box!.querySelector('[data-testid="investigated-vehicle"]')?.textContent).toContain("甲車");
     // 先送 A（慢），立刻送 B（快）：最後套用的是 B
-    await chooseVehicle(A);
+    await query(B);
     backend.delay(`vehicle_id=${A.id}`, 300);
-    act(() => submitButton().click());
+    await chooseVehicle(A);
+    await autoApply();
     await chooseVehicle(B);
-    act(() => submitButton().click());
+    await autoApply();
     await settle(30);
     expect(box!.querySelector('[data-testid="applied-vehicle"]')?.textContent).toContain("乙車");
     expect(box!.querySelector('[data-testid="investigated-vehicle"]')?.textContent).toContain("乙車");
@@ -291,7 +294,7 @@ describe("運行管理紀錄：固定調查載具", () => {
         setter.call(codeInput, value);
         codeInput.dispatchEvent(new Event("input", { bubbles: true }));
       });
-      act(() => submitButton().click());
+      await autoApply();
       await settle();
     };
     await typeCode("ORD-1@1791000000000");

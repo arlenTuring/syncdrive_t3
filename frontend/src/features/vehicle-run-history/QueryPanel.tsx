@@ -1,6 +1,6 @@
 import { SiteDateTimeInput } from '../../components/SiteDateTimeInput';
 import { SiteSelect } from '../../components/SiteSelect';
-import { Clock3, Hash, Search } from "lucide-react";
+import { Clock3, Hash } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { gapReasonLabel } from "../replay-core/replayLabels";
@@ -16,6 +16,7 @@ import {
 } from "./api";
 import { appliedVehicle, checkRangeDraft, draftDiffers, type RangeDraft, type Resolved } from "./queryConditions";
 import { VehiclePicker } from "./VehiclePicker";
+import { useAutoApply } from "../../lib/useAutoApply";
 import { Button, cn, fieldClass, SegmentedControl } from '../../components/ui';
 
 export type { Resolved } from "./queryConditions";
@@ -105,9 +106,8 @@ export function QueryPanel({
   };
 
   const rangeCheck = checkRangeDraft(draft);
-  const submitRange = (event: React.FormEvent) => {
-    event.preventDefault();
-    if (!rangeCheck.ok) return setError(rangeCheck.error);
+  const runRange = () => {
+    if (!rangeCheck.ok) return;
     const id = `range:${rangeCheck.vehicleId}:${++sequence.current}`;
     const input = { vehicleId: rangeCheck.vehicleId, from: rangeCheck.fromIso, to: rangeCheck.toIso, tz: draft.timeZone };
     void run(async (signal) => ({ id, kind: "range", value: await resolveRange(input, signal) }));
@@ -117,15 +117,15 @@ export function QueryPanel({
     const id = `shift:${vehicleId ?? "-"}:${++sequence.current}`;
     void run(async (signal) => ({ id, kind: "shift", value: await resolveShift(value, vehicleId, signal) }));
   };
-  const submitShift = (event: React.FormEvent) => {
-    event.preventDefault();
-    const value = code.trim();
-    if (!value) return setError(t("vehicleRunHistory.query.enterShiftCode"));
-    runShift(value, null);
+  const runCurrent = () => {
+    if (mode === "range") runRange();
+    else if (code.trim()) runShift(code.trim(), null);
   };
+  // 條件齊了就查；條件不完整時保留上一次的結果，下面的提示會說明
+  useAutoApply(runCurrent, JSON.stringify([draft, code.trim()]));
 
   const applied = appliedVehicle(resolved);
-  const pending = mode === "range" && resolved != null && draftDiffers(draft, resolved);
+  const pending = mode === "range" && !rangeCheck.ok && resolved != null && draftDiffers(draft, resolved);
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto p-4 text-body-s">
@@ -155,7 +155,7 @@ export function QueryPanel({
       />
 
       {mode === "range" ? (
-        <form onSubmit={submitRange} className="space-y-3" noValidate aria-label={t("vehicleRunHistory.query.pendingFormAria")}>
+        <div role="group" className="space-y-3" aria-label={t("vehicleRunHistory.query.pendingFormAria")}>
           <VehiclePicker
             options={vehicles.items}
             value={draft.vehicleId}
@@ -220,10 +220,9 @@ export function QueryPanel({
               {t("vehicleRunHistory.query.pendingBanner", { name: applied.display_name })}
             </p>
           ) : null}
-          <SubmitButton loading={loading} disabled={!rangeCheck.ok} />
-        </form>
+        </div>
       ) : (
-        <form onSubmit={submitShift} className="space-y-3" noValidate aria-label={t("vehicleRunHistory.query.pendingFormAria")}>
+        <div role="group" className="space-y-3" aria-label={t("vehicleRunHistory.query.pendingFormAria")}>
           <label className="block">
             <span className="mb-1 block text-text-tertiary">{t("vehicleRunHistory.query.shiftCodeLabel")}</span>
             <input
@@ -238,14 +237,15 @@ export function QueryPanel({
           <p className="text-body-xs text-text-quaternary">
             {t("vehicleRunHistory.query.shiftCodeHint")}
           </p>
-          <SubmitButton loading={loading} disabled={!code.trim()} />
-        </form>
+        </div>
       )}
 
+      {loading ? <p role="status" className="mt-3 text-body-xs text-text-theme">{t("vehicleRunHistory.query.querying")}</p> : null}
       {error ? (
-        <p role="alert" className="mt-3 rounded-lg border border-border-danger-light bg-status-error-light px-3 py-2 text-status-error-emphasis">
+        <div role="alert" className="mt-3 rounded-lg border border-border-danger-light bg-status-error-light px-3 py-2 text-status-error-emphasis">
           {error}
-        </p>
+          <Button variant="text" className="ml-3" onPress={runCurrent}>{t("common.retry")}</Button>
+        </div>
       ) : null}
 
       {resolved ? (
@@ -255,10 +255,7 @@ export function QueryPanel({
           ) : (
             <ShiftSummary
               value={resolved.value}
-              onPick={(picked) => {
-                setCode(picked);
-                runShift(picked, null);
-              }}
+              onPick={(picked) => (picked === code.trim() ? runShift(picked, null) : setCode(picked))}
               onPickVehicle={(vehicleId) => runShift(resolved.value.code, vehicleId)}
             />
           )}
@@ -286,15 +283,6 @@ function AppliedConditions({ resolved }: { resolved: Resolved | null }) {
         {formatDateTime(window_.from_real)}～{formatDateTime(window_.to_real)}
       </p>
     </section>
-  );
-}
-
-function SubmitButton({ loading, disabled }: { loading: boolean; disabled: boolean }) {
-  const { t } = useTranslation();
-  return (
-    <Button type="submit" block disabled={disabled} leadingIcon={<Search />}>
-      {loading ? t("vehicleRunHistory.query.querying") : t("vehicleRunHistory.query.submit")}
-    </Button>
   );
 }
 

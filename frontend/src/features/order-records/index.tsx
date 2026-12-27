@@ -4,6 +4,7 @@ import '../../i18n';
 import { zhOperations } from '../../i18n/locales/sections/operations.zh';
 import { Dialog, GhostButton } from '../media-groups/dialogs';
 import { Badge, DataTable, DetailRow, ListFooter, ListState, QueryActions, RangeFilter, SelectFilter, TextFilter, type Column } from '../event-log-shared/ui';
+import { useAutoApply } from '../../lib/useAutoApply';
 import { formatDateTime, rangeToQuery, recentRange, type RangeDraft } from '../event-log-shared/time';
 import { translateOrderBackendText } from '../scheduled-orders/api';
 import { translateRouteLabel } from '../shift-records/types';
@@ -58,6 +59,7 @@ export default function OrderRecordsPage() {
   const timeZone = options?.time_zone ?? 'Asia/Taipei';
   const [draft, setDraft] = useState<Draft>(() => emptyDraft('Asia/Taipei'));
   const [applied, setApplied] = useState<Applied | null>(null);
+  const [resets, setResets] = useState(0);
   const [rangeErrorKey, setRangeErrorKey] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   const [snapshot, setSnapshot] = useState<number | undefined>(undefined);
@@ -67,17 +69,18 @@ export default function OrderRecordsPage() {
   const [detailId, setDetailId] = useState<string | null>(null);
 
   useEffect(() => {
+    if (options) return undefined;
     const controller = new AbortController();
     void fetchOrderRecordOptions(controller.signal).then((next) => {
       setOptions(next);
       setDraft(emptyDraft(next.time_zone));
     }, (reason: Error) => !controller.signal.aborted && setSettled({ key: 'options', error: reason.message }));
     return () => controller.abort();
-  }, []);
+  }, [options, retry]);
 
   const requestSnapshot = page === 1 ? undefined : snapshot;
   const requestKey = applied ? `${JSON.stringify(applied)}|${page}|${requestSnapshot ?? ''}|${retry}` : '';
-  const loading = Boolean(applied) && settled.key !== requestKey;
+  const loading = !applied || settled.key !== requestKey;
   const error = settled.key === requestKey || settled.key === 'options' ? settled.error : '';
   useEffect(() => {
     if (!applied) return undefined;
@@ -104,26 +107,22 @@ export default function OrderRecordsPage() {
     return () => controller.abort();
   }, [applied, options?.page_size, page, requestKey, requestSnapshot]);
 
-  const search = () => {
+  // 網站時區與選項到了才第一次套用（預設區間），之後條件一變就套用
+  useAutoApply(() => {
     const parsed = rangeToQuery(draft.range, timeZone);
     if ('error' in parsed) {
       return setRangeErrorKey(RANGE_ERROR_KEY_BY_ZH.get(parsed.error) ?? parsed.error);
     }
     if (parsed.to - parsed.from > 366 * DAY) return setRangeErrorKey('orderRecords.rangeMaxError');
     setRangeErrorKey(null);
-    setData(null);
     setSnapshot(undefined);
     setPage(1);
     setApplied({ keyword: draft.keyword, vehicleCode: draft.vehicleCode, category: draft.category, ...parsed, sortBy: applied?.sortBy ?? 'planned_start', direction: applied?.direction ?? 'desc' });
-  };
+  }, JSON.stringify([draft.keyword.trim(), draft.range]), options ? JSON.stringify([draft.vehicleCode, draft.category, resets]) : '');
   const reset = () => {
     setDraft(emptyDraft(timeZone));
     setApplied(null);
-    setData(null);
-    setSnapshot(undefined);
-    setPage(1);
-    setRangeErrorKey(null);
-    setSettled({ key: '', error: '' });
+    setResets((n) => n + 1);
   };
   const sort = (sortBy: string) => {
     if (!applied) return;
@@ -152,8 +151,8 @@ export default function OrderRecordsPage() {
   const rows = (data?.items ?? []).map((row) => ({ ...row, id: row.order_id }));
   return (
     <div className="flex h-full min-h-0 flex-col gap-4 p-5 text-text-primary">
-      <div className="flex flex-wrap items-end gap-3" onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); search(); } }}>
-        <TextFilter label={t('orderRecords.keywordLabel')} value={draft.keyword} onChange={(keyword) => setDraft({ ...draft, keyword })} onEnter={search} placeholder={t('orderRecords.keywordPlaceholder')} />
+      <div className="flex flex-wrap items-end gap-3">
+        <TextFilter label={t('orderRecords.keywordLabel')} value={draft.keyword} onChange={(keyword) => setDraft({ ...draft, keyword })} placeholder={t('orderRecords.keywordPlaceholder')} />
         <RangeFilter value={draft.range} onChange={(range) => setDraft({ ...draft, range })} timeZone={timeZone} error={rangeError} />
         <SelectFilter
           label={t('orderRecords.vehicleLabel')}
@@ -166,12 +165,10 @@ export default function OrderRecordsPage() {
           }))}
         />
         <SelectFilter label={t('orderRecords.statusLabel')} allLabel={t('orderRecords.all')} value={draft.category} onChange={(category) => setDraft({ ...draft, category })} options={categoryOptions} />
-        <QueryActions onSearch={search} onReset={reset} searchLabel={t('common.search')} />
+        <QueryActions onReset={reset} />
       </div>
-      {!applied ? <div className="flex min-h-56 flex-1 items-center justify-center rounded-2xl border border-border-quaternary text-body-s text-text-quaternary">{t('orderRecords.promptSearch')}</div> : <>
-        <DataTable columns={columns} rows={rows} sort={{ by: applied.sortBy, direction: applied.direction }} onSort={sort} onDetail={(row) => setDetailId(row.order_id)} state={<ListState loading={loading} error={error} empty={!rows.length} emptyText={t('orderRecords.emptyRange')} onRetry={() => setRetry(Date.now())} />} />
-        <ListFooter page={page} total={data?.total ?? 0} pageSize={data?.page_size ?? options?.page_size ?? 20} onPage={setPage} summary={data ? t('orderRecords.footerSummary', { total: data.total }) : ''} />
-      </>}
+      <DataTable columns={columns} rows={rows} sort={applied ? { by: applied.sortBy, direction: applied.direction } : undefined} onSort={sort} onDetail={(row) => setDetailId(row.order_id)} state={<ListState loading={loading} error={error} empty={!rows.length} emptyText={t('orderRecords.emptyRange')} onRetry={() => setRetry(Date.now())} />} />
+      <ListFooter page={page} total={data?.total ?? 0} pageSize={data?.page_size ?? options?.page_size ?? 20} onPage={setPage} summary={data ? t('orderRecords.footerSummary', { total: data.total }) : ''} />
       {detailId ? <Detail id={detailId} timeZone={timeZone} categoryLabel={categoryLabel} onClose={() => setDetailId(null)} /> : null}
     </div>
   );

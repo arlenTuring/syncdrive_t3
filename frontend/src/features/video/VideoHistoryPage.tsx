@@ -1,9 +1,10 @@
-import { ArrowRight, CalendarDays, Check, Maximize, Minimize, MoreHorizontal, Pause, Play, RotateCw, Search, Volume2, VolumeX } from 'lucide-react';
+import { ArrowRight, CalendarDays, Check, Maximize, Minimize, MoreHorizontal, Pause, Play, RotateCw, Volume2, VolumeX } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SiteDateTimeInput } from '../../components/SiteDateTimeInput';
 import { SiteMultiSelect } from '../../components/SiteMultiSelect';
 import { AnchoredPopover } from '../../lib/AnchoredPopover';
+import { useAutoApply } from '../../lib/useAutoApply';
 import { useAuth } from '../access-control/AuthContext';
 import { ErrorLine, Toast } from '../media-groups/dialogs';
 import { formatDateTime, rangeToQuery, timeZoneLabel, toLocalInput, type RangeDraft } from '../event-log-shared/time';
@@ -322,7 +323,7 @@ export function VideoHistoryPage({ request }: { request?: HistoryRequest | null 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [t]);
 
-  // 外部條件只預填。即使事件／來源帶入完整條件，也必須由使用者按搜尋。
+  // 外部條件只預填；區間與來源都齊了，下面的 useAutoApply 就會查。
   useEffect(() => {
     queryAbort.current?.abort();
     requestVersion.current += 1;
@@ -347,7 +348,18 @@ export function VideoHistoryPage({ request }: { request?: HistoryRequest | null 
   const canSearch = Boolean(range.from && range.to && (selected.length || prefillVehicleCode.trim()));
   const canReset = Boolean(range.from || range.to || selected.length || prefillVehicleCode || availability || appliedIds.length || error || rangeError);
 
+  const clearResults = () => {
+    queryAbort.current?.abort();
+    requestVersion.current += 1;
+    setAvailability(null);
+    setManifests({});
+    setAppliedIds([]);
+    setError('');
+    setRangeError(null);
+  };
+
   const search = () => {
+    if (!canSearch) return clearResults();
     const r = rangeToQuery(range, timeZone);
     if ('error' in r) return setRangeError(translateVideoBackendText(r.error));
     setRangeError(null);
@@ -372,16 +384,13 @@ export function VideoHistoryPage({ request }: { request?: HistoryRequest | null 
     })();
   };
 
+  // 用車號帶入時，查到的來源會回填到 selected；那不是使用者改條件，不再查一次
+  useAutoApply(search, JSON.stringify([range, prefillVehicleCode || selected]));
+
   const reset = () => {
-    queryAbort.current?.abort();
-    requestVersion.current += 1;
+    clearResults();
     setSelected([]);
     setPrefillVehicleCode('');
-    setAvailability(null);
-    setManifests({});
-    setAppliedIds([]);
-    setError('');
-    setRangeError(null);
     setAudio(null);
     setJob(null);
     setRange(EMPTY_RANGE);
@@ -458,10 +467,14 @@ export function VideoHistoryPage({ request }: { request?: HistoryRequest | null 
           triggerLabel={selectedNames.length ? selectedNames.join(t('common.listSeparator')) : prefillVehicleCode ? t('video.history.vehicleSourcesTrigger', { code: prefillVehicleCode }) : undefined}
           className="w-[15.5rem]"
         />
-        <IconButton label={t('video.history.searchLabel')} icon={<Search />} disabled={!canSearch} onPress={search} />
         <Button variant="outlined" leadingIcon={<RotateCw />} disabled={!canReset} onPress={reset}>{t('video.history.reset')}</Button>
       </div>
-      {error ? <ErrorLine text={error} /> : null}
+      {error ? (
+        <div className="flex items-center gap-3">
+          <ErrorLine text={error} />
+          {canSearch ? <Button variant="text" onPress={search}>{t('common.retry')}</Button> : null}
+        </div>
+      ) : null}
 
       {availability && playing.length ? (
         <>

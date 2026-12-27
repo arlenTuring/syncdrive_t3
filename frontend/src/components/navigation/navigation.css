@@ -43,7 +43,7 @@
   .t3-nav__icon svg { width: 20px; height: 20px; }
   .t3-nav__label { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .t3-nav__arrow { display: flex; align-items: center; justify-content: center; flex: none; width: 24px; height: 24px; color: var(--nav-arrow); }
-  .t3-nav__arrow svg { width: 20px; height: 20px; }
+  .t3-nav__arrow svg { width: 24px; height: 24px; }
   /* 非所在群組（Off-Close／Off-Open） */
   .t3-nav__item:is([data-state="off-close"],[data-state="off-open"],[data-state="off"]):hover { --nav-bg: var(--link-standard); }
   .t3-nav__item[data-state="off-close"]:hover { --nav-arrow: var(--text-secondary); }

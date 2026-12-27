@@ -12,7 +12,7 @@ import {
 import { computeSystemDiff } from './core/target-analyzer';
 import { removeStaleSeaCaches } from './core/wipe';
 import type { ProgressEvent } from './core/types';
-import { UpdateManualInterventionError, UpdateRolledBackError } from './core/updater';
+import { UpdateManualInterventionError, UpdateRolledBackError, withUpdateLock } from './core/updater';
 import { startUpdateAgentServer } from './server/agent-server';
 import { startInstallerUiServer } from './server/ui-server';
 
@@ -98,12 +98,9 @@ async function runCli(argv: string[]): Promise<void> {
     const backupDir = path.resolve(backupDirArg);
     const logger = new UpdaterLogger({ installRoot, prefix: 'restore' });
     console.error(`==> 從備份還原系統與資料庫：${backupDir}`);
-    const meta = restoreFromBackup({
-      backupDir,
-      installRoot,
-      restoreDb: true,
-      logger,
-    });
+    const meta = withUpdateLock(installRoot, () =>
+      restoreFromBackup({ backupDir, installRoot, restoreDb: true, logger }),
+    );
     console.log(
       JSON.stringify(
         {

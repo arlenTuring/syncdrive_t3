@@ -108,7 +108,7 @@ describe('媒體分組清單', () => {
     expect(text()).toContain('已選 3 個：月台廣播、宣導影片、到站文字跑馬燈');
     // 搜尋後暫選仍在
     await type(document.querySelector<HTMLInputElement>('input[aria-label="搜尋媒體名稱或內容描述"]')!, '國語');
-    act(() => document.querySelector<HTMLInputElement>('input[aria-label="搜尋媒體名稱或內容描述"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })));
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 420)));
     await settle();
     act(() => checkbox('選取 到站語音（國語）').click());
     expect(text()).toContain('已選 4 個');

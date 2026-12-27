@@ -141,6 +141,21 @@ export function createPreUpdateBackup(args: {
   const docker = resolveDockerBin(args.dockerBin);
   const ts = formatBackupTimestamp();
   const backupDir = path.join(args.installRoot, 'backups', `${ts}-before-${args.newVersion}`);
+  try {
+    writePreUpdateBackup(args, docker, backupDir);
+  } catch (err) {
+    // 不留半套備份：sync.sh rollback 會直接拿最新一份來還原
+    fs.rmSync(backupDir, { recursive: true, force: true });
+    throw err;
+  }
+  return backupDir;
+}
+
+function writePreUpdateBackup(
+  args: { installRoot: string; previousVersion: string | null; newVersion: string; logger: UpdaterLogger },
+  docker: string,
+  backupDir: string,
+): void {
   const appSnapDir = path.join(backupDir, 'app-snapshot');
   fs.mkdirSync(appSnapDir, { recursive: true });
 
@@ -220,8 +235,6 @@ export function createPreUpdateBackup(args: {
   } catch {
     // ignore
   }
-
-  return backupDir;
 }
 
 /**

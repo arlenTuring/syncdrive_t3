@@ -1,3 +1,4 @@
+import { useAutoApply } from '../../lib/useAutoApply';
 import { fieldClass, cn } from '../../components/ui';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -33,7 +34,7 @@ function emptyDraft(tz: string): Draft {
 /**
  * 事件管理模組 → 歷史事件檢視（唯讀查詢）。
  *
- * - 可用事件 ID 精確查詢，或以日期起訖、載具、事件類型查詢；按搜尋／Enter 才套用並回第 1 頁。
+ * - 可用事件 ID 精確查詢，或以日期起訖、載具、事件類型查詢；條件一變就套用並回第 1 頁。
  * - 查詢有固定上界（snapshot）：翻頁與詳情期間新事件不插隊，結果不隨新事件跳動。
  * - 這頁只查不處置：沒有處理狀態欄、確認狀態篩選或確認按鈕；處理紀錄在唯讀詳情最上方與 CSV。
  */
@@ -45,6 +46,7 @@ export function HistoryEventsPage() {
   const [draft, setDraft] = useState<Draft>(() => emptyDraft('Asia/Taipei'));
   const [rangeError, setRangeError] = useState<string | null>(null);
   const [applied, setApplied] = useState<Applied | null>(null);
+  const [resets, setResets] = useState(0);
   const [page, setPage] = useState(1);
   const [snapshot, setSnapshot] = useState<string | undefined>(undefined);
   const [data, setData] = useState<EventList | null>(null);
@@ -55,8 +57,8 @@ export function HistoryEventsPage() {
   const [exporting, setExporting] = useState(false);
   const [notice, setNotice] = useState<{ text: string; tone: 'success' | 'error'; id: number } | null>(null);
 
-  // 只載入選項與網站時區；不得因此查詢事件清單。
   useEffect(() => {
+    if (options) return undefined;
     const controller = new AbortController();
     void fetchEventOptions(controller.signal)
       .then((next) => {
@@ -66,7 +68,7 @@ export function HistoryEventsPage() {
       })
       .catch((reason: Error) => !controller.signal.aborted && setSettled({ key: 'options', error: reason.message }));
     return () => controller.abort();
-  }, []);
+  }, [options, retryAt]);
 
   const query = useMemo<EventQuery | null>(() => {
     if (!applied) return null;
@@ -83,7 +85,7 @@ export function HistoryEventsPage() {
 
   const requestSnapshot = page === 1 ? undefined : snapshot;
   const requestKey = query ? `${JSON.stringify(query)}|${page}|${requestSnapshot ?? ''}|${retryAt}` : '';
-  const loading = Boolean(query) && settled.key !== requestKey;
+  const loading = !query || settled.key !== requestKey;
   const error = settled.key === requestKey || settled.key === 'options' ? settled.error : '';
 
   useEffect(() => {
@@ -109,7 +111,8 @@ export function HistoryEventsPage() {
     return () => window.clearTimeout(timer);
   }, [notice]);
 
-  const search = () => {
+  // 網站時區與選項到了才第一次套用（預設最近 7 天），之後條件一變就套用
+  useAutoApply(() => {
     const eventRecordId = draft.eventRecordId.trim();
     if (eventRecordId) {
       if (!/^[1-9]\d{0,18}$/.test(eventRecordId) || (eventRecordId.length === 19 && eventRecordId > '9223372036854775807')) {
@@ -127,16 +130,11 @@ export function HistoryEventsPage() {
     setApplied({ ...filtersOf(draft), ...range, sortBy: applied?.sortBy ?? 'occurred_at', direction: applied?.direction ?? 'desc' });
     setSnapshot(undefined);
     setPage(1);
-  };
+  }, JSON.stringify([draft.eventRecordId.trim(), draft.range]), options ? JSON.stringify([draft.vehicleCode, draft.eventCode, resets]) : '');
   const reset = () => {
-    const initial = emptyDraft(tz);
-    setDraft(initial);
-    setRangeError(null);
+    setDraft(emptyDraft(tz));
     setApplied(null);
-    setData(null);
-    setSettled({ key: '', error: '' });
-    setSnapshot(undefined);
-    setPage(1);
+    setResets((n) => n + 1);
   };
   const sortBy = (key: string) => {
     if (!applied) return;
@@ -233,7 +231,7 @@ export function HistoryEventsPage() {
   }));
   return (
     <div className="flex h-full min-h-0 flex-col gap-4 p-5 text-text-primary">
-      <div className="flex flex-wrap items-end gap-3" onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); search(); } }}>
+      <div className="flex flex-wrap items-end gap-3">
         <RangeFilter compact value={draft.range} onChange={(range) => setDraft({ ...draft, range })} timeZone={tz} error={!draft.eventRecordId.trim() ? rangeError : null} />
         <FilterField label={t('eventLog.history.colEventId')}>
           <input type="text" inputMode="numeric" aria-label={t('eventLog.history.colEventId')} placeholder={t('eventLog.history.eventIdPlaceholder')} maxLength={19} value={draft.eventRecordId} onChange={(event) => { setDraft({ ...draft, eventRecordId: event.target.value }); setRangeError(null); }} className={cn(fieldClass({ size: 'md', fullWidth: false }), 'w-44 font-mono')} />
@@ -242,7 +240,7 @@ export function HistoryEventsPage() {
         <SelectFilter label={t('eventLog.history.filterVehicle')} value={draft.vehicleCode} onChange={(v) => setDraft({ ...draft, vehicleCode: v })}
           options={(filters?.vehicles ?? []).map((v) => ({ value: v.vehicleCode, label: `${v.vehicleCode}${v.displayName !== v.vehicleCode ? ` ${v.displayName}` : ''}${v.active ? '' : t('eventLog.history.vehicleRemovedSuffix')}` }))} />
         <SelectFilter label={t('eventLog.history.filterEventType')} value={draft.eventCode} onChange={(v) => setDraft({ ...draft, eventCode: v })} options={localizedEventCodeOptions} />
-        <QueryActions searchLabel={t('eventLog.shared.query')} onSearch={search} onReset={reset} onExport={() => void doExport()} exporting={exporting} canExport={auth.can('events.events.export')} />
+        <QueryActions onReset={reset} onExport={() => void doExport()} exporting={exporting} canExport={auth.can('events.events.export')} />
       </div>
 
       <div className="flex flex-wrap items-center gap-3 text-body-xs text-text-tertiary">
@@ -255,27 +253,21 @@ export function HistoryEventsPage() {
         </span>
       </div>
 
-      {!applied ? (
-        <div className="flex min-h-56 flex-1 items-center justify-center rounded-2xl border border-border-quaternary text-body-s text-text-quaternary">{t('eventLog.history.idlePrompt')}</div>
-      ) : (
-        <>
-          <DataTable
-            columns={columns}
-            rows={data?.items ?? []}
-            sort={{ by: applied.sortBy, direction: applied.direction }}
-            onSort={sortBy}
-            onDetail={(row) => setDetailId(row.id)}
-            state={<ListState loading={loading} error={error ? translateEventError(error, i18n.language) : ''} empty={!data?.items.length} emptyText={applied.eventRecordId ? t('eventLog.history.emptyById') : t('eventLog.history.emptyByRange')} onRetry={() => setRetryAt(Date.now())} />}
-          />
-          <ListFooter
-            page={page}
-            total={data?.total ?? 0}
-            pageSize={data?.pageSize ?? options?.pageSize ?? 8}
-            onPage={setPage}
-            summary={data ? t('eventLog.history.footerSummary', { total: data.total, pageSize: data.pageSize }) : ''}
-          />
-        </>
-      )}
+      <DataTable
+        columns={columns}
+        rows={data?.items ?? []}
+        sort={applied ? { by: applied.sortBy, direction: applied.direction } : undefined}
+        onSort={sortBy}
+        onDetail={(row) => setDetailId(row.id)}
+        state={<ListState loading={loading} error={error ? translateEventError(error, i18n.language) : ''} empty={!data?.items.length} emptyText={applied?.eventRecordId ? t('eventLog.history.emptyById') : t('eventLog.history.emptyByRange')} onRetry={() => setRetryAt(Date.now())} />}
+      />
+      <ListFooter
+        page={page}
+        total={data?.total ?? 0}
+        pageSize={data?.pageSize ?? options?.pageSize ?? 8}
+        onPage={setPage}
+        summary={data ? t('eventLog.history.footerSummary', { total: data.total, pageSize: data.pageSize }) : ''}
+      />
 
       {detailId ? (
         <EventDetailDialog

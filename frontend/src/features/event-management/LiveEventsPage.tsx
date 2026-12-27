@@ -13,7 +13,8 @@ import { EventReplayDialog } from './EventReplayDialog';
 import { EventTypesDialog } from './EventTypesDialog';
 import { ReportStatusBadge, SeverityBadge } from './eventBadges';
 import { ReportFlow } from './ReportDialogs';
-import { Button, IconButton, fieldClass } from '../../components/ui';
+import { useAutoApply } from '../../lib/useAutoApply';
+import { Button, fieldClass } from '../../components/ui';
 import { translateEventError, translateEventSummary, translateEventTypeName, translateSourceName } from './translateEventDisplay';
 
 /** 第一次點欄位時的排序方向：時間新到舊、最嚴重在上、尚未回報在上 */
@@ -33,8 +34,6 @@ export function LiveEventsPage({ refreshSignal, onChanged }: Props) {
   const auth = useAuth();
   const [query, setQuery] = useState<LiveQuery>(DEFAULT_QUERY);
   const [keyword, setKeyword] = useState('');
-  const [vehicle, setVehicle] = useState('');
-  const [eventCode, setEventCode] = useState('');
   const [options, setOptions] = useState<EventOptions | null>(null);
   const [data, setData] = useState<LiveEvents | null>(null);
   const [error, setError] = useState('');
@@ -84,11 +83,9 @@ export function LiveEventsPage({ refreshSignal, onChanged }: Props) {
     return () => window.clearTimeout(id);
   }, [notice]);
 
-  const search = () => setQuery((value) => ({ ...value, page: 1, keyword: keyword.trim() || undefined, vehicleCode: vehicle || undefined, eventCode: eventCode || undefined }));
+  useAutoApply(() => setQuery((value) => ({ ...value, page: 1, keyword: keyword.trim() || undefined })), keyword.trim());
   const reset = () => {
     setKeyword('');
-    setVehicle('');
-    setEventCode('');
     setQuery(DEFAULT_QUERY);
   };
   const sortBy = (column: LiveSort) => setQuery((value) => ({
@@ -122,11 +119,10 @@ export function LiveEventsPage({ refreshSignal, onChanged }: Props) {
       <div className="flex flex-wrap items-center gap-3">
         <label className="relative block w-full max-w-[15rem]">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-text-tertiary" />
-          <input value={keyword} maxLength={64} onChange={(event) => setKeyword(event.target.value)} onKeyDown={(event) => event.key === 'Enter' && search()} placeholder={t('eventLog.live.keywordPlaceholder')} aria-label={t('eventLog.live.keywordAria')} className={`${control} w-full pl-9`} />
+          <input value={keyword} maxLength={64} onChange={(event) => setKeyword(event.target.value)} placeholder={t('eventLog.live.keywordPlaceholder')} aria-label={t('eventLog.live.keywordAria')} className={`${control} w-full pl-9`} />
         </label>
-        <SiteSelect aria-label={t('eventLog.live.selectVehicle')} value={vehicle} placeholder={t('eventLog.live.selectVehicle')} options={(options?.vehicles ?? []).map((item) => ({ value: item.vehicleCode, label: item.vehicleCode }))} onChange={(event) => setVehicle(event.target.value)} size="md" className="w-44" />
-        <SiteSelect aria-label={t('eventLog.live.selectType')} value={eventCode} placeholder={t('eventLog.live.selectType')} options={localizedEventCodeOptions} onChange={(event) => setEventCode(event.target.value)} size="md" className="w-44" />
-        <IconButton label={t('eventLog.live.searchAria')} hierarchy="subordinate" variant="tonal" icon={<Search />} onPress={search} />
+        <SiteSelect aria-label={t('eventLog.live.selectVehicle')} value={query.vehicleCode ?? ''} placeholder={t('eventLog.live.selectVehicle')} options={(options?.vehicles ?? []).map((item) => ({ value: item.vehicleCode, label: item.vehicleCode }))} onChange={(event) => { const vehicleCode = event.target.value || undefined; setQuery((value) => ({ ...value, page: 1, vehicleCode })); }} size="md" className="w-44" />
+        <SiteSelect aria-label={t('eventLog.live.selectType')} value={query.eventCode ?? ''} placeholder={t('eventLog.live.selectType')} options={localizedEventCodeOptions} onChange={(event) => { const eventCode = event.target.value || undefined; setQuery((value) => ({ ...value, page: 1, eventCode })); }} size="md" className="w-44" />
         <Button hierarchy="subordinate" variant="outlined" onPress={reset} leadingIcon={<RefreshCw />}>{t('eventLog.shared.reset')}</Button>
         <Button variant="outlined" className="ml-auto" onPress={() => setTypesOpen(true)} leadingIcon={<SlidersHorizontal />}>{t('eventLog.live.manageTypes')}</Button>
       </div>

@@ -5,6 +5,7 @@ import { ApiError, formatGroupUnavailable, formatMemberUnavailable, type GroupLi
 import { Dialog, ErrorLine, GhostButton, PrimaryButton } from '../media-groups/dialogs';
 import { Pagination, TypeBadge } from '../media-groups/widgets';
 import { listGroupOptions } from './api';
+import { useAutoApply } from '../../lib/useAutoApply';
 import { IconButton, Radio, fieldClass, cn } from '../../components/ui';
 
 /**
@@ -38,10 +39,10 @@ export function GroupPickerDialog({ onClose, onApply }: { onClose: () => void; o
     return () => controller.abort();
   }, [keyword, page, reload]);
 
-  const search = () => {
+  useAutoApply(() => {
     setPage(1);
     setKeyword(draft.trim());
-  };
+  }, draft.trim());
   const apply = async () => {
     if (!selected || checking) return;
     setChecking(true);
@@ -90,7 +91,6 @@ export function GroupPickerDialog({ onClose, onApply }: { onClose: () => void; o
           value={draft}
           maxLength={120}
           onChange={(event) => setDraft(event.target.value)}
-          onKeyDown={(event) => event.key === 'Enter' && search()}
           placeholder={t('mediaGroups.keywordPlaceholder')}
           aria-label={t('mediaGroups.searchGroupAria')}
           className={cn(fieldClass({ size: 'md', fullWidth: true }), 'pr-4 pl-12')}

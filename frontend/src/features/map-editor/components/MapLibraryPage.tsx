@@ -139,7 +139,6 @@ export function MapLibraryPage({ onOpenMap, onBackToHome }: MapLibraryPageProps)
   const [activeMapId, setActiveMapId] = useState<string | null>(null)
   const [activeLibraryId, setActiveLibraryId] = useState<string | null>(null)
   const [primaryTarget, setPrimaryTarget] = useState<MapLibraryEntry | null>(null)
-  const [keywordDraft, setKeywordDraft] = useState('')
   const [keyword, setKeyword] = useState('')
   const [sort, setSort] = useState<{ key: MapLibrarySortKey; dir: 'asc' | 'desc' } | null>(null)
   const [page, setPage] = useState(1)
@@ -485,9 +484,7 @@ export function MapLibraryPage({ onOpenMap, onBackToHome }: MapLibraryPageProps)
     [persistEntries, primaryTarget],
   )
 
-  const keywordActive = keyword.trim().length > 0
-  const canSearch = keywordDraft.trim().length > 0
-  const canReset = keywordDraft.length > 0 || keywordActive || sort != null
+  const canReset = keyword.length > 0 || sort != null
 
   const visibleEntries = useMemo(() => {
     const needle = keyword.trim().toLowerCase()
@@ -509,13 +506,7 @@ export function MapLibraryPage({ onOpenMap, onBackToHome }: MapLibraryPageProps)
     currentPage * PAGE_SIZE,
   )
 
-  const applySearch = () => {
-    setPage(1)
-    setKeyword(keywordDraft.trim())
-  }
-
   const resetFilters = () => {
-    setKeywordDraft('')
     setKeyword('')
     setSort(null)
     setPage(1)
@@ -576,16 +567,15 @@ export function MapLibraryPage({ onOpenMap, onBackToHome }: MapLibraryPageProps)
             <Search className="mr-1 size-5 shrink-0 text-text-tertiary" aria-hidden />
             <input
               type="search"
-              value={keywordDraft}
-              onChange={(e) => setKeywordDraft(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && canSearch) applySearch()
+              value={keyword}
+              onChange={(e) => {
+                setPage(1)
+                setKeyword(e.target.value)
               }}
               placeholder={t('common.keywordPlaceholder')}
               className="min-w-0 flex-1 bg-transparent py-0.5 text-body-s leading-[18px] tracking-[0.5px] text-text-primary placeholder:text-text-tertiary focus:outline-none"
             />
           </div>
-          <IconButton hierarchy="subordinate" variant="tonal" onPress={applySearch} disabled={!canSearch} title={t('common.search')} label={t('common.search')} icon={<Search />} />
           <Button hierarchy="subordinate" variant="outlined" leadingIcon={<RotateCw />} onPress={resetFilters} disabled={!canReset} title={t('common.resetFiltersTitle')}>{t('mapLibrary.reset')}</Button>
           {offline && (
             <span

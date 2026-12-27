@@ -22,7 +22,6 @@ import {
 import {
   DateTimeRangePicker,
   dateToPlannedStartMs,
-  hasDateTimeRangeFilter,
   type DateTimeRange,
 } from './DateTimeRangePicker';
 import {
@@ -34,6 +33,7 @@ import {
   type ExecutionStatusKey,
   type ShiftTab,
 } from '../types';
+import { useAutoApply } from '../../../lib/useAutoApply';
 import { Button, Checkbox, IconButton, Pagination, Tabs, Header, tabPanelProps, fieldClass, cn } from '../../../components/ui';
 
 type ShiftRecordsListPageProps = {
@@ -154,15 +154,15 @@ export function ShiftRecordsListPage({
     }
   };
 
-  /** 起訖顛倒時提示並不能查詢（BUG-042：原本只顯示「尚無符合條件的班次紀錄」） */
+  /** 起訖顛倒時提示並保留上一次的結果（BUG-042：原本只顯示「尚無符合條件的班次紀錄」） */
   const rangeInverted = Boolean(dateRange.start && dateRange.end && dateRange.start.getTime() > dateRange.end.getTime());
-  const canSearch = !rangeInverted && (hasDateTimeRangeFilter(dateRange) || keywordDraft.trim().length > 0);
 
-  const applySearch = () => {
+  useAutoApply(() => {
+    if (rangeInverted) return;
     setPage(1);
     setKeyword(keywordDraft.trim());
     setAppliedDateRange(dateRange);
-  };
+  }, JSON.stringify([keywordDraft.trim(), dateRange]));
 
   const resetFilters = () => {
     setKeywordDraft('');
@@ -238,7 +238,6 @@ export function ShiftRecordsListPage({
             placeholder={t('shiftRecords.keywordPlaceholder')}
             value={keywordDraft}
             onChange={(e) => setKeywordDraft(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && canSearch && applySearch()}
             className={cn(fieldClass({ size: 'md', fullWidth: true }), 'pl-9 pr-3')}
           />
         </div>
@@ -281,7 +280,6 @@ export function ShiftRecordsListPage({
             <p role="alert" className="mt-1 text-body-xs text-status-error-emphasis">{t('shiftRecords.rangeInverted')}</p>
           ) : null}
         </div>
-        <IconButton hierarchy="subordinate" variant="tonal" onPress={applySearch} disabled={!canSearch} title={t('common.search')} label={t('common.search')} icon={<Search />} />
         <Button hierarchy="subordinate" variant="outlined" onPress={resetFilters} title={t('common.resetFiltersTitle')} leadingIcon={<RotateCcw />}>{t('common.resetFilters')}</Button>
         <Button hierarchy="subordinate" variant="outlined" className="ml-auto shrink-0" leadingIcon={exporting ? <Loader2 className="animate-spin" /> : <Download />} onPress={() => void handleDownload()} disabled={exporting}>{t('common.download')}</Button>
       </div>

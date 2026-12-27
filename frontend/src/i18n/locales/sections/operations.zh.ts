@@ -797,7 +797,6 @@ export const zhOperations = {
     removedSuffix: '（已移除）',
     statusLabel: '訂單狀態',
     rangeMaxError: '查詢區間不得超過 366 日',
-    promptSearch: '請設定條件後按搜尋',
     emptyRange: '這段期間沒有符合條件的訂單',
     footerSummary: '共 {{total}} 筆；依計畫開始時間與訂單編號穩定排序',
     columns: {

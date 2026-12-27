@@ -803,7 +803,6 @@ export const enOperations: DeepStringify<typeof zhOperations> = {
     removedSuffix: ' (removed)',
     statusLabel: 'Order status',
     rangeMaxError: 'Query range cannot exceed 366 days',
-    promptSearch: 'Set filter criteria and press Search',
     emptyRange: 'No matching orders in this time range',
     footerSummary: '{{total}} total; stably sorted by planned start time and order ID',
     columns: {

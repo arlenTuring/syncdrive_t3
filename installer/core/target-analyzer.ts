@@ -9,6 +9,7 @@ import { compareExpectedAndActualSchema } from './schema-compare';
 import { inspectSchemaInDockerPostgres } from './schema-inspector';
 import { querySyncTableRowsInDockerPostgres } from './sync-data-export';
 import type {
+  BundleImageEntry,
   BundleMigrationEntry,
   BundleSummary,
   ProgressEvent,
@@ -402,10 +403,11 @@ export function computeSystemDiff(
   target: TargetState,
   releaseMeta?: ReleaseMetadata | null,
 ): SystemDiffSummary {
-  const nextBackend =
-    bundle.manifest.images.find((i) => i.ref.startsWith('syncdrive-backend:'))?.id ?? null;
-  const nextWeb =
-    bundle.manifest.images.find((i) => i.ref.startsWith('syncdrive-web:'))?.id ?? null;
+  const nextBackendImage = bundle.manifest.images.find((i) => i.ref.startsWith('syncdrive-backend:'));
+  const nextWebImage = bundle.manifest.images.find((i) => i.ref.startsWith('syncdrive-web:'));
+  // 同一個映像在不同 Docker 儲存方式下編號不同：對得上 manifestDigest 就換成更新包的編號來比
+  const asBundleId = (current: string | null, next?: BundleImageEntry): string | null =>
+    current && current === next?.manifestDigest ? next.id : current;
 
   const isDowngrade =
     target.installed &&
@@ -444,10 +446,10 @@ export function computeSystemDiff(
     currentVersion: target.appVersion,
     nextVersion: bundle.manifest.appVersion,
     isDowngrade,
-    currentBackendImageId: target.backendImageId,
-    nextBackendImageId: nextBackend,
-    currentWebImageId: target.webImageId,
-    nextWebImageId: nextWeb,
+    currentBackendImageId: asBundleId(target.backendImageId, nextBackendImage),
+    nextBackendImageId: nextBackendImage?.id ?? null,
+    currentWebImageId: asBundleId(target.webImageId, nextWebImage),
+    nextWebImageId: nextWebImage?.id ?? null,
     pendingMigrations,
     appliedMigrationCount: target.appliedMigrations.length,
     totalMigrationCount: bundle.manifest.migrations.length,

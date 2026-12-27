@@ -27,27 +27,27 @@ function backend() {
 let root: Root | null = null; let box: HTMLDivElement | null = null;
 afterEach(() => { act(() => root?.unmount()); box?.remove(); root = null; box = null; vi.unstubAllGlobals(); });
 const settle = async () => { for (let i = 0; i < 8; i += 1) await act(async () => new Promise((r) => setTimeout(r, 5))); };
+/** 文字與日期停手 0.4 秒才套用 */
+const typingPause = async () => { await act(async () => new Promise((resolve) => setTimeout(resolve, 420))); await settle(); };
 function mount(b: ReturnType<typeof backend>) { vi.stubGlobal('fetch', b.fetch); box = document.createElement('div'); document.body.appendChild(box); root = createRoot(box); act(() => root!.render(createElement(HistoryEventsPage))); }
 const button = (label: string) => [...document.querySelectorAll<HTMLButtonElement>('button')].find((node) => node.textContent?.trim() === label)!;
 
 describe('歷史事件查詢', () => {
-  it('載入選項後仍保持 idle，只有按查詢才載入事件；重置回 idle 且不重查', async () => {
+  it('選項到了就用預設區間查一次；重置再查；沒有查詢鈕', async () => {
     const b = backend(); mount(b); await settle();
-    expect(document.body.textContent).toContain('請設定條件後按查詢');
-    expect(b.calls.filter((call) => /\/events\?/.test(call))).toHaveLength(0);
-    act(() => button('查詢').click()); await settle();
+    await typingPause();
+    expect(button('查詢')).toBeUndefined();
     expect(b.calls.filter((call) => /\/events\?/.test(call))).toHaveLength(1);
     expect(document.body.textContent).toContain('2026-10-20 09:00:00');
-    const before = b.calls.length; act(() => button('重置').click()); await settle();
-    expect(document.body.textContent).toContain('請設定條件後按查詢');
-    expect(b.calls.length).toBe(before);
+    act(() => button('重置').click()); await settle();
+    expect(b.calls.filter((call) => /\/events\?/.test(call))).toHaveLength(2);
   });
 
-  it('重新渲染仍不會在未查詢時觸發事件清單查詢', async () => {
+  it('重新渲染不會重查', async () => {
     const b = backend(); vi.stubGlobal('fetch', b.fetch); box = document.createElement('div'); document.body.appendChild(box); root = createRoot(box);
     act(() => root!.render(createElement(HistoryEventsPage))); await settle();
     act(() => root!.render(createElement(HistoryEventsPage))); await settle();
-    expect(b.calls.filter((call) => /\/events\?/.test(call))).toHaveLength(0);
+    expect(b.calls.filter((call) => /\/events\?/.test(call))).toHaveLength(1);
   });
 
   it('以超過 JS 安全整數的事件 ID 精確查詢，不夾帶日期、嚴重度或來源條件', async () => {
@@ -59,8 +59,8 @@ describe('歷史事件查詢', () => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(id, '9007199254740993');
       id.dispatchEvent(new Event('input', { bubbles: true }));
     });
-    act(() => button('查詢').click()); await settle();
-    const call = b.calls.find((value) => /\/events\?/.test(value))!;
+    await typingPause();
+    const call = b.calls.filter((value) => /\/events\?/.test(value)).pop()!;
     const url = new URL(call, 'http://x');
     expect(url.searchParams.get('eventRecordId')).toBe('9007199254740993');
     expect(url.searchParams.has('from')).toBe(false);

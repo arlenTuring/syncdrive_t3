@@ -28,6 +28,7 @@ import {
   type UsageStatusKey,
 } from '../types';
 import { systemAlert, systemConfirm } from '../../../lib/systemDialog';
+import { useAutoApply } from '../../../lib/useAutoApply';
 import { Button, IconButton, Pagination, Header, fieldClass, cn } from '../../../components/ui';
 import { useAuth } from '../../access-control/AuthContext';
 
@@ -75,9 +76,11 @@ export function ShiftListPage({
   const [copyingAsManualId, setCopyingAsManualId] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
-  const canSearch = keywordDraft.trim().length > 0;
 
+  // 自動套用會連續查詢：只採用最後一次的回應
+  const loadSeq = useRef(0);
   const load = useCallback(async () => {
+    const seq = ++loadSeq.current;
     setLoading(true);
     setError(null);
     try {
@@ -87,14 +90,16 @@ export function ShiftListPage({
         page,
         page_size: PAGE_SIZE,
       });
+      if (seq !== loadSeq.current) return;
       setItems(res.items);
       setTotal(res.total);
     } catch (e) {
+      if (seq !== loadSeq.current) return;
       setError(e instanceof Error ? e.message : String(e));
       setItems([]);
       setTotal(0);
     } finally {
-      setLoading(false);
+      if (seq === loadSeq.current) setLoading(false);
     }
   }, [keyword, usageStatus, page]);
 
@@ -122,10 +127,10 @@ export function ShiftListPage({
   }, [openMenuId]);
 
 
-  const applySearch = () => {
+  useAutoApply(() => {
     setPage(1);
     setKeyword(keywordDraft.trim());
-  };
+  }, keywordDraft.trim());
 
   const handleDelete = async (row: OperationShiftListItem) => {
     if (row.usage_status === 'in_use') return;
@@ -196,7 +201,6 @@ export function ShiftListPage({
             placeholder={t('common.keywordPlaceholder')}
             value={keywordDraft}
             onChange={(e) => setKeywordDraft(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && canSearch && applySearch()}
             className={cn(fieldClass({ size: 'md', fullWidth: true }), 'pl-9 pr-3')}
           />
         </div>
@@ -216,7 +220,6 @@ export function ShiftListPage({
             </option>
           ))}
         </SiteSelect>
-        <IconButton hierarchy="subordinate" variant="tonal" onPress={applySearch} disabled={!canSearch} title={t('common.search')} label={t('common.search')} icon={<Search />} />
         {canCreate ? <Button className="ml-auto w-fit shrink-0" leadingIcon={<Plus />} onPress={() => onCreateClick?.()}>{t('shiftList.create')}</Button> : null}
       </div>
 

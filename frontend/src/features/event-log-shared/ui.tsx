@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, ArrowUpDown, Download, RefreshCw, Search } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpDown, Download, RefreshCw } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import '../../components/ensureAuthLogsI18n';
@@ -38,7 +38,7 @@ export function SelectFilter({ label, value, options, onChange, allLabel }: { la
   );
 }
 
-export function TextFilter({ label, value, onChange, onEnter, placeholder, maxLength = 64 }: { label: string; value: string; onChange: (v: string) => void; onEnter: () => void; placeholder?: string; maxLength?: number }) {
+export function TextFilter({ label, value, onChange, placeholder, maxLength = 64 }: { label: string; value: string; onChange: (v: string) => void; placeholder?: string; maxLength?: number }) {
   return (
     <FilterField label={label}>
       <TextInput
@@ -47,7 +47,6 @@ export function TextFilter({ label, value, onChange, onEnter, placeholder, maxLe
         maxLength={maxLength}
         placeholder={placeholder}
         onChange={(event) => onChange(event.target.value)}
-        onKeyDown={(event) => event.key === 'Enter' && onEnter()}
       />
     </FilterField>
   );
@@ -74,13 +73,10 @@ export function RangeFilter({ value, onChange, timeZone, error, compact = false 
   );
 }
 
-export function QueryActions({ onSearch, onReset, onExport, exporting, canExport, searchLabel }: { onSearch: () => void; onReset: () => void; onExport?: () => void; exporting?: boolean; canExport?: boolean; searchLabel?: string }) {
+export function QueryActions({ onReset, onExport, exporting, canExport }: { onReset: () => void; onExport?: () => void; exporting?: boolean; canExport?: boolean }) {
   const { t } = useTranslation();
   return (
     <div className="flex items-end gap-2">
-      <Button onPress={onSearch} leadingIcon={<Search />}>
-        {searchLabel ?? t('eventLog.shared.search')}
-      </Button>
       <Button hierarchy="subordinate" variant="outlined" onPress={onReset} leadingIcon={<RefreshCw />}>
         {t('eventLog.shared.reset')}
       </Button>

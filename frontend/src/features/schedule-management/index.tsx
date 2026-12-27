@@ -8,27 +8,9 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import "../../components/ensureAuthLogsI18n";
-import {
-  AlertTriangle,
-  ClipboardList,
-  DoorOpen,
-  FileText,
-  LayoutDashboard,
-  List,
-  Map,
-  Pentagon,
-  Route,
-  Repeat,
-  GanttChart,
-  Send,
-  Settings2,
-  Wrench,
-  Activity,
-  ShieldCheck,
-  UserRoundCog,
-  Volume2,
-  ListChecks,
-} from "lucide-react";
+import { LayoutDashboard, Settings2 } from "lucide-react";
+import { ModuleIcon } from "../../components/navigation/icons";
+import { Tabs } from "../../components/ui";
 import { ViewErrorBoundary } from "../../components/ViewErrorBoundary";
 import {
   OPEN_VIDEO_HISTORY_EVENT,
@@ -40,11 +22,14 @@ import { OPEN_SCHEDULED_ORDERS_EVENT } from "../scheduled-orders/open-link";
 import { isEventsView, isLogsView } from "./types";
 import { useAuth } from "../access-control/AuthContext";
 import type { ShellView } from "./types";
+import type { LogCategory } from "../log-management/api";
 import {
   OPEN_VEHICLE_MODELS_EVENT,
   type OpenVehicleModelsDetail,
 } from "../../lib/vehicleModelNavigation";
 import {
+  LOGS_NAV_ITEMS,
+  moduleGroupOf,
   SIDEBAR_MODULE_GROUPS,
   VIEW_PERMISSIONS,
   permissionSatisfied,
@@ -169,6 +154,7 @@ type ScheduleManagementAppProps = {
   initialView?: ShellView;
 };
 
+/** 頁首：模組圖示＋子選單文字；沒有子選單的模組（數據監控、日誌管理）用模組名稱 */
 function useWorkspaceChrome(
   view: string,
   modulePages: ModuleDashboardPage[],
@@ -179,169 +165,29 @@ function useWorkspaceChrome(
   const { t, i18n } = useTranslation();
 
   return useMemo(() => {
-    const mdpId = parseModuleDashboardViewId(view);
-    if (mdpId) {
-      const page = modulePages.find((item) => item.id === mdpId);
-      const moduleKey =
-        SIDEBAR_MODULE_GROUPS.find((group) => group.id === page?.moduleId)
-          ?.label ?? null;
-      const moduleLabel = moduleKey ? t(moduleKey) : t("common.module");
-      const pageLabel = page?.label
-        ? translateBuiltinModulePageLabel(page.label, i18n.language)
-        : "";
-      return {
-        title: pageLabel ? `${moduleLabel} · ${pageLabel}` : moduleLabel,
-        icon: <LayoutDashboard aria-hidden />,
-      };
-    }
-    if (view === "shift-deployment") {
-      return {
-        title: t("nav.items.shift-deployment"),
-        icon: <Activity aria-hidden />,
-      };
-    }
-    if (view === "degraded-operation") {
-      return {
-        title: t("nav.items.degraded-operation"),
-        icon: <AlertTriangle aria-hidden />,
-      };
-    }
-    if (view === "dispatch-scheduling") {
-      return {
-        title: t("nav.items.dispatch-scheduling"),
-        icon: <Send aria-hidden />,
-      };
-    }
-    if (view === "vehicle-rotation") {
-      return {
-        title: t("nav.items.vehicle-rotation"),
-        icon: <Repeat aria-hidden />,
-      };
-    }
-    if (view === "vehicle-run-schedule") {
-      return {
-        title: t("nav.items.vehicle-run-schedule"),
-        icon: <GanttChart aria-hidden />,
-      };
-    }
-    if (view === "scheduled-orders") {
-      return {
-        title: t("nav.items.scheduled-orders"),
-        icon: <ListChecks aria-hidden />,
-      };
-    }
-    if (view === "order-records") {
-      return {
-        title: t("nav.items.order-records"),
-        icon: <ListChecks aria-hidden />,
-      };
-    }
-    if (view === "psd-control") {
-      return {
-        title: t("nav.items.psd-control"),
-        icon: <DoorOpen aria-hidden />,
-      };
-    }
-    if (view === "virtual-fence") {
-      return {
-        title: t("nav.items.virtual-fence"),
-        icon: <Pentagon aria-hidden />,
-      };
+    if (view === "system-foundation") {
+      return { title: t("nav.modules.system"), icon: <Settings2 aria-hidden /> };
     }
     if (view === "dashboard") {
+      return { title: t("nav.items.dashboard"), icon: <LayoutDashboard aria-hidden /> };
+    }
+    const mdpId = parseModuleDashboardViewId(view);
+    const page = mdpId ? modulePages.find((item) => item.id === mdpId) : undefined;
+    const group = mdpId
+      ? SIDEBAR_MODULE_GROUPS.find((item) => item.id === page?.moduleId)
+      : moduleGroupOf(view);
+    if (!group) return { title: t("common.module"), icon: <LayoutDashboard aria-hidden /> };
+    const icon = <ModuleIcon moduleId={group.id} />;
+    if (page) {
+      const onlyPage = modulePages.filter((item) => item.moduleId === group.id).length === 1;
       return {
-        title: t("nav.items.dashboard"),
-        icon: <LayoutDashboard aria-hidden />,
+        title: group.flat && !group.items && onlyPage
+          ? t(group.label)
+          : translateBuiltinModulePageLabel(page.label, i18n.language),
+        icon,
       };
     }
-    if (view === "map") {
-      return {
-        title: t("nav.items.map"),
-        icon: <Map aria-hidden />,
-      };
-    }
-    if (view === "vehicle-realtime") {
-      return {
-        title: t("nav.items.vehicle-realtime"),
-        icon: <Route aria-hidden />,
-      };
-    }
-    if (view === "vehicle-run-history") {
-      return {
-        title: t("nav.items.vehicle-run-history"),
-        icon: <Route aria-hidden />,
-      };
-    }
-    if (view === "vehicle-registry") {
-      return {
-        title: t("nav.items.vehicle-registry"),
-        icon: <Route aria-hidden />,
-      };
-    }
-    if (view === "media-content") {
-      return {
-        title: t("nav.items.media-content"),
-        icon: <Volume2 aria-hidden />,
-      };
-    }
-    if (view === "media-groups") {
-      return {
-        title: t("nav.items.media-groups"),
-        icon: <Volume2 aria-hidden />,
-      };
-    }
-    if (view === "media-schedule") {
-      return {
-        title: t("nav.items.media-schedule"),
-        icon: <Volume2 aria-hidden />,
-      };
-    }
-    if (isEventsView(view) || isLogsView(view)) {
-      return {
-        title: t(`nav.items.${view}`),
-        icon: <ClipboardList aria-hidden />,
-      };
-    }
-    if (view === "system-foundation") {
-      return {
-        title: t("nav.modules.system"),
-        icon: <Settings2 aria-hidden />,
-      };
-    }
-    if (view === "account-management") {
-      return {
-        title: t("nav.items.account-management"),
-        icon: <UserRoundCog aria-hidden />,
-      };
-    }
-    if (view === "role-management") {
-      return {
-        title: t("nav.items.role-management"),
-        icon: <ShieldCheck aria-hidden />,
-      };
-    }
-    if (view === "time-templates") {
-      return {
-        title: t("nav.items.time-templates"),
-        icon: <FileText aria-hidden />,
-      };
-    }
-    if (view === "shift-list") {
-      return {
-        title: t("nav.items.shift-list"),
-        icon: <List aria-hidden />,
-      };
-    }
-    if (view === "maintenance-tasks") {
-      return {
-        title: t("nav.items.maintenance-tasks"),
-        icon: <Wrench aria-hidden />,
-      };
-    }
-    return {
-      title: t("nav.items.shift-records"),
-      icon: <ClipboardList aria-hidden />,
-    };
+    return { title: group.flat ? t(group.label) : t(`nav.items.${view}`), icon };
   }, [view, modulePages, t, i18n.language]);
 }
 
@@ -871,17 +717,20 @@ export default function ScheduleManagementApp({
                       request={videoHistoryRequest.request}
                     />
                   ) : null}
-                  {view === "log-system" ? (
-                    <LogPage key="system" category="system" />
-                  ) : null}
-                  {view === "log-permissions" ? (
-                    <LogPage key="permissions" category="permissions" />
-                  ) : null}
-                  {view === "log-operations" ? (
-                    <LogPage key="operations" category="operations" />
-                  ) : null}
-                  {view === "log-authentication" ? (
-                    <LogPage key="authentication" category="authentication" />
+                  {isLogsView(view) ? (
+                    <>
+                      <div className="flex h-10 shrink-0 items-center px-5">
+                        <Tabs
+                          label={t("nav.modules.logs")}
+                          value={view as ShellView}
+                          onChange={setView}
+                          items={LOGS_NAV_ITEMS.filter((item) =>
+                            permissionSatisfied(item.requiredPermission!, auth.can),
+                          ).map((item) => ({ id: item.id, label: t(item.label) }))}
+                        />
+                      </div>
+                      <LogPage key={view} category={view.slice("log-".length) as LogCategory} />
+                    </>
                   ) : null}
                 </ViewErrorBoundary>
               </ShellWorkspaceFrame>
@@ -895,9 +744,7 @@ export default function ScheduleManagementApp({
               >
                 <ShellWorkspaceFrame
                   title={t("nav.items.map")}
-                  titleIcon={
-                    <Map className="size-4 text-text-theme" aria-hidden />
-                  }
+                  titleIcon={<ModuleIcon moduleId="site" />}
                   flush
                   {...frameProps}
                 >

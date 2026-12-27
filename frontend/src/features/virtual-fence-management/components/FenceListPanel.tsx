@@ -75,7 +75,6 @@ export function FenceListPanel({
             aria-hidden
           />
           <input
-            data-fence-list-search
             type="search"
             value={search}
             onChange={(e) => onSearchChange(e.target.value)}

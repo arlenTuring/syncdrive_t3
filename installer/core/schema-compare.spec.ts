@@ -223,6 +223,12 @@ describe('步驟三差異、降版攔截、.env 補新鍵、備份保留上限�
     );
     assert.equal(upgradeDiff.isDowngrade, false);
     assert.equal(upgradeDiff.canProceed, true);
+
+    // Docker 29（containerd）回報的是 manifestDigest：同一個映像要比得出一樣
+    const images = [{ ref: 'syncdrive-backend:v2.9.0', id: 'sha256:config', manifestDigest: 'sha256:oldbe', file: 'images/syncdrive.tar' }];
+    const sameImage = computeSystemDiff({ ...bundle, manifest: { ...bundle.manifest, images } }, targetHigher);
+    assert.equal(sameImage.currentBackendImageId, sameImage.nextBackendImageId);
+    assert.equal(sameImage.currentWebImageId, 'sha256:oldweb');
   });
 
   it('mergeEnvExamplePreservingExisting 只補新鍵、絕不覆寫既有密碼，且 pruneOldBackups 只留最近 5 份', () => {

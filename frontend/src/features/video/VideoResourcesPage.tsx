@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronUp, ChevronsUpDown, Pencil, Plus, RotateCw, Save, Search, Trash2 } from 'lucide-react';
+import { ChevronDown, ChevronUp, ChevronsUpDown, Pencil, Plus, RotateCw, Save, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../access-control/AuthContext';
@@ -16,7 +16,6 @@ const PAGE_SIZE = 20;
 const ONLINE_TONE: Record<ReturnType<typeof onlineBadge>['tone'], BadgeTone> = { green: 'success', red: 'error', amber: 'warning', sky: 'info', zinc: 'neutral' };
 /** 篩選用的來源名稱、新增對話框用的既有標籤；任一個失敗不影響另一個 */
 const loadOptions = () => Promise.all([videoApi.sourceOptions().catch(() => null), videoApi.sourceTags().catch(() => null)]);
-const sameIds = (a: string[], b: string[]) => a.length === b.length && a.every((id) => b.includes(id));
 
 type SortKey = 'name' | 'status';
 
@@ -32,7 +31,7 @@ function SortHeader({ label, active, desc, onSort }: { label: string; active: bo
 }
 
 /**
- * 影像來源管理（設計稿 2026-11-20）：上方選擇影像來源＋搜尋／重置、右上錄影儲存狀態與新增來源；
+ * 影像來源管理（設計稿 2026-11-20）：上方選擇影像來源（選了就篩）＋重置、右上錄影儲存狀態與新增來源；
  * 清單欄位為影像名稱、來源標籤、載具/位置、啟用狀態、連線狀態、操作（編輯、刪除），名稱與連線狀態可排序（伺服器排序，跨分頁正確）。
  *
  * - 清單不播放影片、不建立任何播放 session、不載入縮圖；歷史錄影由獨立「歷史影像紀錄」頁查詢。
@@ -46,7 +45,6 @@ export function VideoResourcesPage() {
   const canManageRecording = auth.can('events.video.recording-manage');
   const canList = canConfigure || canManageRecording;
 
-  const [draftIds, setDraftIds] = useState<string[]>([]);
   const [appliedIds, setAppliedIds] = useState<string[]>([]);
   const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: 'name', desc: false });
   const [page, setPage] = useState(1);
@@ -92,11 +90,10 @@ export function VideoResourcesPage() {
       const valid = new Set(opts.items.map((o) => o.id));
       const keep = (current: string[]) => (current.every((id) => valid.has(id)) ? current : current.filter((id) => valid.has(id)));
       setSourceOptions(opts.items);
-      setDraftIds(keep);
       setAppliedIds(keep);
     }
     if (tags) setTagOptions(tags);
-  }, [setSourceOptions, setDraftIds, setAppliedIds, setTagOptions]);
+  }, [setSourceOptions, setAppliedIds, setTagOptions]);
   const refreshOptions = useCallback(() => loadOptions().then(applyOptions), [applyOptions]);
   useEffect(() => {
     if (canList) void loadOptions().then(applyOptions);
@@ -125,12 +122,7 @@ export function VideoResourcesPage() {
 
   const replaceItem = (next: VideoSourceItem) => setItems((list) => list.map((s) => (s.id === next.id ? next : s)));
 
-  const search = () => {
-    setAppliedIds(draftIds);
-    setPage(1);
-  };
   const reset = () => {
-    setDraftIds([]);
     setAppliedIds([]);
     setPage(1);
   };
@@ -160,7 +152,7 @@ export function VideoResourcesPage() {
 
   const tagSuggestions = useMemo(() => tagOptions.map((t) => t.tag), [tagOptions]);
   const filterOptions = useMemo(() => sourceOptions.map((o) => ({ value: o.id, label: o.name })), [sourceOptions]);
-  const draftNames = draftIds.map((id) => sourceOptions.find((o) => o.id === id)?.name ?? id);
+  const selectedNames = appliedIds.map((id) => sourceOptions.find((o) => o.id === id)?.name ?? id);
   const filtered = appliedIds.length > 0;
   const th = 'px-5 py-4 font-normal';
 
@@ -170,18 +162,20 @@ export function VideoResourcesPage() {
         <SiteMultiSelect
           ariaLabel={t('video.resources.selectSourceLabel')}
           allLabel={t('video.resources.selectSourceLabel')}
-          values={draftIds}
+          values={appliedIds}
           options={filterOptions}
-          onChange={setDraftIds}
+          onChange={(ids) => {
+            setAppliedIds(ids);
+            setPage(1);
+          }}
           hideAllOption
           maxSelections={200}
           filterPlaceholder={t('video.resources.searchSourcesPlaceholder')}
           emptyLabel={t('video.resources.noVideoSources')}
-          triggerLabel={draftNames.length ? draftNames.join(t('common.listSeparator')) : undefined}
+          triggerLabel={selectedNames.length ? selectedNames.join(t('common.listSeparator')) : undefined}
           className="w-[15.5rem]"
         />
-        <IconButton label={t('video.resources.searchLabel')} icon={<Search />} disabled={sameIds(draftIds, appliedIds)} onPress={search} />
-        <Button variant="outlined" leadingIcon={<RotateCw />} disabled={!draftIds.length && !appliedIds.length} onPress={reset}>{t('video.resources.reset')}</Button>
+        <Button variant="outlined" leadingIcon={<RotateCw />} disabled={!appliedIds.length} onPress={reset}>{t('video.resources.reset')}</Button>
         <div className="ml-auto flex flex-wrap items-center gap-3">
           <Button hierarchy={storage?.paused ? 'danger' : 'superior'} variant="outlined" leadingIcon={<Save />} onPress={() => void openStorage()}>
             {storage?.paused ? t('video.resources.recordingPausedBtn', { reason: translateVideoBackendText(storage.paused.reason) }) : t('video.resources.recordingStorageStatusBtn')}

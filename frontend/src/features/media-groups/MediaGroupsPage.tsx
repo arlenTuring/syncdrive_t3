@@ -9,6 +9,7 @@ import { DeleteGroupDialog, GroupNameDialog, Toast } from './dialogs';
 import { clampPage, moveItem } from './selection';
 import { Pagination, TypeBadge } from './widgets';
 import { useCoalescedQuery } from '../../lib/useCoalescedQuery';
+import { useAutoApply } from '../../lib/useAutoApply';
 import { Button, IconButton, cn, fieldClass } from '../../components/ui';
 
 type Notice = { text: string; tone: 'success' | 'error'; id: number };
@@ -74,10 +75,10 @@ export function MediaGroupsPage() {
       else next.add(id);
       return next;
     });
-  const search = () => {
+  useAutoApply(() => {
     setPage(1);
     setKeyword(draft.trim());
-  };
+  }, draft.trim());
 
   return (
     <div className="flex h-full min-h-0 flex-col text-text-primary">
@@ -88,13 +89,11 @@ export function MediaGroupsPage() {
             value={draft}
             maxLength={120}
             onChange={(event) => setDraft(event.target.value)}
-            onKeyDown={(event) => event.key === 'Enter' && search()}
             placeholder={t('mediaGroups.keywordPlaceholder')}
             aria-label={t('mediaGroups.searchGroupAria')}
             className={cn(fieldClass({ fullWidth: false }), 'w-64 pl-10')}
           />
         </div>
-        <IconButton label={t('mediaGroups.searchLabel')} hierarchy="subordinate" variant="tonal" icon={<Search />} onPress={search} />
         <Button
           hierarchy="subordinate"
           variant="outlined"

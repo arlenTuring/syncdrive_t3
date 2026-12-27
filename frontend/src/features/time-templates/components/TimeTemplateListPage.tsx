@@ -27,6 +27,7 @@ import {
   type TimeTemplateListItem,
 } from '../types';
 import { systemAlert, systemConfirm } from '../../../lib/systemDialog';
+import { useAutoApply } from '../../../lib/useAutoApply';
 import { Button, Checkbox, IconButton, Pagination, Header, fieldClass, cn } from '../../../components/ui';
 import { useAuth } from '../../access-control/AuthContext';
 
@@ -64,10 +65,12 @@ export function TimeTemplateListPage({ onBackToHome, embedded = false }: TimeTem
   const [duplicatingId, setDuplicatingId] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
-  const canSearch = keywordDraft.trim().length > 0;
   const hasSelection = selected.size > 0;
 
+  // 自動套用會連續查詢：只採用最後一次的回應
+  const loadSeq = useRef(0);
   const load = useCallback(async () => {
+    const seq = ++loadSeq.current;
     setLoading(true);
     setError(null);
     try {
@@ -76,15 +79,17 @@ export function TimeTemplateListPage({ onBackToHome, embedded = false }: TimeTem
         page,
         page_size: PAGE_SIZE,
       });
+      if (seq !== loadSeq.current) return;
       setItems(res.items);
       setTotal(res.total);
       setSelected(new Set());
     } catch (e) {
+      if (seq !== loadSeq.current) return;
       setError(e instanceof Error ? e.message : String(e));
       setItems([]);
       setTotal(0);
     } finally {
-      setLoading(false);
+      if (seq === loadSeq.current) setLoading(false);
     }
   }, [keyword, page]);
 
@@ -129,10 +134,10 @@ export function TimeTemplateListPage({ onBackToHome, embedded = false }: TimeTem
     }
   };
 
-  const applySearch = () => {
+  useAutoApply(() => {
     setPage(1);
     setKeyword(keywordDraft.trim());
-  };
+  }, keywordDraft.trim());
 
   const resetFilters = () => {
     setKeywordDraft('');
@@ -219,11 +224,9 @@ export function TimeTemplateListPage({ onBackToHome, embedded = false }: TimeTem
             placeholder={t('common.keywordPlaceholder')}
             value={keywordDraft}
             onChange={(e) => setKeywordDraft(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && canSearch && applySearch()}
             className={cn(fieldClass({ size: 'md', fullWidth: true }), 'pl-9 pr-3')}
           />
         </div>
-        <IconButton hierarchy="subordinate" variant="tonal" onPress={applySearch} disabled={!canSearch} title={t('common.search')} label={t('common.search')} icon={<Search />} />
         <Button hierarchy="subordinate" variant="outlined" leadingIcon={<RotateCcw />} onPress={resetFilters} title={t('common.resetFiltersTitle')}>{t('common.resetFilters')}</Button>
         {canExport ? <Button hierarchy="subordinate" variant="outlined" className="ml-auto shrink-0" leadingIcon={exporting ? <Loader2 className="animate-spin" /> : <Download />} onPress={() => void handleDownload()} disabled={exporting || !hasSelection}>{t('common.download')}</Button> : null}
         {canCreate ? <Button className={cn('w-fit shrink-0', !canExport && 'ml-auto')} leadingIcon={<Plus />} onPress={() => setCreateOpen(true)}>{t('timeTemplates.create')}</Button> : null}

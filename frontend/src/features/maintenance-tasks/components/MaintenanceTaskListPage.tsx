@@ -28,6 +28,7 @@ import {
 import { MAINTENANCE_TASK_UNTITLED_NAME } from '../types/create';
 import { systemAlert, systemConfirm } from '../../../lib/systemDialog';
 import { useAuth } from '../../access-control/AuthContext';
+import { useAutoApply } from '../../../lib/useAutoApply';
 import { Button, IconButton, Pagination, Header, fieldClass, cn } from '../../../components/ui';
 
 type MaintenanceTaskListPageProps = {
@@ -69,9 +70,11 @@ export function MaintenanceTaskListPage({
   const [duplicatingId, setDuplicatingId] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
-  const canSearch = keywordDraft.trim().length > 0;
 
+  // 自動套用會連續查詢：只採用最後一次的回應
+  const loadSeq = useRef(0);
   const load = useCallback(async () => {
+    const seq = ++loadSeq.current;
     setLoading(true);
     setError(null);
     try {
@@ -81,14 +84,16 @@ export function MaintenanceTaskListPage({
         page,
         page_size: PAGE_SIZE,
       });
+      if (seq !== loadSeq.current) return;
       setItems(res.items);
       setTotal(res.total);
     } catch (e) {
+      if (seq !== loadSeq.current) return;
       setError(e instanceof Error ? e.message : String(e));
       setItems([]);
       setTotal(0);
     } finally {
-      setLoading(false);
+      if (seq === loadSeq.current) setLoading(false);
     }
   }, [keyword, usageStatus, page]);
 
@@ -116,10 +121,10 @@ export function MaintenanceTaskListPage({
   }, [openMenuId]);
 
 
-  const applySearch = () => {
+  useAutoApply(() => {
     setPage(1);
     setKeyword(keywordDraft.trim());
-  };
+  }, keywordDraft.trim());
 
   /**
    * 找一個還沒被用掉的複製名稱。
@@ -198,7 +203,6 @@ export function MaintenanceTaskListPage({
             placeholder={t('common.keywordPlaceholder')}
             value={keywordDraft}
             onChange={(e) => setKeywordDraft(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && canSearch && applySearch()}
             className={cn(fieldClass({ size: 'md', fullWidth: true }), 'pl-9 pr-3')}
           />
         </div>
@@ -218,7 +222,6 @@ export function MaintenanceTaskListPage({
             </option>
           ))}
         </SiteSelect>
-        <IconButton hierarchy="subordinate" variant="tonal" onPress={applySearch} disabled={!canSearch} title={t('common.search')} label={t('common.search')} icon={<Search />} />
         {canCreate ? <Button className="ml-auto w-fit shrink-0" onPress={() => onCreateClick?.()} leadingIcon={<Plus />}>{t('maintenanceTasks.create')}</Button> : null}
       </div>
 

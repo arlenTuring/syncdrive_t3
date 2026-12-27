@@ -24,21 +24,32 @@ function backend() {
 let root: Root | null = null; let box: HTMLDivElement | null = null;
 afterEach(() => { act(() => root?.unmount()); box?.remove(); root = null; box = null; vi.unstubAllGlobals(); });
 const settle = async () => { for (let i = 0; i < 5; i += 1) await act(async () => new Promise((resolve) => setTimeout(resolve, 5))); };
+/** 文字與日期停手 0.4 秒才套用 */
+const typingPause = async () => { await act(async () => new Promise((resolve) => setTimeout(resolve, 420))); await settle(); };
 const button = (label: string) => [...document.querySelectorAll<HTMLButtonElement>('button')].find((node) => node.textContent?.trim() === label)!;
 
 describe('訂單管理記錄', () => {
-  it('首次只取選項，按搜尋才取 operation_orders 記錄，重置不重查', async () => {
+  it('選項到了就用預設條件查；改關鍵字停手後自動重查；重置回預設再查；沒有搜尋鈕', async () => {
     const api = backend(); vi.stubGlobal('fetch', api.fetch);
     box = document.createElement('div'); document.body.appendChild(box); root = createRoot(box);
     act(() => root!.render(createElement(OrderRecordsPage))); await settle();
-    expect(api.calls.filter((call) => /\/records\?/.test(call))).toHaveLength(0);
-    expect(document.body.textContent).toContain('請設定條件後按搜尋');
-    act(() => button('搜尋').click()); await settle();
-    expect(api.calls.filter((call) => /\/records\?/.test(call))).toHaveLength(1);
+    const lists = () => api.calls.filter((call) => /\/records\?/.test(call));
+    await typingPause();
+    expect(lists()).toHaveLength(1);
     expect(document.body.textContent).toContain('真實訂單');
-    const count = api.calls.length;
-    act(() => button('重置').click()); await settle();
-    expect(api.calls).toHaveLength(count);
-    expect(document.body.textContent).toContain('請設定條件後按搜尋');
+    expect(button('搜尋')).toBeUndefined();
+    const keyword = document.querySelector<HTMLInputElement>('input[aria-label="關鍵字"]')!;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(keyword, 'ORDER-1');
+      keyword.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await settle();
+    expect(lists()).toHaveLength(1);
+    await typingPause();
+    expect(lists()).toHaveLength(2);
+    expect(lists()[1]).toContain('keyword=ORDER-1');
+    act(() => button('重置').click()); await settle(); await typingPause();
+    expect(lists()).toHaveLength(3);
+    expect(lists()[2]).not.toContain('keyword');
   });
 });

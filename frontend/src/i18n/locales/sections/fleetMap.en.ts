@@ -145,7 +145,6 @@ export const enFleetMap: DeepStringify<typeof zhFleetMap> = {
     },
     query: {
       queryFailed: "Query failed",
-      enterShiftCode: "Please enter or paste a trip execution code",
       modeLabel: "Query Mode",
       modeRange: "Time Range",
       modeShift: "By Trip Code",
@@ -166,7 +165,6 @@ export const enFleetMap: DeepStringify<typeof zhFleetMap> = {
       appliedAria: "Applied conditions",
       appliedVehicleLine: "Investigated Vehicle: {{name}}",
       querying: "Querying…",
-      submit: "Query",
       resultTitle: "Query Summary",
       replayWindow: "Replay Window",
       noteLabel: "Note",

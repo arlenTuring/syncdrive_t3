@@ -36,6 +36,7 @@ import {
   reapplyTargetMigrationsAndCompare,
   UpdateManualInterventionError,
   UpdateRolledBackError,
+  withUpdateLock,
 } from '../core/updater';
 
 export type WorkerJobKind =
@@ -466,7 +467,9 @@ async function runWorkerJob(input: WorkerJobInput): Promise<void> {
     }
 
     if (input.kind === 'db-reset') {
-      const data = resetDatabase({ installRoot, dockerBin, onEvent: emitProgress });
+      const data = withUpdateLock(installRoot, () =>
+        resetDatabase({ installRoot, dockerBin, onEvent: emitProgress }),
+      );
       parentPort?.postMessage({ type: 'result', data });
       return;
     }

@@ -56,14 +56,14 @@ describe('即時事件清單', () => {
     expect(rows[0].textContent).toContain('嚴重');
   });
 
-  it('排序欄位第一次點用預設方向，再點反轉；搜尋帶入關鍵字與篩選並回到第一頁', async () => {
+  it('排序欄位第一次點用預設方向，再點反轉；打關鍵字停手後自動套用', async () => {
     const b = backend(); mount(b); await settle();
     act(() => document.querySelector<HTMLButtonElement>('[aria-label="依回報狀態排序"]')!.click()); await settle();
     expect(liveCalls(b).at(-1)!.path).toContain('sortBy=status&direction=asc');
     act(() => document.querySelector<HTMLButtonElement>('[aria-label="依回報狀態排序"]')!.click()); await settle();
     expect(liveCalls(b).at(-1)!.path).toContain('sortBy=status&direction=desc');
     type(document.querySelector<HTMLInputElement>('[aria-label="關鍵字"]')!, ' 障礙 ');
-    act(() => document.querySelector<HTMLButtonElement>('[aria-label="搜尋"]')!.click()); await settle();
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 420))); await settle();
     expect(decodeURIComponent(liveCalls(b).at(-1)!.path)).toContain('keyword=障礙');
     act(() => button('重置').click()); await settle();
     expect(liveCalls(b).at(-1)!.path).not.toContain('keyword');

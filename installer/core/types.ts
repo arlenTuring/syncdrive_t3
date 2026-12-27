@@ -1,6 +1,8 @@
 export interface BundleImageEntry {
   ref: string;
   id: string;
+  /** Docker 29（containerd 儲存）的映像編號用這個，不是 id；舊更新包沒有 */
+  manifestDigest?: string;
   file: string;
 }
 

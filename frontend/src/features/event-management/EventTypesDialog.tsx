@@ -34,7 +34,6 @@ export function EventTypesDialog({ onClose, onSaved }: { onClose: () => void; on
   const [items, setItems] = useState<EventType[] | null>(null);
   const [loadError, setLoadError] = useState('');
   const [dirty, setDirty] = useState(false);
-  const [draft, setDraft] = useState('');
   const [keyword, setKeyword] = useState('');
   const [page, setPage] = useState(1);
   const [editing, setEditing] = useState<{ index: number | null } | null>(null);
@@ -67,8 +66,7 @@ export function EventTypesDialog({ onClose, onSaved }: { onClose: () => void; on
   const shown = visible.slice((current - 1) * TYPE_PAGE_SIZE, current * TYPE_PAGE_SIZE);
 
   const close = () => (dirty ? setLeaving(true) : onClose());
-  const search = () => { setKeyword(draft); setPage(1); };
-  const reset = () => { setDraft(''); setKeyword(''); setPage(1); };
+  const reset = () => { setKeyword(''); setPage(1); };
   const change = (next: EventType[]) => { setItems(next); setDirty(true); setSaveError(''); };
 
   const save = async () => {
@@ -95,9 +93,8 @@ export function EventTypesDialog({ onClose, onSaved }: { onClose: () => void; on
         <div className="flex flex-wrap items-center gap-3">
           <label className="relative block w-full max-w-[22rem]">
             <Search className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-text-tertiary" />
-            <input value={draft} maxLength={64} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => event.key === 'Enter' && search()} placeholder={t('eventLog.types.keywordPlaceholder')} aria-label={t('eventLog.types.keywordAria')} className={`${field} pl-12`} />
+            <input value={keyword} maxLength={64} onChange={(event) => { setKeyword(event.target.value); setPage(1); }} placeholder={t('eventLog.types.keywordPlaceholder')} aria-label={t('eventLog.types.keywordAria')} className={`${field} pl-12`} />
           </label>
-          <IconButton label={t('eventLog.types.searchAria')} hierarchy="subordinate" variant="tonal" icon={<Search />} onPress={search} />
           <Button hierarchy="subordinate" variant="outlined" onPress={reset} leadingIcon={<RefreshCw />}>{t('eventLog.shared.reset')}</Button>
           {canManage ? (
             <Button className="ml-auto" onPress={() => setEditing({ index: null })} disabled={!items} leadingIcon={<Plus />}>{t('eventLog.types.addType')}</Button>
@@ -156,7 +153,6 @@ export function EventTypesDialog({ onClose, onSaved }: { onClose: () => void; on
             if (editing.index === null) {
               change([...items, value]);
               setKeyword('');
-              setDraft('');
               setPage(Math.ceil((items.length + 1) / TYPE_PAGE_SIZE));
             } else {
               change(items.map((item, at) => (at === editing.index ? value : item)));

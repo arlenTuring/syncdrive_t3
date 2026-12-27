@@ -90,7 +90,6 @@ describe('權限異動查詢', () => {
       Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(role, OPTIONS.roles[0].id);
       role.dispatchEvent(new Event('change', { bubbles: true }));
     });
-    act(() => [...document.querySelectorAll<HTMLButtonElement>('button')].find((x) => x.textContent?.trim() === '搜尋')!.click());
     await settle();
     const last = b.calls.filter((c) => c.startsWith('/syncdrive-api/logs/permissions?')).pop()!;
     expect(last).toContain(`role=${OPTIONS.roles[0].id}`);

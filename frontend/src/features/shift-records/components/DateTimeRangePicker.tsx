@@ -33,10 +33,6 @@ export function dateToPlannedStartMs(d: Date | null): string | undefined {
   return String(d.getTime());
 }
 
-export function hasDateTimeRangeFilter(range: DateTimeRange): boolean {
-  return range.start != null || range.end != null;
-}
-
 function FieldDateTimePopover({
   open,
   field,

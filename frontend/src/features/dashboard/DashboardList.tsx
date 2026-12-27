@@ -49,7 +49,6 @@ const fixedRightClass =
 
 export function DashboardList({ planes, onSelect, onCreate, onDelete, onImportTemplate, onUpdatePlane }: Props) {
   const { t, i18n } = useTranslation();
-  const [keywordDraft, setKeywordDraft] = useState('');
   const [keyword, setKeyword] = useState('');
   const [sort, setSort] = useState<{ key: SortKey; dir: 'asc' | 'desc' } | null>(null);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
@@ -112,8 +111,7 @@ export function DashboardList({ planes, onSelect, onCreate, onDelete, onImportTe
     });
   }, [planes, keyword, sort, i18n.language]);
 
-  const canSearch = keywordDraft.trim() !== keyword.trim();
-  const canReset = keyword !== '' || keywordDraft !== '' || sort != null;
+  const canReset = keyword !== '' || sort != null;
 
   /** 同一欄：升冪 → 降冪 → 不排序（跟圖資資料管理一樣） */
   const toggleSort = (key: SortKey) => {
@@ -157,19 +155,14 @@ export function DashboardList({ planes, onSelect, onCreate, onDelete, onImportTe
             <Search className="mr-1 size-5 shrink-0 text-text-tertiary" aria-hidden />
             <input
               type="search"
-              value={keywordDraft}
-              onChange={(e) => setKeywordDraft(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') setKeyword(keywordDraft);
-              }}
+              value={keyword}
+              onChange={(e) => setKeyword(e.target.value)}
               placeholder={searchNameText}
               aria-label={searchNameText}
               className="min-w-0 flex-1 bg-transparent py-0.5 text-body-s text-text-primary placeholder:text-text-tertiary focus:outline-none"
             />
           </div>
-          <IconButton hierarchy="subordinate" variant="tonal" onPress={() => setKeyword(keywordDraft)} disabled={!canSearch} title={t('common.search')} label={t('common.search')} icon={<Search />} />
           <Button hierarchy="subordinate" variant="outlined" leadingIcon={<RotateCw />} onPress={() => {
-              setKeywordDraft('');
               setKeyword('');
               setSort(null);
             }} disabled={!canReset}>{t('mapLibrary.reset')}</Button>

@@ -11,6 +11,7 @@ import { DeleteScheduleDialog, ScheduleResultsDialog } from './dialogs';
 import { formatInZone, formatScheduleSummary, modeLabel } from './draft';
 import { ScheduleEditorDialog } from './ScheduleEditorDialog';
 import { useCoalescedQuery } from '../../lib/useCoalescedQuery';
+import { useAutoApply } from '../../lib/useAutoApply';
 import { Button, IconButton, cn, fieldClass } from '../../components/ui';
 
 type Notice = { text: string; tone: 'success' | 'error'; id: number };
@@ -64,10 +65,10 @@ export function MediaSchedulesPage() {
     return () => window.clearTimeout(timer);
   }, [notice]);
 
-  const search = () => {
+  useAutoApply(() => {
     setPage(1);
     setKeyword(draft.trim());
-  };
+  }, draft.trim());
   const sortBy = (by: SortKey) => {
     setPage(1);
     setSort((current) => ({ by, direction: current.by === by && current.direction === 'asc' ? 'desc' : 'asc' }));
@@ -101,13 +102,11 @@ export function MediaSchedulesPage() {
             value={draft}
             maxLength={120}
             onChange={(event) => setDraft(event.target.value)}
-            onKeyDown={(event) => event.key === 'Enter' && search()}
             placeholder={t('mediaGroups.keywordPlaceholder')}
             aria-label={t('mediaSchedules.searchAria')}
             className={cn(fieldClass({ fullWidth: false }), 'w-64 pl-10')}
           />
         </div>
-        <IconButton label={t('mediaGroups.searchLabel')} hierarchy="subordinate" variant="tonal" icon={<Search />} onPress={search} />
         <Button
           hierarchy="subordinate"
           variant="outlined"

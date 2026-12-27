@@ -1,7 +1,7 @@
 import { SiteSelect } from '../../components/SiteSelect';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Plus, Search } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import type { MapAreaObject, MapPixelSize } from '../map-editor/types/area';
 import { DEFAULT_MAP_PIXEL_SIZE } from '../map-editor/types/area';
 import { FenceFormPanel } from './components/FenceFormPanel';
@@ -24,7 +24,7 @@ import {
   upsertVirtualFence,
 } from './virtualFenceStore';
 import { systemAlert, systemConfirm } from '../../lib/systemDialog';
-import { Button, IconButton } from '../../components/ui';
+import { Button } from '../../components/ui';
 import { useAuth } from '../access-control/AuthContext';
 
 const SELECT =
@@ -227,11 +227,6 @@ export function VirtualFencePage() {
               <option value="enabled">{t('virtualFence.enableFilterEnabled')}</option>
               <option value="disabled">{t('virtualFence.enableFilterDisabled')}</option>
             </SiteSelect>
-            <IconButton size="small" hierarchy="subordinate" variant="standard" title={t('common.search')} onPress={() => {
-        document
-         .querySelector<HTMLInputElement>('[data-fence-list-search]')
-         ?.focus();
-       }} label={t('common.search')} icon={<Search />} />
             <div className="ml-auto flex min-w-0 items-center gap-3">
               {mapId ? (
                 <p className="hidden truncate text-body-xs text-text-quaternary sm:block">

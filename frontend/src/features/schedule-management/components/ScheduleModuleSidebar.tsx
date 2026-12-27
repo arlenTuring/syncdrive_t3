@@ -1,30 +1,10 @@
-import {
-  Activity,
-  CalendarDays,
-  ChevronDown,
-  ChevronUp,
-  LayoutDashboard,
-  Map,
-  PanelLeftClose,
-  PanelLeftOpen,
-  Pencil,
-  Plus,
-  Route,
-  Settings,
-  Trash2,
-  Volume2,
-  BellRing,
-  ScrollText,
-} from "lucide-react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import "../../../components/ensureAuthLogsI18n";
 import type { ShellView } from "../types";
 import {
-  isEventsView,
-  isLogsView,
-  isOperationsView,
-  isSiteView,
+  moduleGroupOf,
   SIDEBAR_MODULE_GROUPS,
   permissionSatisfied,
 } from "../types";
@@ -36,6 +16,7 @@ import {
 } from "../utils/moduleDashboardPages";
 import { ShellClock } from "./ShellClock";
 import { useModuleAddModePreference } from "../utils/moduleAddModePreference";
+import { ModuleIcon, NavIcon } from '../../../components/navigation/icons';
 import { IconButton, fieldClass, cn } from '../../../components/ui';
 
 const SIDEBAR_COLLAPSED_KEY = "syncdrive_vtms_sidebar_collapsed";
@@ -51,55 +32,6 @@ type ScheduleModuleSidebarProps = {
   onRemoveModuleDashboard?: (pageId: string) => void;
   permissions?: string[];
 };
-
-function groupIcon(groupId: string) {
-  if (groupId === "schedule") return CalendarDays;
-  if (groupId === "monitor") return Activity;
-  if (groupId === "vehicle") return Route;
-  if (groupId === "site") return Map;
-  if (groupId === "operations") return Activity;
-  if (groupId === "permission") return Settings;
-  if (groupId === "media") return Volume2;
-  if (groupId === "events") return BellRing;
-  if (groupId === "logs") return ScrollText;
-  if (groupId === "service") {
-    return LayoutDashboard;
-  }
-  return LayoutDashboard;
-}
-
-function isBuiltinGroupActive(groupId: string, activeView: string): boolean {
-  if (groupId === "site") return isSiteView(activeView);
-  if (groupId === "events") return isEventsView(activeView);
-  if (groupId === "logs") return isLogsView(activeView);
-  if (groupId === "vehicle")
-    return (
-      activeView === "vehicle-realtime" ||
-      activeView === "vehicle-registry" ||
-      activeView === "vehicle-run-history"
-    );
-  if (groupId === "operations") return isOperationsView(activeView);
-  if (groupId === "service") return activeView === "scheduled-orders";
-  if (groupId === "permission")
-    return (
-      activeView === "account-management" || activeView === "role-management"
-    );
-  if (groupId === "media")
-    return (
-      activeView === "media-content" ||
-      activeView === "media-groups" ||
-      activeView === "media-schedule"
-    );
-  if (groupId === "schedule") {
-    return (
-      activeView === "shift-records" ||
-      activeView === "time-templates" ||
-      activeView === "shift-list" ||
-      activeView === "maintenance-tasks"
-    );
-  }
-  return false;
-}
 
 function readCollapsedPreference(): boolean {
   try {
@@ -183,46 +115,13 @@ export function ScheduleModuleSidebar({
   }, [collapsed]);
 
   useEffect(() => {
-    if (isOperationsView(activeView)) {
-      setExpanded((prev) => ({ ...prev, operations: true }));
-    }
-    if (activeView === "scheduled-orders")
-      setExpanded((prev) => ({ ...prev, service: true }));
-    if (isSiteView(activeView)) {
-      setExpanded((prev) => ({ ...prev, site: true }));
-    }
-    if (
-      activeView === "shift-records" ||
-      activeView === "time-templates" ||
-      activeView === "shift-list" ||
-      activeView === "maintenance-tasks"
-    ) {
-      setExpanded((prev) => ({ ...prev, schedule: true }));
-    }
-    if (
-      activeView === "vehicle-realtime" ||
-      activeView === "vehicle-registry" ||
-      activeView === "vehicle-run-history"
-    ) {
-      setExpanded((prev) => ({ ...prev, vehicle: true }));
-    }
-    if (
-      activeView === "media-content" ||
-      activeView === "media-groups" ||
-      activeView === "media-schedule"
-    )
-      setExpanded((prev) => ({ ...prev, media: true }));
-    if (isEventsView(activeView))
-      setExpanded((prev) => ({ ...prev, events: true }));
-    if (isLogsView(activeView))
-      setExpanded((prev) => ({ ...prev, logs: true }));
     const mdpId = parseModuleDashboardViewId(activeView);
-    if (mdpId) {
-      const page = moduleDashboardPages.find((item) => item.id === mdpId);
-      if (page) {
-        setExpanded((prev) => ({ ...prev, [page.moduleId]: true }));
-      }
-    }
+    const moduleId = mdpId
+      ? moduleDashboardPages.find((item) => item.id === mdpId)?.moduleId
+      : moduleGroupOf(activeView)?.id;
+    // 換頁時展開所在模組
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (moduleId) setExpanded((prev) => ({ ...prev, [moduleId]: true }));
   }, [activeView, moduleDashboardPages]);
 
   const toggleCollapsed = () => setCollapsed((prev) => !prev);
@@ -230,12 +129,12 @@ export function ScheduleModuleSidebar({
   return (
     // Navigation 規格：展開 280、收合 80；選單狀態見 components/navigation/navigation.css
     <aside className="t3-nav" data-collapsed={collapsed ? "true" : undefined}>
-      <div className={collapsed ? "t3-nav__top" : "t3-nav__top"}>
+      <div className="t3-nav__top">
         <div className={collapsed ? "flex flex-col items-center gap-2" : "t3-nav__logo-row"}>
         {collapsed ? (
           <>
             <button type="button" className="t3-nav__toggle" onClick={toggleCollapsed} title={t("shell.expandSidebar")} aria-label={t("shell.expandSidebar")} aria-expanded={false}>
-              <PanelLeftOpen />
+              <NavIcon name="expand" />
             </button>
             <button
               type="button"
@@ -258,7 +157,7 @@ export function ScheduleModuleSidebar({
               <span className="t3-nav__brand-text">VTMS</span>
             </button>
             <button type="button" className="t3-nav__toggle" onClick={toggleCollapsed} title={t("shell.collapseSidebar")} aria-label={t("shell.collapseSidebar")} aria-expanded>
-              <PanelLeftClose />
+              <NavIcon name="collapse" />
             </button>
           </>
         )}
@@ -270,7 +169,6 @@ export function ScheduleModuleSidebar({
         {SIDEBAR_MODULE_GROUPS.map((group) => {
           const groupLabel = t(group.label);
           const isOpen = expanded[group.id] ?? false;
-          const GroupIcon = groupIcon(group.id);
           const dashPages = permissions.includes("dashboard.dashboard.view")
             ? moduleDashboardPages.filter((page) => page.moduleId === group.id)
             : [];
@@ -288,16 +186,21 @@ export function ScheduleModuleSidebar({
             dashPages.length === 0
           )
             return null;
-          const hasBuiltinItems = visibleItems.length > 0;
           const hasDashPages = dashPages.length > 0;
-          const hasChildren = hasBuiltinItems || hasDashPages;
+          // 沒有子選單的模組（數據監控、日誌管理）只有在編輯子頁、或加了點模組進不去的頁面時才列出子頁
+          const listShown = group.flat
+            ? hasDashPages && (canEditPages || dashPages.length > (group.items ? 0 : 1))
+            : isOpen && (visibleItems.length > 0 || hasDashPages);
+          const canExpand = !group.flat && (visibleItems.length > 0 || hasDashPages);
           const groupActive =
-            isBuiltinGroupActive(group.id, activeView) ||
+            moduleGroupOf(activeView) === group ||
             dashPages.some(
               (page) => activeView === moduleDashboardViewId(page.id),
             );
-          const canExpand = hasChildren;
           const rowInteractive = group.enabled || hasDashPages || adminMode;
+          const firstView =
+            visibleItems.find((item) => item.enabled)?.id ??
+            (dashPages[0] ? moduleDashboardViewId(dashPages[0].id) : null);
 
           return (
             <div key={group.id} className="flex flex-col">
@@ -306,51 +209,28 @@ export function ScheduleModuleSidebar({
                   type="button"
                   disabled={!rowInteractive}
                   onClick={() => {
-                    if (!rowInteractive) return;
-                    if (collapsed) {
-                      if (group.enabled && group.navigateTo) {
-                        onViewChange(group.navigateTo);
-                        return;
-                      }
-                      const first = visibleItems.find((item) => item.enabled);
-                      if (group.enabled && first) {
-                        onViewChange(first.id);
-                        setExpanded((prev) => ({ ...prev, [group.id]: true }));
-                        return;
-                      }
-                      if (dashPages[0]) {
-                        onViewChange(moduleDashboardViewId(dashPages[0].id));
-                        setExpanded((prev) => ({ ...prev, [group.id]: true }));
-                      }
+                    if (collapsed || group.flat) {
+                      if (firstView) onViewChange(firstView);
                       return;
                     }
-                    if (group.enabled && group.navigateTo && !hasChildren) {
-                      onViewChange(group.navigateTo);
-                      return;
-                    }
-                    if (canExpand) {
-                      setExpanded((prev) => ({ ...prev, [group.id]: !isOpen }));
-                      return;
-                    }
-                    if (group.enabled && group.navigateTo) {
-                      onViewChange(group.navigateTo);
-                    }
+                    if (canExpand) setExpanded((prev) => ({ ...prev, [group.id]: !isOpen }));
                   }}
                   className="t3-nav__item"
                   // 沒有子選單、或收合時：所在群組就是目前選取（On）；有子選單時是所在群組（On-Open／On-Close）
                   data-state={
-                    groupActive && (!hasChildren || collapsed)
+                    groupActive && (collapsed || !(canExpand || listShown))
                       ? "on"
-                      : `${groupActive ? "on" : "off"}-${isOpen && canExpand ? "open" : "close"}`
+                      : `${groupActive ? "on" : "off"}-${listShown ? "open" : "close"}`
                   }
+                  aria-expanded={canExpand && !collapsed ? isOpen : undefined}
                   title={groupLabel}
                 >
-                  <span className="t3-nav__icon"><GroupIcon /></span>
+                  <span className="t3-nav__icon"><ModuleIcon moduleId={group.id} /></span>
                   {!collapsed ? (
                     <>
                       <span className="t3-nav__label">{groupLabel}</span>
                       {canExpand ? (
-                        <span className="t3-nav__arrow" aria-hidden>{isOpen ? <ChevronUp /> : <ChevronDown />}</span>
+                        <span className="t3-nav__arrow" aria-hidden><NavIcon name={isOpen ? "up" : "down"} /></span>
                       ) : null}
                     </>
                   ) : null}
@@ -368,9 +248,9 @@ export function ScheduleModuleSidebar({
                 ) : null}
               </div>
 
-              {!collapsed && canExpand && isOpen && (
+              {!collapsed && listShown && (
                 <div className="flex flex-col">
-                  {group.enabled && visibleItems.length
+                  {group.enabled && !group.flat && visibleItems.length
                     ? visibleItems.map((item) => {
                         const active = activeView === item.id;
                         const itemLabel = t(item.label);
@@ -413,7 +293,6 @@ export function ScheduleModuleSidebar({
                               active ? "bg-link-tonal" : "bg-link-standard"
                             }`}
                           >
-                            <LayoutDashboard className="size-3.5 shrink-0 text-text-secondary opacity-80" />
                             <input
                               ref={renameInputRef}
                               value={renameDraft}
@@ -479,7 +358,7 @@ export function ScheduleModuleSidebar({
       </nav>
 
       {/* 規格：選單列表、分隔線、底部之間各 8px（項目彼此之間沒有間距） */}
-      <div className="mt-2 shrink-0 border-t border-border-quaternary px-4 pt-2">
+      <div className="mx-4 mt-2 shrink-0 border-t border-border-quaternary pt-2">
         <ShellClock compact={collapsed} />
       </div>
     </aside>

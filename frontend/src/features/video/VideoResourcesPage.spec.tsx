@@ -35,16 +35,12 @@ describe('影像來源管理', () => {
     expect(row.textContent).toContain('上線');
   });
 
-  it('選來源後按搜尋才查詢；排序與篩選交給伺服器', async () => {
+  it('選來源就查詢；排序與篩選交給伺服器', async () => {
     mocks.sources.mockClear();
     box = document.createElement('div'); document.body.appendChild(box); root = createRoot(box);
     act(() => root!.render(createElement(VideoResourcesPage))); await settle();
-    const search = document.querySelector<HTMLButtonElement>('button[aria-label="搜尋"]')!;
-    expect(search.disabled).toBe(true);
-    act(() => document.querySelector<HTMLButtonElement>('[aria-label="選擇影像來源"]')!.click());
-    expect(search.disabled).toBe(false);
     const before = mocks.sources.mock.calls.length;
-    act(() => search.click()); await settle();
+    act(() => document.querySelector<HTMLButtonElement>('[aria-label="選擇影像來源"]')!.click()); await settle();
     expect(mocks.sources.mock.calls.length).toBeGreaterThan(before);
     expect(mocks.sources.mock.calls.at(-1)![0]).toMatchObject({ ids: ['src-1'], sort: 'name', page: 1 });
     act(() => [...document.querySelectorAll<HTMLButtonElement>('th button')].find((b) => b.textContent?.includes('連線狀態'))!.click()); await settle();

@@ -30,7 +30,7 @@ afterEach(() => { act(() => root?.unmount()); box?.remove(); root = null; box = 
 const settle = async () => { for (let i = 0; i < 6; i += 1) await act(async () => new Promise((resolve) => setTimeout(resolve, 5))); };
 
 describe('影像管理紀錄', () => {
-  it('外部帶入來源與時間只預填，搜尋前不查片段、不建播放 session', async () => {
+  it('外部帶入來源與時間：預填後自動查片段並播放，沒有搜尋鈕', async () => {
     const api = backend(); vi.stubGlobal('fetch', api.fetch);
     const from = Date.now() - 60_000;
     const to = Date.now();
@@ -43,10 +43,9 @@ describe('影像管理紀錄', () => {
       toLocalInput(from, 'Asia/Taipei'),
       toLocalInput(to, 'Asia/Taipei'),
     ]);
-    const search = searchButton();
-    expect(search.disabled).toBe(false);
-    act(() => search.click()); await settle();
-    expect(api.calls.some((call) => call.includes('/recordings/availability'))).toBe(true);
+    expect(document.querySelector('button[aria-label="搜尋"]')).toBeNull();
+    await typingPause();
+    expect(api.calls.filter((call) => call.includes('/recordings/availability'))).toHaveLength(1);
     expect(api.calls.some((call) => call.includes('/playback-sessions'))).toBe(true);
   });
 
@@ -64,29 +63,28 @@ describe('影像管理紀錄', () => {
     });
     vi.stubGlobal('fetch', fetch); box = document.createElement('div'); document.body.appendChild(box); root = createRoot(box);
     act(() => root!.render(createElement(VideoHistoryPage, { request: { from: Date.now() - 60_000, to: Date.now(), sourceIds: ids } }))); await settle();
-    act(() => searchButton().click()); await settle();
+    await typingPause();
     const availability = calls.find((call) => call.includes('/recordings/availability'))!;
     const url = new URL(availability.replace(/^GET /, ''), 'http://x');
     expect(url.searchParams.get('sourceIds')?.split(',')).toEqual(ids);
     expect(calls.some((call) => call.includes('/tabs'))).toBe(false);
   });
 
-  it('來源下拉只套用選擇、不自動查詢；沒有時間區間時不能搜尋', async () => {
+  it('只選來源、還沒有時間區間時不查詢', async () => {
     const api = backend(); vi.stubGlobal('fetch', api.fetch); box = document.createElement('div'); document.body.appendChild(box); root = createRoot(box);
     act(() => root!.render(createElement(VideoHistoryPage))); await settle();
-    expect(searchButton().disabled).toBe(true);
     expect(buttonByText('重置').disabled).toBe(true);
     const trigger = document.querySelector<HTMLButtonElement>('[aria-label="選擇影像來源"]')!;
     expect(trigger.textContent).toContain('選擇影像來源');
     act(() => trigger.click());
     act(() => [...document.querySelectorAll<HTMLButtonElement>('[role="option"]')].find((node) => node.textContent?.includes('前鏡頭'))!.click());
     expect(trigger.textContent).toContain('前鏡頭');
-    expect(searchButton().disabled).toBe(true);
+    await typingPause();
     expect(buttonByText('重置').disabled).toBe(false);
     expect(api.calls.some((call) => /availability|playback-sessions/.test(call))).toBe(false);
   });
 
-  it('搜尋中重置會取消請求，遲到結果不建立播放 session', async () => {
+  it('查詢中重置會取消請求，遲到結果不建立播放 session', async () => {
     let availabilitySignal: AbortSignal | undefined;
     const calls: string[] = [];
     const fetch = vi.fn((input: string, init?: RequestInit) => {
@@ -107,8 +105,8 @@ describe('影像管理紀錄', () => {
     vi.stubGlobal('fetch', fetch);
     box = document.createElement('div'); document.body.appendChild(box); root = createRoot(box);
     act(() => root!.render(createElement(VideoHistoryPage, { request: { from: Date.now() - 60_000, to: Date.now(), sourceIds: ['src-1'] } }))); await settle();
-    act(() => searchButton().click());
-    await act(async () => new Promise((resolve) => setTimeout(resolve, 1)));
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 385)));
+    expect(availabilitySignal).toBeDefined();
     act(() => buttonByText('重置').click());
     await settle();
     expect(availabilitySignal?.aborted).toBe(true);
@@ -117,8 +115,10 @@ describe('影像管理紀錄', () => {
   });
 });
 
-function searchButton() {
-  return document.querySelector<HTMLButtonElement>('button[aria-label="搜尋"]')!;
+/** 日期停手 0.4 秒才套用 */
+async function typingPause() {
+  await act(async () => new Promise((resolve) => setTimeout(resolve, 420)));
+  await settle();
 }
 
 function buttonByText(label: string) {

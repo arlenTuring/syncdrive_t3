@@ -7,7 +7,6 @@ import {
   createPreUpdateBackup,
   parseHealthcheckCounts,
   pruneOldBackups,
-  restoreAppSnapshotFiles,
   restoreFromBackup,
   runHealthcheckWithWarmupRetry,
   waitForServicesHealthy,
@@ -20,7 +19,7 @@ import {
   ensureOfflineDockerRuntime,
   extractTarEntryToFile,
 } from './docker-runtime';
-import { mergeEnvExamplePreservingExisting, readEnvMap } from './env-file';
+import { mergeEnvExamplePreservingExisting, readEnvMap, upsertEnvValues } from './env-file';
 import type { UpdaterLogger } from './logger';
 import { detectCloudPublicIp } from './online-check';
 import { compareExpectedAndActualSchema } from './schema-compare';
@@ -35,7 +34,8 @@ export class UpdateRolledBackError extends Error {
     public readonly rolledBackTo: string,
     public readonly failedStage: string,
     public readonly reason: string,
-    public readonly backupDir: string,
+    /** 備份之前就失敗（系統沒被動過）時是 null */
+    public readonly backupDir: string | null,
     public readonly logPath: string,
   ) {
     super(`更新失敗，已還原為 ${rolledBackTo}（${failedStage}：${reason}）`);
@@ -50,11 +50,44 @@ export class UpdateManualInterventionError extends Error {
     public readonly failedStage: string,
     public readonly reason: string,
     public readonly rollbackReason: string,
-    public readonly backupDir: string,
+    public readonly backupDir: string | null,
     public readonly logPath: string,
   ) {
-    super(`需要人工處理（備份：${backupDir}；紀錄：${logPath}；原因：${rollbackReason}）`);
+    super(`需要人工處理（備份：${backupDir ?? '尚未建立'}；紀錄：${logPath}；原因：${rollbackReason}）`);
     this.name = 'UpdateManualInterventionError';
+  }
+}
+
+/** 更新、還原、清空資料庫同時只能跑一個（命令列、網頁、遠端代理共用同一把鎖） */
+export function withUpdateLock<T>(installRoot: string, run: () => T): T {
+  const lockPath = path.join(installRoot, 'updater', 'update.lock');
+  // 連開機編號一起記：斷電重開後行程編號會被別人用到，不能當成還在跑
+  const bootFile = '/proc/sys/kernel/random/boot_id';
+  const bootId = fs.existsSync(bootFile) ? fs.readFileSync(bootFile, 'utf8').trim() : '';
+  fs.mkdirSync(path.dirname(lockPath), { recursive: true });
+  if (fs.existsSync(lockPath)) {
+    const [pid, lockedBoot = ''] = fs.readFileSync(lockPath, 'utf8').trim().split(' ');
+    // 同一個行程（長駐的代理、網頁）自己就只准一個工作，留下的鎖是上次異常中止的
+    if (Number(pid) !== process.pid && lockedBoot === bootId && isProcessAlive(Number(pid))) {
+      throw new Error(`另一個更新或還原正在執行（行程 ${pid}），請等它結束再試`);
+    }
+    fs.rmSync(lockPath, { force: true });
+  }
+  fs.writeFileSync(lockPath, `${process.pid} ${bootId}\n`, { flag: 'wx' });
+  try {
+    return run();
+  } finally {
+    fs.rmSync(lockPath, { force: true });
+  }
+}
+
+function isProcessAlive(pid: number): boolean {
+  if (!(pid > 0)) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (err) {
+    return (err as NodeJS.ErrnoException).code === 'EPERM';
   }
 }
 
@@ -74,17 +107,18 @@ function isPreservedAppPath(relUnderInstallRoot: string): boolean {
   return false;
 }
 
-function summarizeOneLineError(err: unknown): string {
+export function summarizeOneLineError(err: unknown): string {
   const raw = err instanceof Error ? err.message : String(err);
   const lines = raw
     .split(/\r?\n/)
     .map((l) => l.replace(/\x1b\[[0-9;]*m/g, '').trim())
     .filter((l) => l.length > 0);
-  const meaningful =
-    lines.find((l) => /ERROR:|失敗|不符|缺少|語法|syntax|violates|refused/i.test(l)) ??
-    lines[lines.length - 1] ??
-    '未知錯誤';
-  return meaningful.slice(0, 200);
+  // migrate.sh 的「Migration …：檔名」要先講，才知道是哪一支；SQL 錯誤接在後面
+  const migration = lines.findIndex((l) => /^(尚有未執行 |有部署 |順序表含非部署 )?Migration .*：/.test(l));
+  const parts = migration < 0 ? [] : [lines[migration] + (lines[migration].endsWith('：') ? (lines[migration + 1] ?? '') : '')];
+  const reason = lines.find((l) => /ERROR:|失敗|不符|缺少|語法|syntax|violates|refused/i.test(l));
+  if (reason && reason !== lines[migration]) parts.push(reason);
+  return (parts.join('；') || lines[lines.length - 1] || '未知錯誤').slice(0, 300);
 }
 
 export { parseHealthcheckCounts };
@@ -372,7 +406,12 @@ function detectHostPortalUrl(installRoot: string): string {
   return `http://${host}/`;
 }
 
-export function executeSystemUpdate(opts: {
+export function executeSystemUpdate(opts: Parameters<typeof runSystemUpdate>[0]): UpdateResult {
+  const installRoot = opts.installRoot ?? process.env.SYNCDRIVE_INSTALL_DIR ?? '/opt/syncdrive_t3';
+  return withUpdateLock(installRoot, () => runSystemUpdate(opts));
+}
+
+function runSystemUpdate(opts: {
   bundle: BundleReader;
   installRoot?: string;
   dockerBin?: string;
@@ -517,55 +556,33 @@ export function executeSystemUpdate(opts: {
   // 路徑 B：既有系統更新（§5.5 第 310–333 行，含自動復原）
   // ═══════════════════════════════════════════════════════════
   const totalSteps = 8;
+  const envPath = path.join(installRoot, 'deploy', '.env');
   const previousVersion = currentTarget.appVersion ?? '舊版';
 
-  // 1. 備份
-  let t0 = opts.logger.stageStart('backup', '備份');
-  emit('backup', '備份', 0, totalSteps);
-  const backupDir = createPreUpdateBackup({
-    installRoot,
-    previousVersion: currentTarget.appVersion,
-    newVersion,
-    dockerBin: docker,
-    logger: opts.logger,
-  });
-  opts.logger.stageEnd('backup', t0, 'OK', backupDir);
-
+  let t0 = 0;
   let currentStageLabel = '匯入映像';
   let servicesStopped = false;
+  let backupDir: string | null = null;
   let migrationStarted = false;
 
   try {
-    // 2. 匯入映像（保留舊版映像不刪）
-    currentStageLabel = '匯入映像';
+    // 1. 匯入映像（保留舊版映像不刪；服務照常運作）
     t0 = opts.logger.stageStart('images', currentStageLabel);
-    emit('images', currentStageLabel, 1, totalSteps);
+    emit('images', currentStageLabel, 0, totalSteps);
     loadImagesFromBundle({
       bundle: opts.bundle,
       dockerBin: docker,
       logger: opts.logger,
-      onDetail: (f) => emit('images', currentStageLabel, 1, totalSteps, f),
+      onDetail: (f) => emit('images', currentStageLabel, 0, totalSteps, f),
     });
     ensureHostCurlAndOpensslShims(`syncdrive-backend:${newImageTag}`, opts.logger);
     opts.logger.stageEnd('images', t0, 'OK');
 
-    // 3. 更新部署檔（保留 .env、憑證、MQTT 帳密，只補 .env.example 新鍵）
-    currentStageLabel = '更新部署檔';
-    t0 = opts.logger.stageStart('files', currentStageLabel);
-    emit('files', currentStageLabel, 2, totalSteps);
-    extractBundleAppFiles({ bundle: opts.bundle, installRoot, preserveSecrets: true });
-    mergeEnvExamplePreservingExisting({
-      envPath: path.join(installRoot, 'deploy', '.env'),
-      envExamplePath: path.join(installRoot, 'deploy', '.env.example'),
-      newImageTag,
-    });
-    opts.logger.stageEnd('files', t0, 'OK');
-
-    // 4. 停止服務（停後端、影像 worker、前端；資料庫保持執行）
+    // 2. 停止服務（停後端、影像 worker、前端；資料庫保持執行）
     currentStageLabel = '停止服務';
     servicesStopped = true;
     t0 = opts.logger.stageStart('stop', currentStageLabel);
-    emit('stop', currentStageLabel, 3, totalSteps);
+    emit('stop', currentStageLabel, 1, totalSteps);
     const stopRes = spawnSync(
       docker,
       ['stop', 'syncdrive_web', 'syncdrive_backend', 'syncdrive_video_worker'],
@@ -573,6 +590,32 @@ export function executeSystemUpdate(opts: {
     );
     opts.logger.recordCommand('docker stop syncdrive_web syncdrive_backend syncdrive_video_worker', stopRes.status ?? 0, stopRes.stdout + stopRes.stderr);
     opts.logger.stageEnd('stop', t0, 'OK');
+
+    // 3. 備份：一定要在停止服務之後，不然備份後才寫入的資料在還原時會不見
+    currentStageLabel = '備份';
+    t0 = opts.logger.stageStart('backup', currentStageLabel);
+    emit('backup', currentStageLabel, 2, totalSteps);
+    backupDir = createPreUpdateBackup({
+      installRoot,
+      previousVersion: currentTarget.appVersion,
+      newVersion,
+      dockerBin: docker,
+      logger: opts.logger,
+    });
+    opts.logger.stageEnd('backup', t0, 'OK', backupDir);
+
+    // 4. 更新部署檔（保留 .env、憑證、MQTT 帳密，只補 .env.example 新鍵）。
+    // IMAGE_TAG 先不換：中途斷電時舊版會自己起來，版本要照實顯示舊版，才會被要求重跑
+    currentStageLabel = '更新部署檔';
+    t0 = opts.logger.stageStart('files', currentStageLabel);
+    emit('files', currentStageLabel, 3, totalSteps);
+    extractBundleAppFiles({ bundle: opts.bundle, installRoot, preserveSecrets: true });
+    mergeEnvExamplePreservingExisting({
+      envPath,
+      envExamplePath: path.join(installRoot, 'deploy', '.env.example'),
+      newImageTag: readEnvMap(envPath).get('IMAGE_TAG') ?? newImageTag,
+    });
+    opts.logger.stageEnd('files', t0, 'OK');
 
     // 5. 資料庫 Migration（deploy/migrate.sh 後再 --verify）
     currentStageLabel = '資料庫 Migration';
@@ -633,6 +676,9 @@ export function executeSystemUpdate(opts: {
     }
     opts.logger.stageEnd('healthcheck', t0, 'OK', `通過 ${hcCounts.passed} 項`);
 
+    // 驗收過了才算換成新版
+    upsertEnvValues(envPath, { IMAGE_TAG: newImageTag });
+
     // 8. 更新 agent 與清理舊備份（只留最近 5 份）
     currentStageLabel = '更新 agent';
     emit('agent', currentStageLabel, 7, totalSteps);
@@ -659,9 +705,18 @@ export function executeSystemUpdate(opts: {
 
     try {
       if (!servicesStopped) {
-        // §5.5：第 2、3 步失敗：還原部署檔，系統維持原狀，不必重開服務
-        opts.logger.info('第 2/3 步失敗，還原部署檔快照，不重啟既有服務...');
-        restoreAppSnapshotFiles(backupDir, installRoot, opts.logger);
+        // §5.5：第 1 步失敗：系統還沒動過
+        opts.logger.info('匯入映像失敗，系統維持原狀');
+      } else if (!backupDir) {
+        // §5.5：第 2、3 步失敗：檔案與資料庫都沒動過，把停掉的服務開回來就好
+        emit('rollback', `更新失敗，正在重新啟動 ${previousVersion}`);
+        const startRes = spawnSync(
+          docker,
+          ['start', 'syncdrive_backend', 'syncdrive_video_worker', 'syncdrive_web'],
+          { encoding: 'utf8' },
+        );
+        opts.logger.recordCommand('docker start syncdrive_backend syncdrive_video_worker syncdrive_web', startRes.status ?? 1, (startRes.stdout ?? '') + (startRes.stderr ?? ''));
+        waitForServicesHealthy({ installRoot, dockerBin: docker, timeoutSec: 180, logger: opts.logger });
       } else {
         // §5.5：第 4～7 步失敗：自動復原（若第 5 步已開始則一併還原資料庫）
         emit('rollback', `更新失敗，正在還原為 ${previousVersion}`, undefined, undefined, backupDir);

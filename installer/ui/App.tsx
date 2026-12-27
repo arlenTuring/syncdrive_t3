@@ -151,10 +151,10 @@ const UPDATE_FRESH_STAGES: StageBlueprint[] = [
 
 const UPDATE_UPGRADE_STAGES: StageBlueprint[] = [
   { id: 'download', labelKey: 'stages.download' },
-  { id: 'backup', labelKey: 'stages.backup' },
   { id: 'images', labelKey: 'stages.update_images' },
-  { id: 'files', labelKey: 'stages.update_files' },
   { id: 'stop', labelKey: 'stages.stop' },
+  { id: 'backup', labelKey: 'stages.backup' },
+  { id: 'files', labelKey: 'stages.update_files' },
   { id: 'migration', labelKey: 'stages.migration' },
   { id: 'start', labelKey: 'stages.start' },
   { id: 'healthcheck', labelKey: 'stages.healthcheck' },
