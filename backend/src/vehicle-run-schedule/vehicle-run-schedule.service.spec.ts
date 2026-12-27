@@ -49,3 +49,37 @@ describe('VehicleRunScheduleService 更新紀錄寫入', () => {
     expect(queries.filter((item) => item.sql.startsWith('SELECT dedupe_key')).map((item) => item.params[0])).toEqual(['S1', 'S2']);
   });
 });
+
+describe('VehicleRunScheduleService 改設定', () => {
+  const HOUR = 3_600_000;
+  const midnight = Date.parse('2026-12-27T00:00:00+08:00');
+
+  function setup() {
+    const windows: Array<{ day: unknown; start: number; end: number }> = [];
+    const dataSource = {
+      query: jest.fn(async (sql: string, params: unknown[] = []) => {
+        if (sql.startsWith('SELECT setting_value')) {
+          return [{ setting_value: { settings: { generateAt: '20:00', beforeHours: 2, afterHours: 6 } }, updated_at: null, updated_by: null }];
+        }
+        if (sql.startsWith('SELECT DISTINCT operating_day')) return [{ operating_day: '2026-12-27' }];
+        if (sql.includes('INSERT INTO vehicle_run_schedules')) windows.push({ day: params[1], start: Number(params[2]), end: Number(params[3]) });
+        return [];
+      }),
+    };
+    const clock = { now: () => midnight - 3 * HOUR, operatingDay: () => '2026-12-26', testRun: () => null };
+    const engine = { planForDay: async () => null };
+    return { windows, target: new VehicleRunScheduleService(dataSource as never, engine as never, clock as never) };
+  }
+
+  it('涵蓋範圍改了，已產出的班表立刻照新範圍重產', async () => {
+    const { windows, target } = setup();
+    await target.saveSettings({ generateAt: '20:00', beforeHours: 0, afterHours: 3 }, 'tester');
+    expect(windows).toEqual([{ day: '2026-12-27', start: midnight, end: midnight + 27 * HOUR }]);
+  });
+
+  it('只改產出時間不重產', async () => {
+    const { windows, target } = setup();
+    await target.saveSettings({ generateAt: '19:00', beforeHours: 2, afterHours: 6 }, 'tester');
+    expect(windows).toEqual([]);
+  });
+});

@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import { BadRequestException } from '@nestjs/common';
 import { plainToInstance } from 'class-transformer';
 import { validateSync } from 'class-validator';
+import { DegradedOperationController } from './degraded-operation.controller';
 import { DegradedOperationDraft } from '../database/entities/degraded-operation-draft.entity';
 import { DegradedOperationEvent } from '../database/entities/degraded-operation-event.entity';
 import { DegradedOperationExecution } from '../database/entities/degraded-operation-execution.entity';
@@ -158,6 +159,24 @@ describe('degraded operation', () => {
       executionStatus: 'active',
       version: 2,
     });
+  });
+});
+
+describe('降級尚未開放啟動', () => {
+  it('執行請求被擋，不碰執行流程；狀態告訴畫面不能啟動', async () => {
+    const execute = jest.fn();
+    const recordFailure = jest.fn();
+    const controller = new DegradedOperationController({ execute, recordFailure } as never, {} as never);
+    await expect(controller.execute({} as never, 'tester')).rejects.toThrow('尚未開放啟動');
+    expect(execute).not.toHaveBeenCalled();
+    expect((await createHarness(Date.now()).service.getOperationStatus()).start_enabled).toBe(false);
+  });
+
+  it('先前留下的預約到時間也不會自動啟動', () => {
+    const { service } = createHarness(Date.now());
+    const due = jest.spyOn(service, 'processDueSchedules');
+    service.onModuleInit();
+    expect(due).not.toHaveBeenCalled();
   });
 });
 

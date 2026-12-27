@@ -1,6 +1,7 @@
 import i18n from '../../../i18n';
 import { getDataSourceById } from '../../dashboard/store/useDataSourceStore';
 import { resolveBrowserApiBaseUrl } from '../../../lib/browserApiBase';
+import { downloadCsv } from '../../../lib/downloadCsv';
 import {
   executionLabelKey,
   translateRouteLabel,
@@ -151,16 +152,5 @@ export function exportShiftRecordsCsv(
     row.end_time ?? '',
     row.order_id,
   ]);
-  const escape = (v: string) => {
-    if (/[",\n]/.test(v)) return `"${v.replace(/"/g, '""')}"`;
-    return v;
-  };
-  const csv = [headers, ...rows].map((line) => line.map(escape).join(',')).join('\n');
-  const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
+  downloadCsv(filename, [headers, ...rows]);
 }

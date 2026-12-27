@@ -160,6 +160,14 @@ export class VehicleRunScheduleService implements OnModuleInit, OnModuleDestroy 
       detail: { before, after: settings },
       actor: by,
     });
+    // 範圍改了就把還在用的那幾天重產，畫面馬上照新設定
+    if (before.beforeHours !== settings.beforeHours || before.afterHours !== settings.afterHours) {
+      const rows: Array<{ operating_day: string }> = await this.dataSource.query(
+        'SELECT DISTINCT operating_day FROM vehicle_run_schedules WHERE operating_day >= $1 ORDER BY operating_day',
+        [this.clock.operatingDay()],
+      );
+      for (const row of rows) await this.generate(row.operating_day, settings, 'manual', by);
+    }
     return settings;
   }
 

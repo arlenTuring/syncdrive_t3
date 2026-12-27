@@ -137,6 +137,22 @@ describe("DegradedOperationPage states", () => {
     expect(rendered).not.toContain("降級影響範圍");
   });
 
+  it("does not let anyone start degraded mode while the backend keeps it closed", async () => {
+    api.plans.mockResolvedValue({
+      items: [{ id: "p1", name: "計畫一", description: "", level: 2, speed_limit_kmh: 20 }],
+      total: 1, page: 1, page_size: 100,
+    });
+    api.status.mockResolvedValue({
+      start_enabled: false, mode: "normal", pending: null, active_execution: null,
+      operating_now: 1, real_now: 1, updated_at: 1, source: "system_settings",
+    });
+    expect(await render()).toContain("尚未開放啟動");
+    const buttons = [...document.querySelectorAll("button")];
+    for (const label of ["執行降級", "計畫一"]) {
+      expect(buttons.find((button) => button.textContent?.includes(label))?.disabled).toBe(true);
+    }
+  });
+
   it("keeps the plan list for a pending reservation and does not present it as degraded", async () => {
     api.plans.mockResolvedValue({ items: [], total: 0, page: 1, page_size: 100 });
     api.status.mockResolvedValue({

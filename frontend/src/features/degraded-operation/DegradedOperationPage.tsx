@@ -64,6 +64,7 @@ export function DegradedOperationPage() {
   const [mapId, setMapId] = useState<LoadState<string>>(loading);
   const [notice, setNotice] = useState<string | null>(null);
   const [view, setView] = useState<"live" | "manage" | "history">("live");
+  const canStart = canExecute && status.value?.start_enabled === true;
   const [customOpen, setCustomOpen] = useState(false);
   const [selectedPlan, setSelectedPlan] =
     useState<DegradedOperationPlan | null>(null);
@@ -194,6 +195,7 @@ export function DegradedOperationPage() {
                 <Button
                   hierarchy="danger"
                   leadingIcon={<AlertTriangle />}
+                  disabled={!canStart}
                   onPress={() => {
                     setCustomOpen(true);
                     void recordDegradedInteraction("dialog_opened", {
@@ -296,8 +298,9 @@ export function DegradedOperationPage() {
           <PlanCards
             plans={plans}
             onManage={() => setView("manage")}
+            closed={status.value?.start_enabled === false}
             onSelect={
-              canExecute
+              canStart
                 ? (plan) => {
                     setSelectedPlan(plan);
                     void recordDegradedInteraction("plan_selected", {
@@ -389,11 +392,13 @@ export function DegradedOperationPage() {
 
 function PlanCards({
   plans,
+  closed,
   onManage,
   onSelect,
   onRetry,
 }: {
   plans: LoadState<{ items: DegradedOperationPlan[]; total: number }>;
+  closed: boolean;
   onManage: () => void;
   onSelect?: (plan: DegradedOperationPlan) => void;
   onRetry: () => void;
@@ -442,7 +447,7 @@ function PlanCards({
                   <span className="ml-auto">{t("degradedOp.speedKmh", { speed: plan.speed_limit_kmh })}</span>
                 </div>
                 <p className="rounded-full bg-link-standard-hover py-1 text-center text-body-xs text-text-tertiary">
-                  {t("degradedOp.clickToConfigure")}
+                  {closed ? t("degradedOp.startClosed") : t("degradedOp.clickToConfigure")}
                 </p>
               </button>
             ))}

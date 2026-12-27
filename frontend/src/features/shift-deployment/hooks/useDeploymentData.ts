@@ -47,6 +47,7 @@ const LIVE_TAGS = new Set([
   'domain:mainline_shifts',
   'domain:maintenance_shifts',
   'domain:shift_center',
+  'domain:operation_status',
 ]);
 /** 兩次清單重查至少隔多久（後端本身也限每秒一次） */
 const LIVE_MIN_GAP_MS = 1_000;
@@ -259,6 +260,13 @@ function readDeploymentMeta(body: Record<string, unknown> | undefined): {
   return { deployedBy };
 }
 
+function modeOf(row: Record<string, unknown>): CurrentModeData {
+  return {
+    modeLabel: str(row, 'mode_label', FALLBACK_MODE.modeLabel),
+    modeLevel: str(row, 'mode_level', FALLBACK_MODE.modeLevel),
+  };
+}
+
 export function useDeploymentData() {
   const [mode, setMode] = useState<CurrentModeData>(FALLBACK_MODE);
   const [stats, setStats] = useState<DataStatsData>(FALLBACK_STATS);
@@ -290,12 +298,7 @@ export function useDeploymentData() {
       setDispatchEnabledState(dispatchEnabledValue);
 
       const modeRow = modeRows[0];
-      if (modeRow) {
-        setMode({
-          modeLabel: str(modeRow, 'mode_label', FALLBACK_MODE.modeLabel),
-          modeLevel: str(modeRow, 'mode_level', FALLBACK_MODE.modeLevel),
-        });
-      }
+      if (modeRow) setMode(modeOf(modeRow));
 
       if (centerStats) setStats(centerStats);
 
@@ -379,13 +382,15 @@ export function useDeploymentData() {
       live.running = true;
       live.lastAt = Date.now();
       try {
-        const [centerStats, mainRows, maintRows, view] = await Promise.all([
+        const [modeRows, centerStats, mainRows, maintRows, view] = await Promise.all([
+          querySql(DEPLOYMENT_CURRENT_MODE_SQL),
           fetchShiftCenterStats(),
           querySql(MAINLINE_SHIFTS_SQL),
           querySql(MAINTENANCE_SHIFTS_SQL),
           loadDayView(),
         ]);
         if (disposed) return;
+        if (modeRows[0]) setMode(modeOf(modeRows[0]));
         if (centerStats) setStats(centerStats);
         setMainline(tableRows(view, mainRows, 'line'));
         setMaintenance(tableRows(view, maintRows, 'yard'));

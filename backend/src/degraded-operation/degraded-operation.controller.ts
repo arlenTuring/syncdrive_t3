@@ -3,6 +3,7 @@ import {
   Body,
   Controller,
   Delete,
+  ForbiddenException,
   Get,
   Param,
   Patch,
@@ -21,7 +22,7 @@ import {
   UpdateDegradedOperationPlanDto,
   UpdateExecutionContentDto,
 } from './degraded-operation.dto';
-import { DegradedOperationService } from './degraded-operation.service';
+import { DEGRADED_START_ENABLED, DegradedOperationService } from './degraded-operation.service';
 import { DegradedReplayService } from '../degraded-replay/degraded-replay.service';
 import { createParamDecorator, type ExecutionContext } from '@nestjs/common';
 import { RequirePermission, type AuthenticatedRequest } from '../access-control/access.guard';
@@ -195,7 +196,10 @@ export class DegradedOperationController {
       'execution_submit_failed',
       operator,
       { planId: body.source_plan_id },
-      () => this.service.execute(body, operator),
+      async () => {
+        if (!DEGRADED_START_ENABLED) throw new ForbiddenException('降級運轉尚未開放啟動');
+        return this.service.execute(body, operator);
+      },
     );
   }
 

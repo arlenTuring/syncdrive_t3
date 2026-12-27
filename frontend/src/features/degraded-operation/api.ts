@@ -61,6 +61,8 @@ export type ExecutionResponse = DegradedOperationPlanInput & {
 };
 
 export type OperationStatus = {
+  /** 系統是否開放啟動降級（後端決定） */
+  start_enabled: boolean;
   mode: "normal" | "degraded" | "unknown";
   pending: ExecutionResponse | null;
   active_execution: ExecutionResponse | null;

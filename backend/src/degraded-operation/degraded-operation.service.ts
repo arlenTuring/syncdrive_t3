@@ -32,6 +32,9 @@ import type {
   UpdateExecutionContentDto,
 } from './degraded-operation.dto';
 
+/** 降級還沒有正式作用，先不開放啟動（立即與預約都擋）；開放時改成 true。解除、取消預約、歷史不受影響 */
+export const DEGRADED_START_ENABLED: boolean = false;
+
 const STATE_KEY = 'degraded_operation.state';
 const BUSY_STATUSES = ['scheduled', 'activating', 'active', 'restoring'];
 /** 已正式開始、還沒恢復完成：前端只顯示影響範圍，回放也從這段開始 */
@@ -97,6 +100,7 @@ export class DegradedOperationService implements OnModuleInit, OnModuleDestroy {
   }
 
   onModuleInit(): void {
+    if (!DEGRADED_START_ENABLED) return;
     this.timer = setInterval(() => void this.processDueSchedules(), 1_000);
     this.timer.unref();
     void this.processDueSchedules();
@@ -461,6 +465,7 @@ export class DegradedOperationService implements OnModuleInit, OnModuleDestroy {
         : !state.pendingExecutionId ||
           execution?.executionStatus === 'scheduled';
     return {
+      start_enabled: DEGRADED_START_ENABLED,
       mode: consistent ? state.mode : 'unknown',
       pending:
         execution?.executionStatus === 'scheduled'

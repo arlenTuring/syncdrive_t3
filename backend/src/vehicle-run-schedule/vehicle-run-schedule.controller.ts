@@ -48,7 +48,7 @@ export class VehicleRunScheduleController {
   @AuditAction('VEHICLE_RUN_SCHEDULE_SETTINGS')
   @Put('settings')
   @RequirePermission('operations.dispatch.edit')
-  @ApiOperation({ summary: '儲存產出時間與涵蓋範圍', description: '下一次產出起生效，已產出的班表不變。' })
+  @ApiOperation({ summary: '儲存產出時間與涵蓋範圍', description: '涵蓋範圍改了，今天起已產出的班表會立刻照新範圍重產；產出時間從下一次起生效。' })
   saveSettings(@Body() body: unknown, @Req() request: AuthenticatedRequest) {
     return this.service.saveSettings(body, actor(request));
   }

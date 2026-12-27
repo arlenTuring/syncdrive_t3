@@ -97,15 +97,6 @@ export type ScheduleView = {
   counts?: { cards: number; rotation: number; changed: number; deviations: number };
 };
 
-export type ScheduleVersion = {
-  id: string;
-  operating_day: string;
-  trigger: 'auto' | 'manual';
-  generated_at: number;
-  generated_by: string | null;
-  cards: number;
-};
-
 export type LogKind = 'generate' | 'settings' | 'plan_change' | 'deviation';
 
 export type LogEntry = {
@@ -146,8 +137,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   return payload as T;
 }
 
-export const fetchView = (id?: string) => request<ScheduleView>('GET', id ? `?id=${encodeURIComponent(id)}` : '');
-export const fetchVersions = () => request<ScheduleVersion[]>('GET', '/versions');
+export const fetchView = () => request<ScheduleView>('GET', '');
 export const fetchLogs = (kind?: LogKind) => request<LogEntry[]>('GET', `/logs?limit=500${kind ? `&kind=${kind}` : ''}`);
 export const saveSettings = (settings: RunScheduleSettings) => request<RunScheduleSettings>('PUT', '/settings', settings);
 export const generateNow = () => request<{ id: string; operatingDay: string }>('POST', '/generate', {});
@@ -162,17 +152,6 @@ export function endPhrase(hours: number, t: TFunction = i18n.t.bind(i18n)): { pr
   return hours >= 0
     ? { prefix: t('vehicleRunSchedule.range.nextDayPrefix'), amount: hours }
     : { prefix: t('vehicleRunSchedule.range.beforeNextDayPrefix'), amount: -hours };
-}
-
-export function describeRange(settings: RunScheduleSettings, t: TFunction = i18n.t.bind(i18n)): string {
-  const start = startPhrase(settings.beforeHours, t);
-  const end = endPhrase(settings.afterHours, t);
-  return t('vehicleRunSchedule.range.describe', {
-    startPrefix: start.prefix,
-    startAmount: start.amount,
-    endPrefix: end.prefix,
-    endAmount: end.amount,
-  });
 }
 
 function describeLogRange(settings: RunScheduleSettings, t: TFunction): string {
