@@ -44,6 +44,7 @@ const PHRASES: Array<[string, string]> = [
   ['入口沒密碼會被擋', 'Gate rejects requests without a password'],
   ['模擬器控制頁回應', 'Simulator control page answers'],
   ['模擬器入口容器', 'Simulator gate container'],
+  ['模擬攝影機容器', 'Simulated camera container'],
   ['模擬器容器', 'Simulator container'],
   ['模擬器安裝包', 'Simulator package'],
   ['模擬器圖資', 'Simulator map'],

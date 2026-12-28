@@ -29,7 +29,7 @@ import {
 } from '../types';
 import { systemAlert, systemConfirm } from '../../../lib/systemDialog';
 import { useAutoApply } from '../../../lib/useAutoApply';
-import { Button, IconButton, Pagination, Header, fieldClass, cn } from '../../../components/ui';
+import { Button, IconButton, Pagination, Header, fieldClass, cn, menuItemClass } from '../../../components/ui';
 import { useAuth } from '../../access-control/AuthContext';
 
 function resolveCreationMode(row: OperationShiftListItem): CreationModeKey {
@@ -292,20 +292,16 @@ export function ShiftListPage({
                       >
                         {/* 只有使用中的班表不能編輯（要改先停用或部署別份）；草稿、已完成的都可以 */}
                         {canEdit && row.usage_status !== 'in_use' && (
-                          <Button hierarchy="subordinate" variant="standard" className="w-full" leadingIcon={<Pencil />} onPress={() => {
+                          <button type="button" className={menuItemClass()} onClick={() => {
                               setOpenMenuId(null);
                               onEditClick?.(row.shift_id);
-                            }}>{t('common.edit')}</Button>
+                            }}><Pencil className="size-4 text-text-tertiary" />{t('common.edit')}</button>
                         )}
                         {canDelete ? <button
                           type="button"
                           onClick={() => void handleDelete(row)}
                           disabled={row.usage_status === 'in_use' || deletingId === row.shift_id}
-                          className={`flex w-full items-center gap-2 px-3 py-2 text-left text-body-s ${
-                            row.usage_status === 'in_use'
-                              ? 'cursor-not-allowed text-text-disabled'
-                              : 'text-status-error-emphasis hover:bg-link-standard-hover hover:text-status-error-emphasis'
-                          }`}
+                          className={menuItemClass(false, true)}
                           title={
                             row.usage_status === 'in_use'
                               ? t('shiftList.cannotDeleteInUse')
@@ -324,7 +320,7 @@ export function ShiftListPage({
                             type="button"
                             onClick={() => void handleDuplicate(row)}
                             disabled={duplicatingId === row.shift_id}
-                            className="flex w-full items-center gap-2 px-3 py-2 text-left text-body-s text-text-primary hover:bg-link-standard-hover"
+                            className={menuItemClass()}
                           >
                             {duplicatingId === row.shift_id ? (
                               <Loader2 className="size-4 animate-spin text-text-tertiary" />
@@ -345,7 +341,7 @@ export function ShiftListPage({
                             copyingAsManualId === row.shift_id
                             || duplicatingId === row.shift_id
                           }
-                          className="flex w-full items-center gap-2 px-3 py-2 text-left text-body-s text-text-primary hover:bg-link-standard-hover"
+                          className={menuItemClass()}
                         >
                           {copyingAsManualId === row.shift_id
                           || (creationMode === 'manual' && duplicatingId === row.shift_id) ? (

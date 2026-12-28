@@ -384,9 +384,10 @@ export function CreateTimeTemplateModal({
     return created.template_id;
   }, [editTemplateId, onSavedDraft]);
 
-  const runAutoSave = useCallback(async () => {
-    if (loading || loadError) return;
-    if (!isDirty.current) return;
+  /** 回傳是否已存好（沒有要存的也算） */
+  const runAutoSave = useCallback(async (): Promise<boolean> => {
+    if (loading || loadError) return true;
+    if (!isDirty.current) return true;
     setAutoSaveStatus('saving');
     setSaveError(null);
     try {
@@ -394,9 +395,11 @@ export function CreateTimeTemplateModal({
       isDirty.current = false;
       setAutoSaveStatus('saved');
       setLastSavedAt(new Date());
+      return true;
     } catch (e) {
       setAutoSaveStatus('error');
       setSaveError(e instanceof Error ? e.message : String(e));
+      return false;
     }
   }, [loadError, loading, persistDraft]);
 
@@ -412,7 +415,7 @@ export function CreateTimeTemplateModal({
       clearTimeout(autoSaveTimer.current);
       autoSaveTimer.current = null;
     }
-    await runAutoSave();
+    return runAutoSave();
   }, [runAutoSave]);
 
   const updateDraft = useCallback(
@@ -463,19 +466,23 @@ export function CreateTimeTemplateModal({
   }, [draft, step, hydrated, loadError, loading, scheduleAutoSave]);
 
   const goToStep = useCallback((next: CreateTemplateStep) => {
-    void flushAutoSave().finally(() => {
+    void flushAutoSave().then((saved) => {
+      // 名稱在第 1 步填：沒存成功（例如名稱重複）就留在這一步改
+      if (!saved && step === 1) return;
       setStep(next);
       setMaxReachedStep((prev) => Math.max(prev, next) as CreateTemplateStep);
     });
-  }, [flushAutoSave]);
+  }, [flushAutoSave, step]);
 
   const handleBack = useCallback(() => {
     if (hydrated && !loading && !loadError && isDirty.current) {
-      void flushAutoSave().finally(onClose);
+      void flushAutoSave().then(async (saved) => {
+        if (saved || (await systemConfirm(t('timeTemplates.createWizard.confirmLeaveUnsaved')))) onClose();
+      });
       return;
     }
     onClose();
-  }, [flushAutoSave, hydrated, loadError, loading, onClose]);
+  }, [flushAutoSave, hydrated, loadError, loading, onClose, t]);
 
   const handleDiscard = useCallback(async () => {
     const confirmed = (await systemConfirm(t('timeTemplates.createWizard.confirmDiscard')));
@@ -512,7 +519,7 @@ export function CreateTimeTemplateModal({
     setSaving(true);
     setSaveError(null);
     try {
-      await flushAutoSave();
+      if (!(await flushAutoSave())) return;
       onSavedDraft?.();
       onClose();
     } catch (e) {

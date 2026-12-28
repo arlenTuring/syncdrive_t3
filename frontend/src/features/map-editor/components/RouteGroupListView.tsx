@@ -20,7 +20,7 @@ import { organizeRoutesByGroups } from '../utils/routeGroupPlanning'
 import { stationDisplayLabel, formatRouteTravelTimeSummary } from '../utils/routePlanning'
 import type { PointTopology } from '../types/pointTopology'
 import { buildTopologyRouteTravelBreakdown } from '../utils/topologyRouteTravel'
-import { Button, IconButton } from '../../../components/ui';
+import { Button, IconButton, menuItemClass } from '../../../components/ui';
 
 type Props = {
   areas: MapAreaObject[]
@@ -129,20 +129,20 @@ function RowActionsMenu({
               className="fixed z-[12000] w-max overflow-hidden rounded-md border border-border-tertiary bg-surface-sub-background py-0.5 shadow-xl"
               style={{ top: menuPos.top, right: menuPos.right }}
             >
-              <Button hierarchy="subordinate" variant="standard" className="w-full" leadingIcon={<Pencil />} onPress={() => {
+              <button type="button" className={menuItemClass()} onClick={() => {
                   onCloseMenu()
                   onEdit()
-                }}>{t('mapEditor.routeGroupList.edit')}</Button>
+                }}><Pencil className="size-4 text-text-tertiary" />{t('mapEditor.routeGroupList.edit')}</button>
               {onEditSimRoutePath ? (
-                <Button hierarchy="subordinate" variant="standard" className="w-full" leadingIcon={<Route />} onPress={() => {
+                <button type="button" className={menuItemClass()} onClick={() => {
                     onCloseMenu()
                     onEditSimRoutePath()
-                  }}>{t('mapEditor.routeGroupList.editSimRoutePath')}</Button>
+                  }}><Route className="size-4 text-text-tertiary" />{t('mapEditor.routeGroupList.editSimRoutePath')}</button>
               ) : null}
-              <Button hierarchy="danger" variant="text" className="w-full" leadingIcon={<Trash2 />} onPress={() => {
+              <button type="button" className={menuItemClass(false, true)} onClick={() => {
                   onCloseMenu()
                   onDelete()
-                }}>{t('mapEditor.routeGroupList.delete')}</Button>
+                }}><Trash2 className="size-4" />{t('mapEditor.routeGroupList.delete')}</button>
             </div>,
             document.body,
           )

@@ -244,6 +244,38 @@ describe('本機介面 HTTP 服務、一次性存取碼、NDJSON 串流與介面
     }
   });
 
+  it('隨身碟（SYNCDRIVE_MEDIA_DIR）放了 .sdpkg 就直接列出並選好，不用連網也不用選檔案', async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'installer-usb-'));
+    fs.writeFileSync(path.join(tmpDir, 'index.html'), '<!doctype html><html><body>OK</body></html>');
+    const usbDir = path.join(tmpDir, 'usb');
+    fs.mkdirSync(usbDir);
+    const sdpkgPath = path.join(usbDir, 'syncdrive-t3-v9.0.0.sdpkg');
+    buildSignedTestSdpkg(sdpkgPath);
+    // macOS 在 exFAT 隨身碟上會多寫這種檔，不能被當成安裝檔
+    fs.writeFileSync(path.join(usbDir, '._syncdrive-t3-v9.0.0.sdpkg'), 'AppleDouble');
+    process.env.SYNCDRIVE_MEDIA_DIR = usbDir;
+    const srv = await startInstallerUiServer({
+      port: 0,
+      staticUiDir: tmpDir,
+      autoOpenBrowser: false,
+      installRoot: path.join(tmpDir, 'empty'),
+      requireLogin: false,
+    });
+    try {
+      const res = await fetch(`http://127.0.0.1:${srv.port}/api/session`, { headers: { 'X-Installer-Key': srv.accessKey } });
+      const { session } = (await res.json()) as {
+        session: { selectedVersion: string | null; bundlePath: string | null; bundleSummary: { manifest: { appVersion: string } } | null };
+      };
+      assert.equal(session.bundleSummary?.manifest.appVersion, '9.0.0');
+      assert.equal(session.selectedVersion, '9.0.0');
+      assert.equal(session.bundlePath, sdpkgPath);
+    } finally {
+      delete process.env.SYNCDRIVE_MEDIA_DIR;
+      await srv.close();
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
   it('更新檔倉庫元資料 (.sdmeta.json) 免下載完整 .sdpkg 即可驗簽並比對系統差異，且預設遠端主機為 GCP 34.80.212.207', async () => {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'installer-repo-'));
     fs.writeFileSync(path.join(tmpDir, 'index.html'), '<!doctype html><html><body>OK</body></html>');

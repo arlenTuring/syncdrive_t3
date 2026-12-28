@@ -432,6 +432,8 @@ export function discoverLocalReleaseCatalog(installRoot?: string): {
   const candidateDirs = Array.from(
     new Set(
       [
+        // 啟動腳本所在的資料夾（USB）：放了 .sdpkg 就直接列出來，現場不用連網
+        process.env.SYNCDRIVE_MEDIA_DIR ?? '',
         installRoot ? path.join(installRoot, 'releases') : '',
         '/opt/syncdrive_t3/releases',
         path.resolve(__dirname, '..', '..', 'dist-releases', 'repo'),

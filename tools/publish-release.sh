@@ -64,6 +64,7 @@ if [ "$PUSH_GCP" = true ]; then
   gcp_ssh "mkdir -p '$REL/latest' '$REL/simulator'"
   gcp_scp "$REPO/index.json" "$REL/"
   gcp_scp "$REPO/latest/"* "$REL/latest/"
-  if ls "$REPO/simulator/"* >/dev/null 2>&1; then gcp_scp "$REPO/simulator/"* "$REL/simulator/"; fi
+  # 倉庫只留最新的模擬器安裝包（舊包沒有保護原始碼）
+  if ls "$REPO/simulator/"* >/dev/null 2>&1; then gcp_ssh "rm -f '$REL/simulator/'*"; gcp_scp "$REPO/simulator/"* "$REL/simulator/"; fi
   echo "  ✓ 已將發行版次清單與元資料發布至 GCP 更新倉庫"
 fi

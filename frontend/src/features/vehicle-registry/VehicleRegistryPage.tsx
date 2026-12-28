@@ -299,7 +299,7 @@ function RowMenu({
 
 function Menu({ icon, text, onClick, danger = false }: { icon: ReactNode; text: string; onClick: () => void; danger?: boolean }) {
   return (
-    <button onClick={onClick} type="button" role="menuitem" className={cn(menuItemClass(), danger && 'text-status-error-emphasis')}>
+    <button onClick={onClick} type="button" role="menuitem" className={menuItemClass(false, danger)}>
       <span className="[&>svg]:size-4">{icon}</span>
       {text}
     </button>

@@ -76,7 +76,7 @@ export const enUS = {
     latestBadge: 'Latest release',
     selectedBadge: 'Selected release',
     remoteRepoConnected: 'GCP repository connected',
-    localRepoFallback: 'Using local repository cache',
+    localRepoFallback: 'Using the package on this USB or computer',
     repoAuthRequired: 'Password required',
     repoToken: 'Update password',
     metadataReadyBadge: 'Zero-download diff ready',

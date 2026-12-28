@@ -1,6 +1,5 @@
 import { SiteSelect } from '../../../components/SiteSelect';
 import { NumberInput } from '../../../components/NumberInput'
-import { ChevronDown } from 'lucide-react';
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -201,7 +200,7 @@ export const TaskSettingsForm = forwardRef<TaskSettingsFormHandle, TaskSettingsF
             <SiteSelect
               value={taskType}
               onChange={(e) => setTaskType(e.target.value as TaskTypeKey)}
-              className={`${FIELD_CLASS} appearance-none pr-9`}
+              className={FIELD_CLASS}
             >
               {TASK_TYPE_OPTIONS.map((opt) => (
                 <option key={opt.key} value={opt.key} className="bg-surface-primary">
@@ -209,7 +208,6 @@ export const TaskSettingsForm = forwardRef<TaskSettingsFormHandle, TaskSettingsF
                 </option>
               ))}
             </SiteSelect>
-            <ChevronDown className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-text-quaternary" />
           </div>
 
           <span className={`${LABEL_CLASS} self-center`}>{t('timeTemplates.taskSettings.timeRange')}</span>

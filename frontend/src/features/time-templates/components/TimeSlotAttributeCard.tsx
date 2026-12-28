@@ -14,7 +14,7 @@ import {
   type TimeSlotAttribute,
 } from '../types/editor';
 import { AttributeColorPalette } from './AttributeColorPalette';
-import { Button, cn, fieldClass } from '../../../components/ui';
+import { cn, fieldClass, menuItemClass } from '../../../components/ui';
 
 const EDIT_FIELD_CLASS =
   cn(fieldClass({ size: 'sm', fullWidth: true }));
@@ -247,8 +247,8 @@ function ViewModeCard({
           </button>
           {menuOpen && (
             <div className="absolute right-0 top-full z-30 mt-1 min-w-[90px] overflow-hidden rounded-md border border-border-quaternary bg-surface-primary py-0.5 shadow-xl">
-              <Button hierarchy="subordinate" variant="standard" className="w-full" leadingIcon={<Pencil />} onPress={onStartEdit}>{t('common.edit')}</Button>
-              <Button hierarchy="subordinate" variant="standard" className="w-full" leadingIcon={<Trash2 />} onPress={onDelete}>{t('common.delete')}</Button>
+              <button type="button" className={menuItemClass()} onClick={onStartEdit}><Pencil className="size-4 text-text-tertiary" />{t('common.edit')}</button>
+              <button type="button" className={menuItemClass()} onClick={onDelete}><Trash2 className="size-4 text-text-tertiary" />{t('common.delete')}</button>
             </div>
           )}
         </div>

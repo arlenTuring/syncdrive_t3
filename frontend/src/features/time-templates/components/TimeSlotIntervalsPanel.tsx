@@ -1,5 +1,5 @@
 import { SiteSelect } from '../../../components/SiteSelect';
-import { Check, ChevronDown, Pencil, SlidersHorizontal, Trash2 } from 'lucide-react';
+import { Check, Pencil, SlidersHorizontal, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import {
   createDraftInterval,
@@ -226,7 +226,7 @@ function AttributeSelect({
       <SiteSelect
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className={`${FIELD_CLASS} appearance-none pr-9 ${!value ? 'text-text-tertiary' : 'pl-7'}`}
+        className={`${FIELD_CLASS} ${!value ? 'text-text-tertiary' : 'pl-7'}`}
         style={FIELD_STYLE}
       >
         <option value="">{t('timeTemplates.intervals.selectPlaceholder')}</option>
@@ -242,7 +242,6 @@ function AttributeSelect({
           style={{ backgroundColor: selected.color }}
         />
       )}
-      <ChevronDown className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-text-tertiary" />
     </div>
   );
 }

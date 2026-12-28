@@ -457,6 +457,7 @@ const zhTW = {
       standby: "待命",
       servicing: "保養",
       washing: "洗車",
+      maneuver: "機動",
     },
     periodFallback: {
       lateNight: "凌晨時段",
@@ -566,6 +567,7 @@ const zhTW = {
       backToPlatform: "返回平台",
       discardDraft: "放棄並刪除這份模板",
       confirmDiscard: "確定要放棄並刪除這份時間模板嗎？",
+      confirmLeaveUnsaved: "剛才的修改還沒有存成功，離開後會遺失。確定要離開嗎？",
       stepHint: "提示：可以隨時點擊左側已解鎖的步驟直接修改",
       previous: "上一步",
       next: "下一步",

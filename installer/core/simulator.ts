@@ -18,6 +18,9 @@ import type { ProgressEvent } from './types';
 export const SIM_ROOT = process.env.SYNCDRIVE_SIM_DIR ?? '/opt/syncdrive_t3_simulator';
 export const SIM_CONTAINER = 'syncdrive_simulator';
 export const SIM_GATE_CONTAINER = 'syncdrive_simulator_gate';
+/** 模擬攝影機：接在主系統的 docker 網路上，主系統用 sim-camera:8554 拉流，不對外開埠 */
+export const SIM_CAMERA_CONTAINER = 'syncdrive_sim_video';
+const SIM_CAMERA_SOURCE = 'sim-camera:8554';
 export const SIM_PORT = 4300;
 export const SIM_GATE_PORT = 8080;
 export const SIM_GATE_USER = 'sim';
@@ -186,6 +189,22 @@ async function waitForSimulator(timeoutMs: number): Promise<boolean> {
   return false;
 }
 
+/** 攝影機服務借用主系統影像服務的映像；設定檔（含帳密）由模擬器啟動時寫好 */
+function startCamera(dockerBin: string): void {
+  const product = run(dockerBin, [
+    'inspect', '-f', '{{.Config.Image}} {{range $name, $_ := .NetworkSettings.Networks}}{{$name}} {{end}}', 'syncdrive_mediamtx',
+  ]);
+  const [image, network] = product.stdout.trim().split(/\s+/);
+  if (product.status !== 0 || !image || !network) throw new Error('找不到主系統的影像服務，無法啟動模擬攝影機');
+  const r = run(dockerBin, [
+    'run', '-d', '--name', SIM_CAMERA_CONTAINER, '--restart', 'unless-stopped',
+    '--network', network, '--network-alias', SIM_CAMERA_SOURCE.split(':')[0],
+    '-p', '127.0.0.1:18554:8554', '-p', '127.0.0.1:19997:9997',
+    '-v', `${SIM_ROOT}/data/video/media/mediamtx.yml:/mediamtx.yml:ro`, image,
+  ]);
+  if (r.status !== 0) throw new Error(`啟動模擬攝影機失敗：${r.stderr}`);
+}
+
 export interface SimulatorPreflight {
   items: CheckItem[];
   ok: boolean;
@@ -292,7 +311,7 @@ export async function installSimulator(opts: {
   if (sha256File(pkgFile) !== manifest.sha256) throw new Error('模擬器安裝包檢查碼不符，檔案可能損毀');
 
   emit('files', '解開程式', 1);
-  run(dockerBin, ['rm', '-f', SIM_CONTAINER, SIM_GATE_CONTAINER]);
+  run(dockerBin, ['rm', '-f', SIM_CONTAINER, SIM_GATE_CONTAINER, SIM_CAMERA_CONTAINER]);
   fs.mkdirSync(SIM_ROOT, { recursive: true });
   // 重裝只換程式；data/（車輛憑證、目標、紀錄）留著。更新另外留連線設定、入口設定與執行紀錄
   const keep = update ? ['data', '.env', 'gate', '.dev'] : ['data'];
@@ -349,7 +368,7 @@ export async function installSimulator(opts: {
   const simRun = run(dockerBin, [
     'run', '-d', '--name', SIM_CONTAINER, '--restart', 'unless-stopped', '--network', 'host',
     // 模擬器只從環境變數讀預設目標（.env 裡的 SIM_TARGET 不會生效），不給就連到 GCP 那台
-    '-e', `SIM_TARGET=${TARGET_ID}`,
+    '-e', `SIM_TARGET=${TARGET_ID}`, '-e', `SIM_VIDEO_FIXED_SOURCE=${SIM_CAMERA_SOURCE}`,
     '-v', `${SIM_ROOT}:/sim`, '-w', '/sim', '--entrypoint', 'sh',
     `syncdrive-backend:${imageTag}`, '-c', 'node server.js 2>&1 | tee -a .dev/server.log',
   ]);
@@ -370,6 +389,10 @@ export async function installSimulator(opts: {
 
   emit('verify', '確認模擬器回應', update ? 3 : 5);
   const up = await waitForSimulator(90000);
+  if (up) {
+    startCamera(dockerBin);
+    steps.push(`模擬攝影機 ${SIM_CAMERA_CONTAINER} 已啟動，主系統的影像來源填 ${SIM_CAMERA_SOURCE}`);
+  }
 
   // 模擬器上線前要有一份本機圖資（它跑起來後不跟主系統要圖），這裡代為收一次主系統目前啟用中的地圖
   if (!update) emit('map', '收主系統圖資', 6);
@@ -391,8 +414,8 @@ export function removeSimulator(opts: {
   const emit = (stage: string, label: string, done: number) =>
     opts.onEvent?.({ type: 'progress', stage, label, done, total: 3 });
   emit('containers', '停止並移除模擬器容器', 0);
-  run(opts.dockerBin, ['rm', '-f', SIM_CONTAINER, SIM_GATE_CONTAINER]);
-  steps.push(`移除容器 ${SIM_CONTAINER}、${SIM_GATE_CONTAINER}`);
+  run(opts.dockerBin, ['rm', '-f', SIM_CONTAINER, SIM_GATE_CONTAINER, SIM_CAMERA_CONTAINER]);
+  steps.push(`移除容器 ${SIM_CONTAINER}、${SIM_GATE_CONTAINER}、${SIM_CAMERA_CONTAINER}`);
   emit('files', '刪除模擬器程式與資料', 1);
   removeSimulatorFiles();
   steps.push(`刪除 ${SIM_ROOT}`);
@@ -416,6 +439,7 @@ export function removeSimulatorFiles(): void {
 export function scanSimulator(dockerBin: string, expectPresent: boolean): CheckItem[] {
   const sim = containerState(dockerBin, SIM_CONTAINER);
   const gate = containerState(dockerBin, SIM_GATE_CONTAINER);
+  const camera = containerState(dockerBin, SIM_CAMERA_CONTAINER);
   const dirPresent = fs.existsSync(path.join(SIM_ROOT, 'server.js'));
   const listening = (port: number) =>
     (run('ss', ['-H', '-ltn', `sport = :${port}`]).stdout ?? '').trim().length > 0;
@@ -423,6 +447,7 @@ export function scanSimulator(dockerBin: string, expectPresent: boolean): CheckI
   const items: CheckItem[] = [
     { label: '模擬器容器', ok: expectPresent ? sim === 'running' : sim === 'missing', detail: sim },
     { label: '模擬器入口容器', ok: expectPresent ? gate === 'running' : gate === 'missing', detail: gate },
+    { label: '模擬攝影機容器', ok: expectPresent ? camera === 'running' : camera === 'missing', detail: camera },
     { label: `程式資料夾 ${SIM_ROOT}`, ok: want(dirPresent), detail: dirPresent ? '存在' : '不存在' },
     { label: `控制頁 127.0.0.1:${SIM_PORT}`, ok: want(listening(SIM_PORT)), detail: listening(SIM_PORT) ? '有在聽' : '沒在聽' },
     { label: `入口 ${SIM_GATE_PORT} 埠`, ok: want(listening(SIM_GATE_PORT)), detail: listening(SIM_GATE_PORT) ? '有在聽' : '沒在聽' },

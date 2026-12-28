@@ -10,7 +10,10 @@
 #
 # 預設不放更新包：更新器開啟後連 GCP 系統更新倉庫下載最新版（要更新密碼）。
 #
-# 用法：./pack-usb.sh [--with-bundle] [--output <資料夾>]
+# 用法：
+#   ./pack-usb.sh --usb                     插好 USB 後執行：重包模擬器、放離線更新包，整包複製到 USB 並核對
+#   ./pack-usb.sh --usb /Volumes/<USB名稱>   插了不只一支 USB 時指定
+#   ./pack-usb.sh [--with-bundle] [--output <資料夾>]   只在本機產生資料夾
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -19,14 +22,51 @@ export PATH="/Applications/Docker.app/Contents/Resources/bin:/usr/local/bin:$PAT
 
 WITH_BUNDLE=false
 USB_DIR="$ROOT/USB-安裝包"
+TO_USB=false
+USB_VOL=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --with-bundle) WITH_BUNDLE=true ;;
     --output) USB_DIR="$2"; shift ;;
+    --usb)
+      TO_USB=true; WITH_BUNDLE=true
+      case "${2:-}" in /*) USB_VOL="${2%/}"; shift ;; esac ;;
     *) echo "不認得的參數：$1" >&2; exit 1 ;;
   esac
   shift
 done
+
+# 複製到 USB：先確認是哪一支、空間夠，再花時間打包
+if [ "$TO_USB" = true ]; then
+  if [ -z "$USB_VOL" ]; then
+    FOUND=()
+    for dev in $(diskutil list external physical | grep -oE 'disk[0-9]+s[0-9]+$' || true); do
+      mp="$(diskutil info "$dev" | sed -n 's/^ *Mount Point: *//p')"
+      case "$mp" in /Volumes/*) FOUND+=("$mp") ;; esac
+    done
+    [ "${#FOUND[@]}" -gt 0 ] || { echo "找不到 USB：請插上 USB 再執行一次" >&2; exit 1; }
+    if [ "${#FOUND[@]}" -gt 1 ]; then
+      echo "找到不只一支 USB，請指定其中一支：" >&2
+      printf '  ./pack-usb.sh --usb "%s"\n' "${FOUND[@]}" >&2
+      exit 1
+    fi
+    USB_VOL="${FOUND[0]}"
+  fi
+  case "$USB_VOL" in /Volumes/?*) ;; *) echo "USB 路徑要在 /Volumes/ 底下：$USB_VOL" >&2; exit 1 ;; esac
+  mount | grep -qF " on $USB_VOL (" || { echo "USB 沒有掛載：$USB_VOL" >&2; exit 1; }
+  FREE_MB="$(df -m "$USB_VOL" | awk 'NR==2 {print $4}')"
+  [ "$FREE_MB" -ge 3000 ] || { echo "USB 剩餘空間只有 ${FREE_MB} MB，至少要 3000 MB" >&2; exit 1; }
+  # 放在自己的資料夾，USB 上其他檔案不動
+  USB_DIR="$USB_VOL/SyncDrive-T3-安裝包"
+  echo "==> 目標 USB：$USB_VOL"
+  echo "==> 重新打包模擬器..."
+  node "$ROOT/tools/build-simulator-package.mjs"
+fi
+# 下面會清掉舊的輸出資料夾：不是本工具產生的資料夾一律不碰
+if [ -d "$USB_DIR" ] && [ -n "$(ls -A "$USB_DIR")" ] && [ ! -f "$USB_DIR/SyncDrive-更新器.sh" ]; then
+  echo "$USB_DIR 不是空的，也不是安裝包資料夾，不覆蓋" >&2
+  exit 1
+fi
 
 echo "==> [1/2] 建置更新器單一執行檔..."
 npm --prefix "$ROOT/installer" run build:sea
@@ -51,6 +91,13 @@ if [ "$WITH_BUNDLE" = true ]; then
   [ -n "$SDPKG" ] || { echo "找不到 .sdpkg 更新包：先執行 tools/build-update-bundle.sh" >&2; exit 1; }
   echo "    放入離線更新包 $(basename "$SDPKG")"
   cp "$SDPKG" "$USB_DIR/"
+  cmp "$SDPKG" "$USB_DIR/$(basename "$SDPKG")" || { echo "複製後內容不符，USB 可能有問題" >&2; exit 1; }
+  APP_VERSION="$(sed -n "s/^export const APP_VERSION = '\([^']*\)'.*/\1/p" "$ROOT/frontend/src/config/appVersion.ts")"
+  PKG_SHA="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["manifest"]["gitSha"])' "$ROOT/dist-releases/$(basename "$SDPKG").sdmeta.json" 2>/dev/null || true)"
+  if [ "$(basename "$SDPKG")" != "syncdrive-t3-v$APP_VERSION.sdpkg" ] || [ "$PKG_SHA" != "$(git rev-parse --short=12 HEAD)" ] \
+    || [ -n "$(git status --porcelain -- backend frontend deploy installer tools)" ]; then
+    echo "    注意：這個更新包出版之後程式還有改動，改動沒有包進去"
+  fi
 fi
 
 cat > "$USB_DIR/使用說明.txt" <<'EOF'
@@ -66,18 +113,17 @@ USB 請格式化成 exFAT 或 ext4（FAT32 會讓檔案失去執行權限）。
        bash SyncDrive-更新器.sh
 3. 跳出密碼視窗時，輸入這台電腦的登入密碼（安裝要系統管理員權限）。
 4. 瀏覽器會打開「SyncDrive T3 安裝更新器」，自動檢查這台電腦有沒有安裝系統。
-5. 在「更新版本來源」輸入更新密碼，按「連線」，連到 GCP 系統更新倉庫。
-6. 按下一步：未安裝的電腦會做「全新安裝」，已安裝的會做「系統更新」。
-   更新包約 2 GB，會先下載再安裝；Docker 也會自動裝好。
-7. 完成後：
-   - 電腦重開機，系統會自動啟動；登入桌面後會自動打開系統畫面。
-   - 完成畫面會顯示系統網址與遠端更新用的金鑰，請記下來。
+5. 輸入共用密碼（跟現有主機的更新器同一組）。電腦沒有連網時不會核對，輸入的這組就是
+   這台電腦以後的共用密碼，請先跟現有主機的一致，並且不要打錯。
+6. 畫面會自動列出 USB 裡的安裝檔版本，不用連網、不用選檔案。按「下一步」：
+   沒裝過的電腦會做「全新安裝」，裝過的會做「系統更新」；Docker 也會自動裝好。
+7. 要做廠驗測試：系統裝好後，左側選「模擬器」，按「安裝」。模擬攝影機和示範影片會一起裝好。
+8. 完成後電腦重開機，系統會自動啟動；登入桌面後會自動打開系統畫面。
 
-現場沒有網路
-用帶有 .sdpkg 檔的 USB（打包時加 --with-bundle），在更新器第一頁打開「進階模式」，
-選 USB 上的 .sdpkg 檔。
+安裝途中請不要拔 USB，也不要關電源或中斷網路。
 
-安裝途中請不要拔 USB 以外的電源或網路；更新器已複製到電腦上，拔 USB 不影響。
+USB 裡沒有 .sdpkg 檔（打包時沒有放）
+在「更新版本來源」輸入更新密碼，按「連線」，會從 GCP 系統更新倉庫下載（約 2 GB）。
 EOF
 
 printf '\n\033[1;32m✓ USB-安裝包 已準備就緒\033[0m\n'

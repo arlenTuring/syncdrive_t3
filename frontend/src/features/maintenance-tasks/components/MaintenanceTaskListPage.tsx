@@ -29,7 +29,7 @@ import { MAINTENANCE_TASK_UNTITLED_NAME } from '../types/create';
 import { systemAlert, systemConfirm } from '../../../lib/systemDialog';
 import { useAuth } from '../../access-control/AuthContext';
 import { useAutoApply } from '../../../lib/useAutoApply';
-import { Button, IconButton, Pagination, Header, fieldClass, cn } from '../../../components/ui';
+import { Button, IconButton, Pagination, Header, fieldClass, cn, menuItemClass } from '../../../components/ui';
 
 type MaintenanceTaskListPageProps = {
   onBackToHome?: () => void;
@@ -287,25 +287,21 @@ export function MaintenanceTaskListPage({
                         ref={menuRef}
                         className="absolute right-0 top-full z-20 mt-1 min-w-[120px] overflow-hidden rounded-lg border border-border-quaternary bg-surface-primary py-1 shadow-xl"
                       >
-                        {canEdit ? <Button hierarchy="subordinate" variant="standard" className="w-full" leadingIcon={<Pencil />} onPress={() => {
+                        {canEdit ? <button type="button" className={menuItemClass()} onClick={() => {
                             setOpenMenuId(null);
                             onEditClick?.(row.task_id);
-                          }}>{t('common.edit')}</Button> : null}
-                        {canDuplicate ? <Button hierarchy="subordinate" variant="standard" className="w-full" onPress={() => void handleDuplicate(row)} disabled={duplicatingId === row.task_id} title={t('maintenanceTasks.copyAsDraftTitle', { name: row.name })}>{duplicatingId === row.task_id ? (
+                          }}><Pencil className="size-4 text-text-tertiary" />{t('common.edit')}</button> : null}
+                        {canDuplicate ? <button type="button" className={menuItemClass()} onClick={() => void handleDuplicate(row)} disabled={duplicatingId === row.task_id} title={t('maintenanceTasks.copyAsDraftTitle', { name: row.name })}>{duplicatingId === row.task_id ? (
                             <Loader2 className="size-4 animate-spin text-text-tertiary" />
                           ) : (
                             <Copy className="size-4 text-text-tertiary" />
                           )}
-                          {t('common.duplicate')}</Button> : null}
+                          {t('common.duplicate')}</button> : null}
                         {canDelete ? <button
                           type="button"
                           onClick={() => void handleDelete(row)}
                           disabled={row.usage_status === 'in_use' || deletingId === row.task_id}
-                          className={`flex w-full items-center gap-2 px-3 py-2 text-left text-body-s ${
-                            row.usage_status === 'in_use'
-                              ? 'cursor-not-allowed text-text-disabled'
-                              : 'text-status-error-emphasis hover:bg-link-standard-hover hover:text-status-error-emphasis'
-                          }`}
+                          className={menuItemClass(false, true)}
                           title={
                             row.usage_status === 'in_use'
                               ? t('maintenanceTasks.cannotDeleteInUse')

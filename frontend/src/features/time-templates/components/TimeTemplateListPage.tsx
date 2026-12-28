@@ -28,7 +28,7 @@ import {
 } from '../types';
 import { systemAlert, systemConfirm } from '../../../lib/systemDialog';
 import { useAutoApply } from '../../../lib/useAutoApply';
-import { Button, Checkbox, IconButton, Pagination, Header, fieldClass, cn } from '../../../components/ui';
+import { Button, Checkbox, IconButton, Pagination, Header, fieldClass, cn, menuItemClass } from '../../../components/ui';
 import { useAuth } from '../../access-control/AuthContext';
 
 type TimeTemplateListPageProps = {
@@ -301,13 +301,13 @@ export function TimeTemplateListPage({ onBackToHome, embedded = false }: TimeTem
                         ref={menuRef}
                         className="absolute right-0 top-full z-20 mt-1 min-w-[140px] overflow-hidden rounded-lg border border-border-quaternary bg-surface-primary py-1 shadow-xl"
                       >
-                        {canExport ? <Button hierarchy="subordinate" variant="standard" className="w-full" leadingIcon={<Download />} onPress={() => void handleDownload([row.template_id])}>{t('common.download')}</Button> : null}
-                        {canEdit ? <Button hierarchy="subordinate" variant="standard" className="w-full" leadingIcon={<Pencil />} onPress={() => handleEdit(row)}>{t('common.edit')}</Button> : null}
+                        {canExport ? <button type="button" className={menuItemClass()} onClick={() => void handleDownload([row.template_id])}><Download className="size-4 text-text-tertiary" />{t('common.download')}</button> : null}
+                        {canEdit ? <button type="button" className={menuItemClass()} onClick={() => handleEdit(row)}><Pencil className="size-4 text-text-tertiary" />{t('common.edit')}</button> : null}
                         {canDuplicate ? <button
                           type="button"
                           onClick={() => void handleDuplicate(row)}
                           disabled={duplicatingId === row.template_id}
-                          className="flex w-full items-center gap-2 px-3 py-2 text-left text-body-s text-text-primary hover:bg-link-standard-hover disabled:cursor-not-allowed disabled:opacity-50"
+                          className={menuItemClass()}
                         >
                           {duplicatingId === row.template_id ? (
                             <Loader2 className="size-4 animate-spin text-text-tertiary" />
@@ -320,11 +320,7 @@ export function TimeTemplateListPage({ onBackToHome, embedded = false }: TimeTem
                           type="button"
                           onClick={() => void handleDelete(row)}
                           disabled={row.usage_status === 'in_use' || deletingId === row.template_id}
-                          className={`flex w-full items-center gap-2 px-3 py-2 text-left text-body-s ${
-                            row.usage_status === 'in_use'
-                              ? 'cursor-not-allowed text-text-disabled'
-                              : 'text-text-primary hover:bg-link-standard-hover hover:text-status-error-emphasis'
-                          }`}
+                          className={cn(menuItemClass(), 'enabled:hover:text-status-error-emphasis')}
                           title={
                             row.usage_status === 'in_use'
                               ? t('timeTemplates.cannotDeleteInUse')

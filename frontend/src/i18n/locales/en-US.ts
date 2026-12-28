@@ -463,6 +463,7 @@ const enUS: DeepStringify<typeof zhTW> = {
       standby: "Standby",
       servicing: "Maintenance",
       washing: "Wash",
+      maneuver: "Flex",
     },
     periodFallback: {
       lateNight: "Late night",
@@ -572,6 +573,7 @@ const enUS: DeepStringify<typeof zhTW> = {
       backToPlatform: "Back to platform",
       discardDraft: "Discard and delete this template",
       confirmDiscard: "Discard and delete this time template?",
+      confirmLeaveUnsaved: "Your latest changes were not saved and will be lost if you leave. Leave anyway?",
       stepHint:
         "Tip: you can click any unlocked step on the left to edit anytime",
       previous: "Previous",

@@ -76,7 +76,7 @@ export const zhTW = {
     latestBadge: '最新發行版次',
     selectedBadge: '目前選用版次',
     remoteRepoConnected: '已連線 GCP 更新倉庫',
-    localRepoFallback: '使用本機倉庫快取',
+    localRepoFallback: '使用隨身碟或本機的安裝檔',
     repoAuthRequired: '需要更新密碼',
     repoToken: '更新密碼',
     metadataReadyBadge: '免下載差異探知就緒',

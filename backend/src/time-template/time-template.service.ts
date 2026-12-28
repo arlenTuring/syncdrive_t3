@@ -1,6 +1,6 @@
 import { assertDraftContent, draftNameErrors, timeTemplateBodyErrors } from '../common/draft-content-check';
 import { assertRevision, hasExpectedRevision, staleRevision } from '../common/revision';
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import {
@@ -133,6 +133,7 @@ export class TimeTemplateService {
   async createDraft(input: CreateTimeTemplateDraftInput): Promise<TimeTemplateListItem> {
     const name = this.resolveDraftName(input.name);
     assertDraftContent([...draftNameErrors(input.name), ...timeTemplateBodyErrors(input.body)]);
+    await this.assertNameFree(name);
 
     const now = String(Date.now());
     const row = this.repo.create({
@@ -154,6 +155,8 @@ export class TimeTemplateService {
 
     const row = await this.getTemplateById(id);
     assertRevision(row.updatedAt, input.expectedRevision, '這份時間模板');
+    // 名稱沒改就不查：以前已經重名的模板仍可編輯內容
+    if (name !== row.name) await this.assertNameFree(name);
     const previous = row.updatedAt;
     row.name = name;
     row.body = input.body ?? {};
@@ -206,7 +209,15 @@ export class TimeTemplateService {
     return `TT-DRAFT-${suffix}`;
   }
 
-  /** 標題非唯一；空標題以預設名稱存入 DB，主鍵仍為 template_id */
+  // shortcut: 先查再寫，兩人同一瞬間存同名仍可能重複；要完全擋住得在資料表加唯一索引
+  private async assertNameFree(name: string): Promise<void> {
+    if (name === UNTITLED_DRAFT_NAME) return;
+    if ((await this.repo.count({ where: { name } })) > 0) {
+      throw new ConflictException(`時間模板名稱「${name}」已經有人用了，請換一個名稱`);
+    }
+  }
+
+  /** 標題不可重複（未命名的草稿除外）；空標題以預設名稱存入 DB，主鍵仍為 template_id */
   private resolveDraftName(name: string | undefined): string {
     const trimmed = String(name ?? '').trim();
     return trimmed || UNTITLED_DRAFT_NAME;

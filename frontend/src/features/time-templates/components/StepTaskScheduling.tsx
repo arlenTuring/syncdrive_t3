@@ -3,7 +3,6 @@ import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } fro
 import { useTranslation } from 'react-i18next';
 import {
   Check,
-  ChevronDown,
   Info,
   Plus,
   Redo2,
@@ -515,7 +514,7 @@ function FillEmptySlotsControl({
             value={taskType}
             disabled={disabled}
             onChange={(e) => setTaskType(e.target.value as TaskTypeKey)}
-            className={`${FILL_TASK_SELECT_CLASS} appearance-none pr-7 disabled:cursor-not-allowed disabled:opacity-40`}
+            className={`${FILL_TASK_SELECT_CLASS} disabled:cursor-not-allowed disabled:opacity-40`}
             aria-label={t('timeTemplates.scheduling.fillTypeAria')}
           >
             {TASK_TYPE_OPTIONS.map((opt) => (
@@ -524,7 +523,6 @@ function FillEmptySlotsControl({
               </option>
             ))}
           </SiteSelect>
-          <ChevronDown className="pointer-events-none absolute right-2 top-1/2 size-3.5 -translate-y-1/2 text-text-quaternary" />
         </div>
         <Button className="shrink-0" disabled={disabled} onPress={() => setShowConfirm(true)}>{t('timeTemplates.scheduling.fillEmpty')}</Button>
       </div>

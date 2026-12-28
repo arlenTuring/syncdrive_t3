@@ -235,7 +235,7 @@ function MoreMenu({
         <button type="button" role="menuitem" className={cn(menuItemClass(), 'border-t border-border-quaternary')} onClick={run(onProtect)}>
           {t('video.history.protect30Days')}
         </button>
-        <button type="button" role="menuitem" className={cn(menuItemClass(), 'text-status-error-emphasis')} onClick={run(onDelete)}>
+        <button type="button" role="menuitem" className={menuItemClass(false, true)} onClick={run(onDelete)}>
           {t('video.history.deleteRangeRecordings')}
         </button>
       </AnchoredPopover>

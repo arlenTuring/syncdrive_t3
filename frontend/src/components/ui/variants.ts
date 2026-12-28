@@ -118,10 +118,11 @@ export const MENU_BADGE_CLASS = 'shrink-0 text-body-xs text-text-quaternary';
 export const MENU_CHECK_CLASS = 'size-4 shrink-0 text-text-theme';
 
 /** 選單的一個選項（高 40、左右 20、hover link-standard）；active＝目前選取，文字用主題色（Dropdown 規格 §4） */
-export function menuItemClass(active = false): string {
+/** danger：刪除類，紅字（不能靠外加 class 蓋色，順序會輸給預設字色） */
+export function menuItemClass(active = false, danger = false): string {
   return cn(
     'flex min-h-10 w-full items-center gap-2 px-5 text-left text-body-s transition-colors hover:bg-link-standard focus-visible:bg-link-standard focus-visible:outline-none disabled:cursor-not-allowed disabled:text-text-disabled',
-    active ? 'text-text-theme' : 'text-text-primary',
+    danger ? 'text-status-error-emphasis' : active ? 'text-text-theme' : 'text-text-primary',
   );
 }
 
