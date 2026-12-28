@@ -1187,12 +1187,11 @@ export function App({ loggedIn = false }: { loggedIn?: boolean }) {
           if (p === 'check') setCheckAutoRun(false);
           setPage(p);
         }}
+        // 系統裝好並跑過系統檢查才出現。不要求零失敗：現場的電腦常沒有 SSH、沒開防火牆、外網連不進來，
+        // 這些不影響模擬器；真正需要的條件由模擬器的安裝前檢查把關
         showSimulator={
           Boolean(simStatus?.installed) ||
-          (Boolean(simStatus?.systemInstalled) &&
-            lastCheck !== null &&
-            lastCheck.mode !== 'absent' &&
-            lastCheck.failed === 0)
+          (Boolean(simStatus?.systemInstalled) && lastCheck !== null && lastCheck.mode !== 'absent')
         }
         locale={locale}
         onLocale={handleLanguageChange}

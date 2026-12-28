@@ -134,7 +134,7 @@ fi
 mkdir -p "$HOME/.syncdrive/logs"
 LOG_FILE="$HOME/.syncdrive/logs/ui-launcher.log"
 rm -f "$STATE_FILE" # 舊實例已不在；避免下面讀到上次的網址
-LOG_START=$(wc -l <"$LOG_FILE" 2>/dev/null || echo 0)
+LOG_START=$(wc -l 2>/dev/null <"$LOG_FILE" || echo 0)
 # SYNCDRIVE_MEDIA_DIR：腳本所在的資料夾（USB），更新器從這裡找模擬器安裝包
 SYNCDRIVE_INSTALL_DIR="$INSTALL_ROOT" SYNCDRIVE_MEDIA_DIR="$SELF_DIR" nohup "$BIN" ui "$@" >>"$LOG_FILE" 2>&1 &
 disown || true
