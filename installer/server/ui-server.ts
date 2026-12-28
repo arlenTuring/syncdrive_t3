@@ -194,6 +194,9 @@ function tryOpenBrowser(url: string): void {
             // 以 pkexec 提權時這兩個要帶回使用者工作階段，瀏覽器才開得起來
             `XAUTHORITY=${process.env.XAUTHORITY ?? ''}`,
             `DBUS_SESSION_BUS_ADDRESS=${process.env.DBUS_SESSION_BUS_ADDRESS ?? ''}`,
+            // Ubuntu 的 Firefox 是 snap：少了 snapd 這個目錄，xdg-open 找不到瀏覽器，會改用文字編輯器開
+            `XDG_DATA_DIRS=${process.env.XDG_DATA_DIRS || '/usr/local/share:/usr/share:/var/lib/snapd/desktop'}`,
+            `XDG_CURRENT_DESKTOP=${process.env.XDG_CURRENT_DESKTOP ?? ''}`,
             'xdg-open',
             url,
           ],

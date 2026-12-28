@@ -22,6 +22,8 @@ if [ "$OS_NAME" = "Linux" ] && [ "$(id -u)" -ne 0 ]; then
     "XAUTHORITY=${XAUTHORITY:-}"
     "XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-}"
     "DBUS_SESSION_BUS_ADDRESS=${DBUS_SESSION_BUS_ADDRESS:-}"
+    "XDG_DATA_DIRS=${XDG_DATA_DIRS:-/usr/local/share:/usr/share:/var/lib/snapd/desktop}"
+    "XDG_CURRENT_DESKTOP=${XDG_CURRENT_DESKTOP:-}"
     "SYNCDRIVE_INSTALL_DIR=$INSTALL_ROOT"
   )
   if { [ -n "${DISPLAY:-}" ] || [ -n "${WAYLAND_DISPLAY:-}" ]; } && command -v pkexec >/dev/null 2>&1; then
@@ -40,9 +42,11 @@ open_url() {
   if [ "$OS_NAME" = "Darwin" ]; then
     open "$url" >/dev/null 2>&1 || true
   elif [ "$(id -u)" -eq 0 ] && [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != "root" ]; then
-    sudo -u "$SUDO_USER" env "DISPLAY=${DISPLAY:-}" "WAYLAND_DISPLAY=${WAYLAND_DISPLAY:-}" \
+    setsid sudo -u "$SUDO_USER" env "DISPLAY=${DISPLAY:-}" "WAYLAND_DISPLAY=${WAYLAND_DISPLAY:-}" \
       "XAUTHORITY=${XAUTHORITY:-}" "XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-}" \
-      "DBUS_SESSION_BUS_ADDRESS=${DBUS_SESSION_BUS_ADDRESS:-}" xdg-open "$url" >/dev/null 2>&1 &
+      "DBUS_SESSION_BUS_ADDRESS=${DBUS_SESSION_BUS_ADDRESS:-}" \
+      "XDG_DATA_DIRS=${XDG_DATA_DIRS:-/usr/local/share:/usr/share:/var/lib/snapd/desktop}" \
+      "XDG_CURRENT_DESKTOP=${XDG_CURRENT_DESKTOP:-}" xdg-open "$url" >/dev/null 2>&1 &
   elif command -v xdg-open >/dev/null 2>&1; then
     xdg-open "$url" >/dev/null 2>&1 &
   fi
@@ -136,7 +140,10 @@ LOG_FILE="$HOME/.syncdrive/logs/ui-launcher.log"
 rm -f "$STATE_FILE" # 舊實例已不在；避免下面讀到上次的網址
 LOG_START=$(wc -l 2>/dev/null <"$LOG_FILE" || echo 0)
 # SYNCDRIVE_MEDIA_DIR：腳本所在的資料夾（USB），更新器從這裡找模擬器安裝包
-SYNCDRIVE_INSTALL_DIR="$INSTALL_ROOT" SYNCDRIVE_MEDIA_DIR="$SELF_DIR" nohup "$BIN" ui "$@" >>"$LOG_FILE" 2>&1 &
+# setsid：腳本結束後桌面終端機會立刻關掉並送 SIGHUP；nohup 擋不住（Node 啟動時會重設訊號），要脫離終端機
+DETACH=nohup
+if command -v setsid >/dev/null 2>&1; then DETACH=setsid; fi
+SYNCDRIVE_INSTALL_DIR="$INSTALL_ROOT" SYNCDRIVE_MEDIA_DIR="$SELF_DIR" "$DETACH" "$BIN" ui "$@" </dev/null >>"$LOG_FILE" 2>&1 &
 disown || true
 
 for _ in $(seq 1 50); do
