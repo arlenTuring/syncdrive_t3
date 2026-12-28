@@ -55,6 +55,9 @@ if [ "$TO_USB" = true ]; then
   case "$USB_VOL" in /Volumes/?*) ;; *) echo "USB 路徑要在 /Volumes/ 底下：$USB_VOL" >&2; exit 1 ;; esac
   mount | grep -qF " on $USB_VOL (" || { echo "USB 沒有掛載：$USB_VOL" >&2; exit 1; }
   FREE_MB="$(df -m "$USB_VOL" | awk 'NR==2 {print $4}')"
+  # 上次放的安裝包會被換掉，它佔的空間也算可用
+  OLD_MB="$(du -sm "$USB_VOL/SyncDrive-T3-安裝包" 2>/dev/null | cut -f1 || true)"
+  FREE_MB=$((FREE_MB + ${OLD_MB:-0}))
   [ "$FREE_MB" -ge 3000 ] || { echo "USB 剩餘空間只有 ${FREE_MB} MB，至少要 3000 MB" >&2; exit 1; }
   # 放在自己的資料夾，USB 上其他檔案不動
   USB_DIR="$USB_VOL/SyncDrive-T3-安裝包"
@@ -94,7 +97,7 @@ if [ "$WITH_BUNDLE" = true ]; then
   cmp "$SDPKG" "$USB_DIR/$(basename "$SDPKG")" || { echo "複製後內容不符，USB 可能有問題" >&2; exit 1; }
   APP_VERSION="$(sed -n "s/^export const APP_VERSION = '\([^']*\)'.*/\1/p" "$ROOT/frontend/src/config/appVersion.ts")"
   PKG_SHA="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["manifest"]["gitSha"])' "$ROOT/dist-releases/$(basename "$SDPKG").sdmeta.json" 2>/dev/null || true)"
-  if [ "$(basename "$SDPKG")" != "syncdrive-t3-v$APP_VERSION.sdpkg" ] || [ "$PKG_SHA" != "$(git rev-parse --short=12 HEAD)" ] \
+  if [ "$(basename "$SDPKG")" != "syncdrive-t3-v$APP_VERSION.sdpkg" ] || ! git diff --quiet "${PKG_SHA:-無}" -- backend frontend deploy installer tools 2>/dev/null \
     || [ -n "$(git status --porcelain -- backend frontend deploy installer tools)" ]; then
     echo "    注意：這個更新包出版之後程式還有改動，改動沒有包進去"
   fi
@@ -126,6 +129,9 @@ USB 請格式化成 exFAT 或 ext4（FAT32 會讓檔案失去執行權限）。
 USB 裡沒有 .sdpkg 檔（打包時沒有放）
 在「更新版本來源」輸入更新密碼，按「連線」，會從 GCP 系統更新倉庫下載（約 2 GB）。
 EOF
+
+# macOS 寫到 exFAT 時會多出 ._ 開頭的檔案，Linux 上看起來像壞掉的安裝檔
+find "$USB_DIR" -name '._*' -type f -delete
 
 printf '\n\033[1;32m✓ USB-安裝包 已準備就緒\033[0m\n'
 printf '  位置：%s（共 %s）\n' "$USB_DIR" "$(du -sh "$USB_DIR" | cut -f1 | tr -d ' ')"
