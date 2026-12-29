@@ -29,6 +29,7 @@ import {
   updateTimeTemplateDraft,
 } from '../api/timeTemplatesApi';
 import { systemAlert, systemConfirm } from '../../../lib/systemDialog';
+import { createSaveQueue } from '../../../lib/saveQueue';
 import { Button, cn, fieldClass } from '../../../components/ui';
 
 type CreateTimeTemplateModalProps = {
@@ -356,6 +357,7 @@ export function CreateTimeTemplateModal({
   const savedTemplateIdRef = useRef(savedTemplateId);
   /** 目前畫面內容對應的後端版本；別人先存過時後端回 409，不覆蓋（BUG-075） */
   const revisionRef = useRef<string | undefined>(undefined);
+  const [enqueueSave] = useState(createSaveQueue);
 
   draftRef.current = draft;
   savedTemplateIdRef.current = savedTemplateId;
@@ -364,8 +366,12 @@ export function CreateTimeTemplateModal({
     if (step !== 2) setScheduleFullscreen(false);
   }, [step]);
 
-  const persistDraft = useCallback(async (): Promise<string | null> => {
+  const persistDraft = useCallback((): Promise<string | null> => enqueueSave(async () => {
     const currentDraft = draftRef.current;
+    // 存檔途中又改了：保留「未存」，讓下一次自動儲存送出
+    const markSaved = () => {
+      if (draftRef.current === currentDraft) isDirty.current = false;
+    };
     const payload = {
       name: resolveTimeTemplateDraftName(currentDraft.name),
       body: serializeEditorDraftBody(currentDraft),
@@ -374,15 +380,17 @@ export function CreateTimeTemplateModal({
     if (existingId) {
       const updated = await updateTimeTemplateDraft(existingId, { ...payload, expected_revision: revisionRef.current });
       revisionRef.current = updated.revision ?? revisionRef.current;
+      markSaved();
       return existingId;
     }
     const created = await createTimeTemplateDraft(payload);
     revisionRef.current = created.revision;
     setSavedTemplateId(created.template_id);
     savedTemplateIdRef.current = created.template_id;
+    markSaved();
     onSavedDraft?.();
     return created.template_id;
-  }, [editTemplateId, onSavedDraft]);
+  }), [editTemplateId, enqueueSave, onSavedDraft]);
 
   /** 回傳是否已存好（沒有要存的也算） */
   const runAutoSave = useCallback(async (): Promise<boolean> => {
@@ -392,7 +400,6 @@ export function CreateTimeTemplateModal({
     setSaveError(null);
     try {
       await persistDraft();
-      isDirty.current = false;
       setAutoSaveStatus('saved');
       setLastSavedAt(new Date());
       return true;

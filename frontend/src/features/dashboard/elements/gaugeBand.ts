@@ -19,6 +19,11 @@ export const LOAD_BAND_SEGMENTS: BandSegment[] = [
   { end: 1, color: '#00D492' },
 ];
 
+/** 車端回報的 kinematics.velocity 是公尺／秒（車端介接說明書 §四.2）；元件單位標 km/h 時要換算 */
+export function telemetryValueInUnit(value: number, path: string | undefined, unit: string | undefined): number {
+  return path === 'kinematics.velocity' && /^km\/hr?$/i.test((unit ?? '').trim()) ? value * 3.6 : value;
+}
+
 export function formatGaugeValue(value: number | null, decimals?: number): string {
   if (value === null || !Number.isFinite(value)) return '—';
   if (typeof decimals === 'number' && decimals >= 0) return value.toFixed(Math.min(6, Math.floor(decimals)));

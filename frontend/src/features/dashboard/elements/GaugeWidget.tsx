@@ -8,6 +8,7 @@ import {
   formatGaugeValue,
   LOAD_BAND_SEGMENTS,
   SPEED_BAND_SEGMENTS,
+  telemetryValueInUnit,
 } from './gaugeBand';
 import { useMqttData } from './useMqttData';
 import { useVariables, interpolateVariables } from '../VariableContext';
@@ -384,7 +385,7 @@ export function GaugeWidget({ widget }: Props) {
   let rawValue = 0;
   let hasValue = false;
   if (mqttData.data !== null) {
-    rawValue = Number(mqttData.data.value ?? mqttData.data);
+    rawValue = telemetryValueInUnit(Number(mqttData.data.value ?? mqttData.data), widget.mqttValuePath, widget.unit);
     hasValue = !Number.isNaN(rawValue);
   } else if (sqlData.data.length > 0 && widget.valueField) {
     const cell = sqlData.data[0][widget.valueField];

@@ -32,6 +32,7 @@ import { StepPreTripParams } from './StepPreTripParams';
 import { StepManeuverParams, StepMobileParams } from './StepMobileParams';
 import { StepSchedulePreview } from './StepSchedulePreview';
 import { systemAlert, systemConfirm } from '../../../lib/systemDialog';
+import { createSaveQueue } from '../../../lib/saveQueue';
 import { Button, cn, fieldClass } from '../../../components/ui';
 
 type CreateMaintenanceTaskPageProps = {
@@ -290,7 +291,7 @@ export function CreateMaintenanceTaskPage({
    * 存檔一律排隊、照呼叫順序送出：每一次送的是呼叫當下那份草稿。以前自動存檔與「完成」可能同時在飛，
    * 晚回來的舊內容會蓋掉剛存好的完成狀態。
    */
-  const saveQueue = useRef<Promise<unknown>>(Promise.resolve());
+  const [enqueueSave] = useState(createSaveQueue);
   /** 目前畫面內容對應的後端版本；別人先存過時後端回 409，不覆蓋（BUG-075） */
   const revisionRef = useRef<string | undefined>(undefined);
   const persistDraft = useCallback(async (snapshot?: MaintenanceTaskCreateDraft): Promise<string | null> => {
@@ -313,10 +314,8 @@ export function CreateMaintenanceTaskPage({
       onSavedDraft?.();
       return created.task_id;
     };
-    const next = saveQueue.current.catch(() => undefined).then(run);
-    saveQueue.current = next;
-    return next;
-  }, [editTaskId, onSavedDraft]);
+    return enqueueSave(run);
+  }, [editTaskId, enqueueSave, onSavedDraft]);
 
   const runAutoSave = useCallback(async () => {
     if (loading || loadError) return;
@@ -324,8 +323,10 @@ export function CreateMaintenanceTaskPage({
     setAutoSaveStatus('saving');
     setSaveError(null);
     try {
-      await persistDraft();
-      isDirty.current = false;
+      const snapshot = draftRef.current;
+      await persistDraft(snapshot);
+      // 存檔途中又改了：保留「未存」，讓下一次自動儲存送出
+      if (draftRef.current === snapshot) isDirty.current = false;
       setLastSavedAt(new Date());
       setAutoSaveStatus('saved');
     } catch (e) {

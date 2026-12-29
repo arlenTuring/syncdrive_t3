@@ -48,6 +48,7 @@ import { StepShiftTimeTemplate } from './StepShiftTimeTemplate';
 import { syncActionSettingsWithSelectedRoutes } from '../utils/actionSettings';
 import type { ShiftScheduleStoredOutput } from '../utils/shiftScheduleEngine.types';
 import { systemAlert, systemConfirm } from '../../../lib/systemDialog';
+import { createSaveQueue } from '../../../lib/saveQueue';
 import { findDuplicateRouteCodes } from '../utils/cardCode';
 import { Button, cn, fieldClass } from '../../../components/ui';
 
@@ -323,12 +324,17 @@ export function CreateShiftSchedulePage({
   const savedShiftIdRef = useRef(savedShiftId);
   /** 目前畫面內容對應的後端版本；別人先存過時後端回 409，不覆蓋（BUG-075） */
   const revisionRef = useRef<string | undefined>(undefined);
+  const [enqueueSave] = useState(createSaveQueue);
 
   draftRef.current = draft;
   savedShiftIdRef.current = savedShiftId;
 
-  const persistDraft = useCallback(async (): Promise<string | null> => {
+  const persistDraft = useCallback((): Promise<string | null> => enqueueSave(async () => {
     const currentDraft = draftRef.current;
+    // 存檔途中又改了：保留「未存」，讓下一次自動儲存送出
+    const markSaved = () => {
+      if (draftRef.current === currentDraft) isDirty.current = false;
+    };
     const payload = {
       name: resolveShiftScheduleDraftName(currentDraft.basic.name),
       body: serializeShiftScheduleBody(currentDraft),
@@ -337,15 +343,17 @@ export function CreateShiftSchedulePage({
     if (existingId) {
       const updated = await updateOperationShiftDraft(existingId, { ...payload, expected_revision: revisionRef.current });
       revisionRef.current = updated.revision ?? revisionRef.current;
+      markSaved();
       return existingId;
     }
     const created = await createOperationShiftDraft(payload);
     revisionRef.current = created.revision;
     setSavedShiftId(created.shift_id);
     savedShiftIdRef.current = created.shift_id;
+    markSaved();
     onSavedDraft?.();
     return created.shift_id;
-  }, [editShiftId, onSavedDraft]);
+  }), [editShiftId, enqueueSave, onSavedDraft]);
 
   const runAutoSave = useCallback(async () => {
     if (loading || loadError) return;
@@ -354,7 +362,6 @@ export function CreateShiftSchedulePage({
     setSaveError(null);
     try {
       await persistDraft();
-      isDirty.current = false;
       setLastSavedAt(new Date());
       setAutoSaveStatus('saved');
     } catch (e) {
@@ -416,7 +423,6 @@ export function CreateShiftSchedulePage({
       setSaveError(null);
       try {
         await persistDraft();
-        isDirty.current = false;
         setLastSavedAt(new Date());
         setAutoSaveStatus('saved');
       } catch (e) {
@@ -651,6 +657,8 @@ export function CreateShiftSchedulePage({
     void (async () => {
       try {
         await flushAutoSave();
+        // 沒存成功：留在這一頁（錯誤已顯示在下方），不當成已完成
+        if (isDirty.current) return;
         onSavedDraft?.();
       } catch (e) {
         await systemAlert(t('wizardsExt.shiftWizard.saveScheduleFailed', { error: e instanceof Error ? e.message : String(e) }));

@@ -1,6 +1,7 @@
 import type { UnitTelemetryCardWidget } from '../types';
 import { useWidgetData } from './useWidgetData';
 import { useMqttData } from './useMqttData';
+import { telemetryValueInUnit } from './gaugeBand';
 import { useVariables, interpolateVariables } from '../VariableContext';
 import { getByPath } from '../utils/jsonPath';
 import { Bus, MapPin, AlertCircle, AlertTriangle } from 'lucide-react';
@@ -553,7 +554,7 @@ export function UnitTelemetryCardWidgetView({ widget }: { widget: UnitTelemetryC
   if (telPayload && widget.telemetrySpeedPath) {
     const v = getByPath(telPayload, widget.telemetrySpeedPath);
     if (v !== undefined && v !== null) {
-      speed = Number(v);
+      speed = telemetryValueInUnit(Number(v), widget.telemetrySpeedPath, widget.speedUnit);
       speedFound = true;
     }
   }

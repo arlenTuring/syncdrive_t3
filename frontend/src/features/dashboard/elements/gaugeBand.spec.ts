@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bandColorAt, bandPosition, formatGaugeValue, LOAD_BAND_SEGMENTS, SPEED_BAND_SEGMENTS } from './gaugeBand';
+import { bandColorAt, bandPosition, formatGaugeValue, LOAD_BAND_SEGMENTS, SPEED_BAND_SEGMENTS, telemetryValueInUnit } from './gaugeBand';
 
 describe('band gauge math', () => {
   it('shows "—" for unknown instead of 0, and honours the precision', () => {
@@ -8,6 +8,12 @@ describe('band gauge math', () => {
     expect(formatGaugeValue(20.34, 1)).toBe('20.3');
     expect(formatGaugeValue(92.7, 1)).toBe('92.7');
     expect(formatGaugeValue(0, 1)).toBe('0.0');
+  });
+
+  it('converts the vehicle speed (m/s) only when the gauge is labelled km/h', () => {
+    expect(telemetryValueInUnit(7, 'kinematics.velocity', 'km/h')).toBeCloseTo(25.2);
+    expect(telemetryValueInUnit(7, 'kinematics.velocity', 'm/s')).toBe(7);
+    expect(telemetryValueInUnit(79, 'energy.battery_level', '%')).toBe(79);
   });
 
   it('places the dot by the real value and clamps it to the band without changing the shown value', () => {
