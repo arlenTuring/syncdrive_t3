@@ -13,5 +13,5 @@
  *
  * 版本日期是這個版號定下來的那一天（YYYY-MM-DD）。
  */
-export const APP_VERSION = '2.14.2'
-export const APP_VERSION_DATE = '2026-12-29'
+export const APP_VERSION = '2.15.0'
+export const APP_VERSION_DATE = '2026-12-30'

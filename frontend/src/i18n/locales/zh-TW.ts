@@ -3914,7 +3914,6 @@ const zhTW = {
   dispatchScheduling: {
     operatingDay: "營運日",
     selectKind: "選擇班次類別",
-    refresh: "重新整理",
     count: "共 {{total}} 筆，符合 {{count}} 筆",
     loading: "讀取派遣中…",
     loadFailed: "讀取派遣失敗：{{message}}",

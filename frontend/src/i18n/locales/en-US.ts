@@ -4081,7 +4081,6 @@ const enUS: DeepStringify<typeof zhTW> = {
   dispatchScheduling: {
     operatingDay: "Operating day",
     selectKind: "Select trip type",
-    refresh: "Refresh",
     count: "{{count}} of {{total}}",
     loading: "Loading dispatches…",
     loadFailed: "Failed to load dispatches: {{message}}",

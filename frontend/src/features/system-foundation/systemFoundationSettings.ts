@@ -407,7 +407,7 @@ export function createDefaultSystemFoundationSettings(): SystemFoundationSetting
       defaultVehicleSpeedLimitKmh: 40,
       tripDelayToleranceSeconds: 60,
       tripMajorDelaySeconds: 180,
-      controlPointsDisabled: false,
+      controlPointsDisabled: true,
     },
   }
 }

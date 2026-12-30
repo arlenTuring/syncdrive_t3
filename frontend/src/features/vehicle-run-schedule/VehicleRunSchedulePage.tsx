@@ -1,14 +1,15 @@
-import { CalendarClock, Download, RefreshCw, Settings } from 'lucide-react';
+import { CalendarClock, Download, RefreshCw, Settings, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import '../../i18n';
 import { SiteDateTimeInput } from '../../components/SiteDateTimeInput';
-import { downloadCsv } from '../../lib/downloadCsv';
+import { SiteMultiSelect } from '../../components/SiteMultiSelect';
+import { downloadBlob } from '../../lib/downloadCsv';
 import { exportFilenameTimestamp } from '../../lib/exportFilename';
 import { wallClock } from '../../lib/systemTime';
 import { useVehicleOnline, VehicleCommBanner } from '../vehicle-realtime/vehicleConnection';
-import { Badge, Button, Checkbox, Dialog, IconButton, InputNumber, SegmentedControl, Tabs, type BadgeTone } from '../../components/ui';
+import { Badge, Button, Checkbox, Dialog, Field, IconButton, InputNumber, SegmentedControl, Tabs, type BadgeTone } from '../../components/ui';
 import {
   DEVIATIONS,
   endPhrase,
@@ -31,7 +32,8 @@ import {
   type RunScheduleSettings,
   type ScheduleView,
 } from './runScheduleData';
-import { arrivalsOf, LANE_BOX } from './vehicleArrivals';
+import { timetableXlsx } from './timetableXlsx';
+import { arrivalsOf, hourGrid, hourLabel, LANE_BOX } from './vehicleArrivals';
 import { VehicleTimetable } from './VehicleTimetable';
 
 const POLL_MS = 30_000;
@@ -40,10 +42,16 @@ const hourMinute = (date: Date) => `${pad2(date.getHours())}:${pad2(date.getMinu
 const monthDayOf = (date: Date) => `${date.getMonth() + 1}/${date.getDate()}`;
 const clock = (ms: number) => hourMinute(wallClock(ms));
 const monthDay = (ms: number) => monthDayOf(wallClock(ms));
+const ymd = (ms: number) => {
+  const date = wallClock(ms);
+  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
+};
 const dateTime = (ms: number) => `${monthDay(ms)} ${clock(ms)}`;
 const span = (card: { start: number; end: number }) => `${clock(card.start)}–${clock(card.end)}`;
 
 type Tab = 'schedule' | 'logs';
+
+const toggleLane = (lanes: readonly CardLane[], lane: CardLane, on: boolean) => LANES.filter((id) => (id === lane ? on : lanes.includes(id)));
 
 const LOG_KINDS: readonly LogKind[] = ['generate', 'settings', 'plan_change', 'deviation'];
 
@@ -181,71 +189,105 @@ function SettingsDialog(props: { settings: RunScheduleSettings; onClose: () => v
   );
 }
 
-function CardDialog({ card, onClose }: { card: RunCard; onClose: () => void }) {
-  const { t, i18n } = useTranslation();
-  const badgeLabel = card.badge ? translateRunCardName(card.badge, t, i18n.language) : '';
+/** 班表詳情抽屜：開在清單右邊，不蓋住清單，可以直接點下一格 */
+function CardDrawer({ card, onClose }: { card: RunCard; onClose: () => void }) {
+  const { t } = useTranslation();
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  // 跟營運日不同天的時間要帶日期，否則跨夜的班次會看錯天
+  const time = (ms: number) => (ymd(ms) === card.planDay ? clock(ms) : dateTime(ms));
+  const kind = t(`vehicleRunSchedule.kinds.${card.kind}`);
   const rows: Array<[string, string]> = [
-    [t('vehicleRunSchedule.cardDialog.vehicle'), card.vehicle],
-    [
-      t('vehicleRunSchedule.cardDialog.kind'),
-      card.rotationRole
-        ? t('vehicleRunSchedule.cardDialog.kindWithRole', {
-            kind: t('vehicleRunSchedule.kinds.rotation'),
-            role: roleText(card.rotationRole, t),
-          })
-        : t(`vehicleRunSchedule.kinds.${card.kind}`),
-    ],
-    [t('vehicleRunSchedule.cardDialog.section'), [card.from, card.to].filter(Boolean).join(' → ') || '—'],
-    [t('vehicleRunSchedule.cardDialog.plannedTime'), `${dateTime(card.start)} – ${clock(card.end)}`],
-    [
-      t('vehicleRunSchedule.cardDialog.atPublish'),
-      card.published
-        ? t('vehicleRunSchedule.cardDialog.publishedFormat', {
-            vehicle: card.published.vehicle,
-            start: dateTime(card.published.start),
-            end: clock(card.published.end),
-          })
-        : t('vehicleRunSchedule.cardDialog.addedAfterPublish'),
-    ],
-    [t('vehicleRunSchedule.cardDialog.state'), t(`vehicleRunSchedule.states.${card.state}`)],
-    [
-      t('vehicleRunSchedule.cardDialog.fieldActual'),
-      card.actual
-        ? t('vehicleRunSchedule.cardDialog.actualFormat', {
-            vehicle: card.actual.vehicle,
-            start: card.actual.started_at ? dateTime(card.actual.started_at) : '—',
-            end: card.actual.ended_at ? dateTime(card.actual.ended_at) : '—',
-          })
-        : t('vehicleRunSchedule.cardDialog.notIssuedYet'),
-    ],
-    [t('vehicleRunSchedule.cardDialog.operatingDay'), card.planDay],
-    [t('vehicleRunSchedule.cardDialog.orderId'), card.actual?.order_id ?? card.id],
+    ['vehicle', card.vehicle],
+    ['kind', card.rotationRole ? t('vehicleRunSchedule.cardDrawer.kindWithRole', { kind, role: roleText(card.rotationRole, t) }) : kind],
+    ['route', [card.from, card.to].filter(Boolean).join(' → ') || '-'],
+    ['operatingDay', card.planDay],
+    ['plannedTime', `${time(card.start)} - ${time(card.end)}`],
+    ['startedAt', card.actual?.started_at ? time(card.actual.started_at) : '-'],
+    ['endedAt', card.actual?.ended_at ? time(card.actual.ended_at) : '-'],
   ];
   return (
-    <Dialog
-      title={badgeLabel ? t('vehicleRunSchedule.cardDialog.titleWithBadge', { tripCode: card.tripCode, badge: badgeLabel }) : card.tripCode}
-      onClose={onClose}
-      widthClassName="w-[min(520px,96vw)]"
-    >
-      <div className="flex flex-col gap-3 text-body-s">
-        {card.flags.length ? (
-          <div className="flex flex-wrap gap-1.5">
-            {card.flags.map((flag, index) => (
-              <Badge key={flag} tone={DEVIATIONS.has(flag) ? 'error' : 'warning'}>
-                {flagText(flag, card.flag_labels[index], t)}
-              </Badge>
-            ))}
-          </div>
-        ) : null}
-        <dl className="grid grid-cols-[96px_1fr] gap-x-3 gap-y-2">
-          {rows.map(([label, value]) => (
-            <div key={label} className="contents">
-              <dt className="text-text-quaternary">{label}</dt>
-              <dd className="tabular-nums text-text-primary">{value}</dd>
-            </div>
-          ))}
-        </dl>
+    <aside aria-label={t('vehicleRunSchedule.cardDrawer.title')} className="flex w-[360px] max-w-[45%] shrink-0 flex-col gap-5 overflow-y-auto rounded-lg bg-surface-gray p-6">
+      <div className="flex items-center justify-between">
+        <h2 className="text-body-m-bold text-text-primary">{t('vehicleRunSchedule.cardDrawer.title')}</h2>
+        <IconButton size="small" hierarchy="subordinate" variant="standard" label={t('common.close')} icon={<X />} onPress={onClose} />
       </div>
+      {card.flags.length ? (
+        <div className="flex flex-wrap gap-1.5">
+          {card.flags.map((flag, index) => (
+            <Badge key={flag} tone={DEVIATIONS.has(flag) ? 'error' : 'warning'}>
+              {flagText(flag, card.flag_labels[index], t)}
+            </Badge>
+          ))}
+        </div>
+      ) : null}
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-3 text-body-s">
+        {rows.map(([key, value]) => (
+          <div key={key} className="contents">
+            <dt className="text-text-tertiary">{t(`vehicleRunSchedule.cardDrawer.${key}`)}</dt>
+            <dd className="text-right tabular-nums text-text-primary">{value}</dd>
+          </div>
+        ))}
+        <dt className="text-text-tertiary">{t('vehicleRunSchedule.cardDrawer.state')}</dt>
+        <dd className={`text-right ${card.state === 'faulted' || card.state === 'cancelled' ? 'text-status-error-emphasis' : 'text-text-theme'}`}>
+          {t(`vehicleRunSchedule.states.${card.state}`)}
+        </dd>
+      </dl>
+    </aside>
+  );
+}
+
+function DownloadDialog(props: {
+  vehicles: readonly string[];
+  initialLanes: readonly CardLane[];
+  onClose: () => void;
+  onDownload: (lanes: readonly CardLane[], vehicles: readonly string[]) => void;
+}) {
+  const { t } = useTranslation();
+  const [lanes, setLanes] = useState(props.initialLanes);
+  const [vehicles, setVehicles] = useState<string[]>([...props.vehicles]);
+  const typeLabel = t('vehicleRunSchedule.downloadDialog.types');
+  const vehicleLabel = t('vehicleRunSchedule.downloadDialog.vehicles');
+  return (
+    <Dialog
+      title={t('vehicleRunSchedule.list.download')}
+      onClose={props.onClose}
+      widthClassName="w-[min(400px,96vw)]"
+      footer={(
+        <>
+          <Button hierarchy="subordinate" variant="standard" onPress={props.onClose}>{t('common.cancel')}</Button>
+          <Button disabled={!lanes.length || !vehicles.length} onPress={() => props.onDownload(lanes, vehicles)}>{t('common.download')}</Button>
+        </>
+      )}
+    >
+      <Field label={typeLabel} required>
+        <div role="group" aria-label={typeLabel} className="grid grid-cols-3 gap-2">
+          {LANES.map((lane) => (
+            <Checkbox
+              key={lane}
+              checked={lanes.includes(lane)}
+              onCheckedChange={(on) => setLanes(toggleLane(lanes, lane, on))}
+              className="rounded-lg bg-surface-gray px-2 py-1.5"
+              labelClassName="flex-1 text-body-s text-text-primary"
+              label={t(`vehicleRunSchedule.lanes.${lane}`)}
+            />
+          ))}
+        </div>
+      </Field>
+      <Field label={vehicleLabel} required>
+        <SiteMultiSelect
+          ariaLabel={vehicleLabel}
+          values={vehicles}
+          onChange={setVehicles}
+          options={props.vehicles.map((code) => ({ value: code, label: code }))}
+          selectAllLabel={t('vehicleRunSchedule.downloadDialog.selectAll')}
+          allLabel={t('vehicleRunSchedule.downloadDialog.pickVehicles')}
+          triggerLabel={vehicles.length === props.vehicles.length ? t('vehicleRunSchedule.downloadDialog.allVehicles', { count: vehicles.length }) : undefined}
+        />
+      </Field>
     </Dialog>
   );
 }
@@ -335,7 +377,8 @@ export function VehicleRunSchedulePage() {
   const online = useVehicleOnline();
   const [logKind, setLogKind] = useState<LogKind | 'all'>('all');
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [openCard, setOpenCard] = useState<RunCard | null>(null);
+  const [openCardId, setOpenCardId] = useState<string | null>(null);
+  const [downloadOpen, setDownloadOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -367,6 +410,10 @@ export function VehicleRunSchedulePage() {
 
   const schedule = view?.schedule ?? null;
   const cards = view?.cards;
+  // 只記編號：每 30 秒重讀時，抽屜的狀態與實際時間跟著更新
+  const openCard = useMemo(() => cards?.find(({ id }) => id === openCardId) ?? null, [cards, openCardId]);
+  const openDetail = useCallback((card: RunCard) => setOpenCardId(card.id), []);
+  const closeDetail = useCallback(() => setOpenCardId(null), []);
   const arrivals = useMemo(() => {
     const byVehicle = new Map<string, RunCard[]>();
     for (const card of cards ?? []) {
@@ -388,32 +435,21 @@ export function VehicleRunSchedulePage() {
 
   const deviationsCount = view.counts?.deviations ?? 0;
   const unsent = logs.filter((log) => log.notify && !log.notified_at).length;
-  const exportList = () => downloadCsv(
-    `${t('vehicleRunSchedule.tabsLabel')}_${schedule?.operating_day ?? ''}_${exportFilenameTimestamp()}.csv`,
-    [
-      [
-        t('vehicleRunSchedule.list.vehicleHeader'),
-        t('vehicleRunSchedule.list.csvDate'),
-        t('vehicleRunSchedule.list.csvTime'),
-        t('vehicleRunSchedule.list.csvPlace'),
-        t('vehicleRunSchedule.list.csvCategory'),
-        t('vehicleRunSchedule.list.csvTrip'),
-        t('vehicleRunSchedule.cardDialog.state'),
-      ],
-      ...shown.map(({ card, at, lane, place, cancelled }) => {
-        const local = wallClock(at);
-        return [
-          card.vehicle,
-          `${local.getFullYear()}-${pad2(local.getMonth() + 1)}-${pad2(local.getDate())}`,
-          hourMinute(local),
-          place ?? '',
-          t(`vehicleRunSchedule.lanes.${lane}`),
-          card.tripCode,
-          t(`vehicleRunSchedule.states.${cancelled ? 'cancelled' : card.state}`),
-        ];
-      }),
-    ],
-  );
+  const download = (pickedLanes: readonly CardLane[], vehicles: readonly string[]) => {
+    if (!schedule) return;
+    const { window_start: start, window_end: end } = schedule;
+    const grid = hourGrid(vehicles, arrivals.filter(({ lane }) => pickedLanes.includes(lane)), start, end);
+    const hours = Array.from({ length: Math.ceil((end - start) / 3_600_000) }, (_, hour) => {
+      const label = hourLabel(start, hour);
+      return label.date ? `${label.hour}  ${label.date}` : label.hour;
+    });
+    const bytes = timetableXlsx({ grid, hours, vehicleHeader: t('vehicleRunSchedule.list.vehicleHeader'), minuteOf: (ms) => pad2(wallClock(ms).getMinutes()) });
+    downloadBlob(
+      `${t('vehicleRunSchedule.tabsLabel')}_${schedule.operating_day}_${exportFilenameTimestamp()}.xlsx`,
+      new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }),
+    );
+    setDownloadOpen(false);
+  };
 
   return (
     <div className="flex min-h-0 flex-1 flex-col text-text-primary">
@@ -468,14 +504,14 @@ export function VehicleRunSchedulePage() {
                     key={lane}
                     size="small"
                     checked={lanes.includes(lane)}
-                    onCheckedChange={(on) => setLanes(LANES.filter((id) => (id === lane ? on : lanes.includes(id))))}
+                    onCheckedChange={(on) => setLanes(toggleLane(lanes, lane, on))}
                     className={LANE_BOX[lane]}
                     labelClassName={`text-body-s-bold tabular-nums ${lanes.includes(lane) ? 'text-text-primary' : 'text-text-quaternary'}`}
                     label={`${t(`vehicleRunSchedule.lanes.${lane}`)} ${arrivals.filter((item) => item.lane === lane).length.toLocaleString()}`}
                   />
                 ))}
               </span>
-              <Button className="ml-auto" variant="tonal" disabled={!shown.length} onPress={exportList} leadingIcon={<Download />}>
+              <Button className="ml-auto" variant="tonal" disabled={!arrivals.length} onPress={() => setDownloadOpen(true)} leadingIcon={<Download />}>
                 {t('vehicleRunSchedule.list.download')}
               </Button>
             </div>
@@ -486,17 +522,21 @@ export function VehicleRunSchedulePage() {
                 <span className="text-body-xs">{t('vehicleRunSchedule.emptyNoTrips.hint')}</span>
               </div>
             ) : schedule ? (
-              <VehicleTimetable
-                key={schedule.id}
-                start={schedule.window_start}
-                end={schedule.window_end}
-                now={view.now}
-                vehicles={view.vehicles}
-                arrivals={shown}
-                online={online}
-                describe={describe}
-                onOpen={setOpenCard}
-              />
+              <div className="flex min-h-0 flex-1 gap-3">
+                <VehicleTimetable
+                  key={schedule.id}
+                  start={schedule.window_start}
+                  end={schedule.window_end}
+                  now={view.now}
+                  vehicles={view.vehicles}
+                  arrivals={shown}
+                  online={online}
+                  selected={openCard}
+                  describe={describe}
+                  onOpen={openDetail}
+                />
+                {openCard ? <CardDrawer card={openCard} onClose={closeDetail} /> : null}
+              </div>
             ) : (
               <div className="flex flex-1 flex-col items-center justify-center gap-2 rounded-lg border border-border-quaternary text-body-s text-text-quaternary">
                 {t('vehicleRunSchedule.emptyNotGenerated.title')}
@@ -519,7 +559,9 @@ export function VehicleRunSchedulePage() {
           }}
         />
       ) : null}
-      {openCard ? <CardDialog card={openCard} onClose={() => setOpenCard(null)} /> : null}
+      {downloadOpen ? (
+        <DownloadDialog vehicles={view.vehicles} initialLanes={lanes.length ? lanes : LANES} onClose={() => setDownloadOpen(false)} onDownload={download} />
+      ) : null}
     </div>
   );
 }

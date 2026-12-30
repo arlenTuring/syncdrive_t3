@@ -3,7 +3,7 @@ import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import './ensureAuthLogsI18n';
 import { AnchoredPopover } from '../lib/AnchoredPopover';
-import { CheckboxIndicator, cn, fieldClass, MENU_BADGE_CLASS, MENU_CHECK_CLASS, MENU_EMPTY_CLASS, MENU_PANEL_CLASS, menuItemClass, TRIGGER_ICON_CLASS } from './ui';
+import { CheckboxIndicator, cn, fieldClass, headerCheckState, MENU_BADGE_CLASS, MENU_CHECK_CLASS, MENU_EMPTY_CLASS, MENU_PANEL_CLASS, menuItemClass, TRIGGER_ICON_CLASS } from './ui';
 
 export type SiteMultiSelectOption = {
   value: string;
@@ -24,6 +24,7 @@ export function SiteMultiSelect({
   hideAllOption = false,
   triggerLabel,
   emptyLabel,
+  selectAllLabel,
 }: {
   values: string[];
   options: SiteMultiSelectOption[];
@@ -40,6 +41,8 @@ export function SiteMultiSelect({
   triggerLabel?: string;
   /** 清單沒有任何選項時的文字 */
   emptyLabel?: string;
+  /** 給了就在最上面放「全選」勾選列，勾選框改在文字左邊；空選代表「沒有選」 */
+  selectAllLabel?: string;
 }) {
   const { t } = useTranslation();
   const resolvedAllLabel = allLabel ?? t('datePicker.ui.all');
@@ -56,6 +59,9 @@ export function SiteMultiSelect({
     if (selected.has(value)) onChange(values.filter((item) => item !== value));
     else if (values.length < maxSelections) onChange([...values, value]);
   };
+
+  const selectable = options.filter((option) => !option.disabled).map((option) => option.value);
+  const allState = headerCheckState(selectable.filter((value) => selected.has(value)).length, selectable.length);
 
   const keyword = filter.trim().toLowerCase();
   const visible = keyword ? options.filter((option) => option.label.toLowerCase().includes(keyword)) : options;
@@ -107,7 +113,18 @@ export function SiteMultiSelect({
             />
           </div>
         ) : null}
-        {hideAllOption ? null : (
+        {selectAllLabel ? (
+          <button
+            type="button"
+            role="option"
+            aria-selected={allState === true}
+            className={cn(menuItemClass(allState === true), 'mb-1 border-b border-border-quaternary')}
+            onClick={() => onChange(allState === true ? [] : selectable)}
+          >
+            <CheckboxIndicator checked={allState} />
+            <span className="min-w-0 flex-1 truncate">{selectAllLabel}</span>
+          </button>
+        ) : hideAllOption ? null : (
           <button
             type="button"
             role="option"
@@ -133,9 +150,10 @@ export function SiteMultiSelect({
               className={menuItemClass(active)}
               onClick={() => toggle(option.value)}
             >
+              {selectAllLabel ? <CheckboxIndicator checked={active} disabled={option.disabled} /> : null}
               <span className="min-w-0 flex-1 truncate">{option.label}</span>
               {option.badge !== undefined ? <span className={MENU_BADGE_CLASS}>{option.badge}</span> : null}
-              <CheckboxIndicator checked={active} disabled={option.disabled} />
+              {selectAllLabel ? null : <CheckboxIndicator checked={active} disabled={option.disabled} />}
             </button>
           );
         })}

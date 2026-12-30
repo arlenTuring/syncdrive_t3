@@ -1,3 +1,4 @@
+import { wallClock } from '../../lib/systemTime';
 import { laneFor, type CardLane, type RunCard } from './runScheduleData';
 
 /** 清單上的一格：這台車幾點到哪一點 */
@@ -42,5 +43,23 @@ export function arrivalsOf(cards: readonly RunCard[]): Arrival[] {
   return arrivals.sort((a, b) => a.at - b.at);
 }
 
+const HOUR_MS = 3_600_000;
+export type HourGrid = { rows: Map<string, Arrival[][]>; columns: number };
 /** 一小時排幾欄：最多三排放得下，跟著勾選的類別縮放 */
 export const columnsFor = (mostInOneHour: number) => Math.min(6, Math.max(1, Math.ceil(mostInOneHour / 3)));
+
+/** 每台車、每小時一格；畫面和下載用同一份排法 */
+export function hourGrid(vehicles: readonly string[], arrivals: readonly Arrival[], start: number, end: number): HourGrid {
+  const hourCount = Math.ceil((end - start) / HOUR_MS);
+  const rows = new Map(vehicles.map((code) => [code, Array.from({ length: hourCount }, (): Arrival[] => [])]));
+  for (const item of arrivals) rows.get(item.card.vehicle)?.[Math.floor((item.at - start) / HOUR_MS)]?.push(item);
+  const most = Math.max(0, ...[...rows.values()].flat().map((items) => items.length));
+  return { rows, columns: columnsFor(most) };
+}
+
+const pad2 = (value: number) => String(value).padStart(2, '0');
+/** 小時標題：開頭與跨日那一格加上月日 */
+export function hourLabel(start: number, hour: number): { hour: string; date: string | null } {
+  const local = wallClock(start + hour * HOUR_MS);
+  return { hour: pad2(local.getHours()), date: hour === 0 || local.getHours() === 0 ? `${local.getMonth() + 1}/${local.getDate()}` : null };
+}

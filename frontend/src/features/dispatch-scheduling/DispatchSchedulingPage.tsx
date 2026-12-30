@@ -1,5 +1,5 @@
 import { SiteSelect } from '../../components/SiteSelect';
-import { ArrowUpDown, Plus, RefreshCw } from 'lucide-react';
+import { ArrowUpDown, Plus, RotateCcw } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StatusTag } from '../../components/StatusTag';
@@ -10,7 +10,7 @@ import {
   type ExecutionStatusKey,
 } from '../shift-records/types';
 import { fetchDispatchDay, type DispatchBusinessKind, type DispatchDayItem } from './dispatchDayApi';
-import { Button, DatePicker, IconButton, Pagination } from '../../components/ui';
+import { Button, DatePicker, Pagination } from '../../components/ui';
 import { useAuth } from '../access-control/AuthContext';
 import { openScheduledOrderCreate } from '../scheduled-orders/open-link';
 
@@ -160,6 +160,16 @@ export function DispatchSchedulingPage() {
     setSortDir('asc');
   };
 
+  /** 營運日也是篩選條件，回到今天並重新讀取 */
+  const resetFilters = () => {
+    setKind('all');
+    setStatus('all');
+    setVehicleCode('all');
+    setLocation('all');
+    setPage(1);
+    void load(null);
+  };
+
   const setFilter = <T,>(setter: (value: T) => void) => (value: T) => {
     setter(value);
     setPage(1);
@@ -232,14 +242,7 @@ export function DispatchSchedulingPage() {
             </option>
           ))}
         </SiteSelect>
-        <IconButton
-          hierarchy="subordinate"
-          variant="tonal"
-          onPress={() => void load(day)}
-          title={t('dispatchScheduling.refresh')}
-          label={t('dispatchScheduling.refresh')}
-          icon={<RefreshCw />}
-        />
+        <Button hierarchy="subordinate" variant="outlined" leadingIcon={<RotateCcw />} onPress={resetFilters} title={t('common.resetFiltersTitle')}>{t('common.resetFilters')}</Button>
         <p className="text-body-xs text-text-quaternary">
           {t('dispatchScheduling.count', { count: filtered.length, total: rows.length })}
         </p>

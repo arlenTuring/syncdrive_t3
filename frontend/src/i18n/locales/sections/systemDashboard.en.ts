@@ -82,7 +82,7 @@ export const enSystemDashboard: DeepStringify<typeof zhSystemDashboard> = {
       degradedUsage: 'Speed limit restored to vehicles when degraded operation ends (Degraded Operation Management).',
       recoverySpeedLimit: 'Restored Speed Limit After Recovery',
       controlPointsTitle: 'Control points',
-      controlPointsUsage: 'When disabled, the topology view hides control points and orders sent to vehicles carry no control point data',
+      controlPointsUsage: 'Keep disabled: signals manage how vehicles meet and pass. When disabled, the topology view hides control points and orders sent to vehicles carry no control point data',
       controlPointsDisabled: 'Disable control points',
     },
     retention: {

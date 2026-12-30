@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { wallClock } from '../../lib/systemTime';
 import type { VehicleOnlineMap } from '../vehicle-realtime/vehicleConnection';
 import { DEVIATIONS, type RunCard } from './runScheduleData';
-import { columnsFor, LANE_TEXT, type Arrival } from './vehicleArrivals';
+import { hourGrid, hourLabel, LANE_TEXT, type Arrival } from './vehicleArrivals';
 
 const HOUR_MS = 3_600_000;
 const VEHICLE_WIDTH = 104;
@@ -19,11 +19,13 @@ type RowProps = {
   columns: number;
   nowHour: number;
   now: number;
+  /** 抽屜正開著的那一格；不是這台車就是 null */
+  selectedId: string | null;
   describe: (card: RunCard) => string;
   onOpen: (card: RunCard) => void;
 };
 
-const VehicleRow = memo(function VehicleRow({ code, offline, hours, columns, nowHour, now, describe, onOpen }: RowProps) {
+const VehicleRow = memo(function VehicleRow({ code, offline, hours, columns, nowHour, now, selectedId, describe, onOpen }: RowProps) {
   const { t } = useTranslation();
   const next = nowHour < 0 ? undefined : hours.flat().find((item) => !item.cancelled && item.at >= now);
   return (
@@ -42,18 +44,22 @@ const VehicleRow = memo(function VehicleRow({ code, offline, hours, columns, now
               const { card, at, lane, place, cancelled } = item;
               const abnormal = !cancelled && card.flags.some((flag) => DEVIATIONS.has(flag));
               const past = nowHour >= 0 && at < now;
+              const selected = card.id === selectedId;
               return (
                 // 一頁上千格，高度不到 34，不用 Button 元件
                 <button
                   key={card.id}
                   type="button"
                   title={describe(card)}
+                  aria-pressed={selected}
                   onClick={() => onOpen(card)}
                   className={[
                     'flex flex-col items-center rounded-md py-0.5 hover:bg-surface-secondary',
-                    item === next ? 'bg-surface-secondary ring-1 ring-border-theme' : '',
+                    // 實線＝選取中、虛線＝這台車接下來要到的那一格
+                    selected || item === next ? 'bg-surface-secondary outline outline-border-theme' : '',
+                    !selected && item === next ? 'outline-dashed' : '',
                     cancelled ? 'line-through' : '',
-                    cancelled || (past && !abnormal) ? 'opacity-50' : '',
+                    !selected && (cancelled || (past && !abnormal)) ? 'opacity-50' : '',
                   ].join(' ')}
                 >
                   <span className={`text-body-m-bold tabular-nums ${abnormal ? 'text-status-error-emphasis' : 'text-text-primary'}`}>
@@ -78,6 +84,7 @@ export function VehicleTimetable(props: {
   vehicles: readonly string[];
   arrivals: readonly Arrival[];
   online: VehicleOnlineMap | null;
+  selected: RunCard | null;
   describe: (card: RunCard) => string;
   onOpen: (card: RunCard) => void;
 }) {
@@ -87,12 +94,7 @@ export function VehicleTimetable(props: {
   const hourCount = Math.ceil((end - start) / HOUR_MS);
   const nowHour = now >= start && now < end ? Math.floor((now - start) / HOUR_MS) : -1;
 
-  const { rows, columns } = useMemo(() => {
-    const byVehicle = new Map(vehicles.map((code) => [code, Array.from({ length: hourCount }, (): Arrival[] => [])]));
-    for (const item of arrivals) byVehicle.get(item.card.vehicle)?.[Math.floor((item.at - start) / HOUR_MS)]?.push(item);
-    const most = Math.max(0, ...[...byVehicle.values()].flat().map((items) => items.length));
-    return { rows: byVehicle, columns: columnsFor(most) };
-  }, [vehicles, arrivals, start, hourCount]);
+  const { rows, columns } = useMemo(() => hourGrid(vehicles, arrivals, start, end), [vehicles, arrivals, start, end]);
 
   // 打開、換班表、改勾選（欄寬會變）時，把現在這一小時放到最左邊；時間往前走不打斷正在看的位置
   const nowHourRef = useRef(nowHour);
@@ -106,7 +108,7 @@ export function VehicleTimetable(props: {
   }, [columns]);
 
   return (
-    <div ref={scrollRef} className="relative min-h-0 flex-1 overflow-auto rounded-lg border border-border-quaternary bg-surface-primary">
+    <div ref={scrollRef} className="relative min-h-0 min-w-0 flex-1 overflow-auto rounded-lg border border-border-quaternary bg-surface-primary">
       <table className="border-separate border-spacing-0">
         <thead>
           <tr className="text-left text-body-s-bold tabular-nums text-text-secondary">
@@ -114,8 +116,7 @@ export function VehicleTimetable(props: {
               {t('vehicleRunSchedule.list.vehicleHeader')}
             </th>
             {Array.from({ length: hourCount }, (_, hour) => {
-              const local = wallClock(start + hour * HOUR_MS);
-              const dated = hour === 0 || local.getHours() === 0;
+              const label = hourLabel(start, hour);
               return (
                 <th
                   key={hour}
@@ -124,8 +125,8 @@ export function VehicleTimetable(props: {
                   aria-current={hour === nowHour ? 'time' : undefined}
                   className={`sticky top-0 z-20 whitespace-nowrap border-b border-r border-border-quaternary bg-surface-primary px-3 py-2 ${hour === nowHour ? 'text-text-theme' : ''}`}
                 >
-                  {pad2(local.getHours())}
-                  {dated ? <span className="ml-2 text-body-xs text-text-tertiary">{`${local.getMonth() + 1}/${local.getDate()}`}</span> : null}
+                  {label.hour}
+                  {label.date ? <span className="ml-2 text-body-xs text-text-tertiary">{label.date}</span> : null}
                 </th>
               );
             })}
@@ -141,6 +142,7 @@ export function VehicleTimetable(props: {
               columns={columns}
               nowHour={nowHour}
               now={now}
+              selectedId={props.selected?.vehicle === code ? props.selected.id : null}
               describe={props.describe}
               onOpen={props.onOpen}
             />
