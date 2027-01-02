@@ -447,6 +447,24 @@ describe('VehicleRotationService 監看流程', () => {
     expect(item(h).status).toBe('done');
   });
 
+  it('接替車錯過第一張單：開始後面任何一張也算承接，不會一直掛著佔住接替車', async () => {
+    const first = task({ tripCode: 'NT0100', vehicleCode: 'PMS02', departAt: T0 + 60 * MIN, row: 1 });
+    const second = task({ tripCode: 'TN0120', vehicleCode: 'PMS02', departAt: T0 + 80 * MIN, row: 1 });
+    const h = harness({ planNext: [first, second] });
+    const { inLeg } = addRotation(h);
+    h.store.addOrder({ orderId: inLeg.orderId, vehicle: 'PMS02', status: 'END' });
+    h.advance(6 * MIN);
+    await h.tick();
+    h.store.order(legs(h, 'out')[0].orderId).status = 'END';
+    h.store.addOrder({ orderId: first.orderId, vehicle: 'PMS02', status: 'FAULTED' });
+    h.advance(76 * MIN);
+    await h.tick();
+    expect(item(h).status).toBe('confirmed');
+    h.store.addOrder({ orderId: second.orderId, vehicle: 'PMS02', status: 'PROCESSING' });
+    await h.tick();
+    expect(item(h).status).toBe('done');
+  });
+
   it('接替單原本那張晚到也算到位：還沒發出的重發不再發，已發出的重發收掉、取消確認後才發回場', async () => {
     const h = harness();
     const { inLeg } = addRotation(h, roomy);

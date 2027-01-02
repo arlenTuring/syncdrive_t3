@@ -135,6 +135,45 @@ describe('控制點規劃', () => {
     expect(single.conflicts.find((c) => c.leg === 0 && c.other === 1)!.otherClearMeters).toBeGreaterThan(290)
   })
 
+  describe('號誌在控制點前面', () => {
+    const light = (x: number, y: number, more: object) =>
+      ({ id: 'L', type: 'Signal', name: 'Light', customName: 'L', ...more, parameters: { mountDirection: 'left', refFieldXM: x, refFieldYM: y } }) as unknown as FacilityObject
+    // A → B 300 公尺，D 在 200 公尺處橫越；控制點約在 190 公尺
+    const cross = (...lights: FacilityObject[]) =>
+      [{ id: 'a', customName: 'a', facilities: [
+        track('h', [[0, 0], [300, 0]]), track('v', [[200, -150], [200, 150]]),
+        stop('A', [0, 0]), stop('B', [300, 0]), stop('C', [200, -150]), stop('D', [200, 150]), ...lights,
+      ] }] as unknown as MapAreaObject[]
+    const topo: PointTopology = {
+      version: 1,
+      nodes: ['A', 'B', 'C', 'D'].map((id) => ({ id, kind: 'docking' as const, label: id, stationId: id, x: 0, y: 0, color: '#000000' })),
+      edges: [edge('A', 'B', 100), edge('C', 'D', 100)],
+    }
+    const list = [route('A', 'B'), route('C', 'D')]
+    const at = (...lights: FacilityObject[]) => plan(cross(...lights), list, topo).legs[0]!.points[0]!.atMeters
+    const plain = at()
+
+    it('移到停止線前等，先後關係跟著移', () => {
+      expect(plain).toBeGreaterThan(150)
+      const moved = plan(cross(light(150, 3, { rotation: 0 })), list, topo)
+      expect(moved.legs[0]!.points[0]!.atMeters).toBe(125)
+      expect(moved.conflicts.find((c) => c.leg === 0 && c.other === 1)!.holdMeters).toBe(125)
+    })
+
+    it('給對向看的、隔壁股道的號誌不算；控制點已經在停止線前就不動', () => {
+      expect(at(light(150, 3, { rotation: 180 }))).toBe(plain)
+      expect(at(light(150, 7, { rotation: 0 }))).toBe(plain)
+      expect(at(light(plain + 30, 3, { rotation: 0 }))).toBe(plain)
+    })
+
+    it('移動號誌要重新規劃；存檔與編輯中的欄位名稱不同，指紋一樣', () => {
+      const sign = (l: FacilityObject) => controlPointSignature(cross(l), list, topo)
+      const now = sign(light(150, 3, { rotation: 270 }))
+      expect(sign(light(150, 3, { rotationDeg: -90 }))).toBe(now)
+      expect(sign(light(151, 3, { rotation: 270 }))).not.toBe(now)
+    })
+  })
+
   it('存檔讀回、跟地圖對帳後都還在；形狀不對就當沒規劃', () => {
     const { steps: _steps, ...controlPoints } = result
     const saved = parsePointTopology(JSON.parse(JSON.stringify({ ...topology, controlPoints })))

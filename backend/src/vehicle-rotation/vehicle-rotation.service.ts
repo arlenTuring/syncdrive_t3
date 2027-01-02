@@ -1342,8 +1342,10 @@ export class VehicleRotationService implements OnModuleInit, OnModuleDestroy {
     // 卡歸誰看開始時刻：換手完成之前的任務是被換車的，不算；換手當天、換手之後的任務已經是接替車的，要算
     const doneAt = handoverDoneAt(item.shunt_order.changes) ?? Number.NEGATIVE_INFINITY;
     const sameDay = Number.isFinite(doneAt) ? await this.issuedPlanFor(item.operating_day) : null;
+    // 生效日整天都沒開到（車端斷線、系統停機）：今天的任務也算，不然永遠結不了案
+    const today = this.day() > item.effective_day ? await this.issuedPlanFor(this.day()) : null;
     const seen = new Set<string>();
-    const rowTasks = [...(sameDay?.planned ?? []), ...plan.planned]
+    const rowTasks = [...(sameDay?.planned ?? []), ...plan.planned, ...(today?.planned ?? [])]
       .filter((task) => task.timelineRow === row && !/^RT\d/.test(task.tripCode) && task.departAt >= doneAt)
       .filter((task) => !seen.has(task.orderId) && Boolean(seen.add(task.orderId)))
       .sort((a, b) => a.departAt - b.departAt);
@@ -1359,13 +1361,16 @@ export class VehicleRotationService implements OnModuleInit, OnModuleDestroy {
     if (target.vehicleCode !== item.incoming) {
       return { done: false, detail: `計畫上 ${target.tripCode} 不是 ${item.incoming}（${target.vehicleCode}）`, at: null };
     }
-    const states = headStates.filter((state) => state.orderId === target.orderId || state.planOrderId === target.orderId);
+    // 錯過第一張（晚到、車端斷線）也沒關係：這一列已經到時間的任務，接替車開始了任何一張就算接下。
+    // 只認第一張的話，錯過就永遠結不了案，接替車一直被佔住，之後每天都排不出輪替（2026-12-28 實際發生）
+    const due = rowTasks.filter((task) => task.vehicleCode === item.incoming && (task === target || task.departAt <= this.now()));
+    const states = await this.store.ordersFor(due.map((task) => task.orderId));
     // 車端回報過開始（之後完成、或被收尾取消都一樣）就算接下了這一列
-    const own = states.filter((state) => state.vehicle === item.incoming
-      && (state.status === 'PROCESSING' || state.status === 'END' || state.startedAt != null));
-    const first = own[0];
-    return first
-      ? { done: true, served: true, detail: `${item.incoming} 開始 ${target.tripCode}`, at: first.startedAt }
+    const startedBy = (task: PlannedDispatch) => states.find((state) => (state.orderId === task.orderId || state.planOrderId === task.orderId)
+      && state.vehicle === item.incoming && (state.status === 'PROCESSING' || state.status === 'END' || state.startedAt != null));
+    const taken = due.find(startedBy);
+    return taken
+      ? { done: true, served: true, detail: `${item.incoming} 開始 ${taken.tripCode}`, at: startedBy(taken)!.startedAt }
       : { done: false, detail: `${item.incoming} 接第 ${row} 運用，等 ${target.tripCode} 開始`, at: target.departAt };
   }
 
